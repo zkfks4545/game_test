@@ -1,0 +1,330 @@
+// 파츠 리그 공통 엔진.
+// 시안에서 복원한 도트(원본 그대로)를 영역 규칙으로 잘라 파츠를 만들고,
+// 포즈(이동·회전·늘이기)를 적용해 원래 해상도 그대로 프레임을 굽는다.
+// 시안은 모두 왼쪽을 보고 있고, 게임 시트는 오른쪽을 보도록 뒤집어 굽는다.
+import type { Sheet } from './pixel.ts'
+
+export type Layer = (string | null)[]
+
+export interface PartPose {
+  dx?: number
+  dy?: number
+  /** 도(°), 화면 기준 시계 방향이 + */
+  rot?: number
+  /** 회전 중심 기준 가로·세로 배율 */
+  sx?: number
+  sy?: number
+}
+
+/**
+ * 원본 다리를 엉덩이에 고정한 채 아래로 갈수록 기울인다.
+ * foot: 발 위치 이동, 원본 기준 -가 앞(왼쪽). lift: 무릎 아래를 들어 올리는 도트 수.
+ */
+export interface LegStride {
+  foot: number
+  lift?: number
+}
+
+export interface Pose<P extends string = string> {
+  parts: Partial<Record<P, PartPose>>
+  /** 발광 파츠(임프 보주)가 빛나는 정도 0~1 */
+  glow?: number
+  /** 걷기용 다리 기울이기 */
+  stride?: { front: LegStride; back: LegStride }
+}
+
+export interface Animation<P extends string = string> {
+  name: 'idle' | 'walk' | 'attack'
+  label: string
+  frameMs: number
+  poses: Pose<P>[]
+}
+
+export interface RigDef<P extends string> {
+  name: string
+  label: string
+  palette: string[]
+  rows: string[]
+  /** 뒤에서 앞 순서 (나중 것이 위에 그려진다) */
+  order: P[]
+  labels: Record<P, string>
+  /** 회전·배율 중심 (원본 좌표) */
+  pivots: Record<P, [number, number]>
+  /** 픽셀이 어느 파츠에 속하는지 */
+  classify: (x: number, y: number) => P
+  /** 파츠가 움직이면 드러나는, 원래 가려져 있던 자리를 메운다 */
+  fill?: (layers: Record<P, Layer>, owner: (P | null)[], w: number) => void
+  /** 복원 중 끊긴 외곽선을 이 색으로 메운다 */
+  repairOutline?: string
+  pad: { left: number; right: number; top: number; bottom: number }
+  legs?: { front: P; back: P; hipRow: number; kneeRow: number; footRow: number; hipFollow: number }
+  /** 걷는 동안 숨길 영역 (예: 발을 가리는 무기 끝) */
+  strideHide?: { part: P; fromRow: number }
+  glow?: { part: P; colors: string[]; center: [number, number] }
+  /** 투사체가 나가는 점 (원본 좌표, 해당 파츠와 함께 움직인다) */
+  muzzle?: { part: P; point: [number, number]; attackFrame: number }
+  animations: Animation<P>[]
+  /** 공격 애니메이션 중 '공격 직전' 프레임 수 (나머지는 공격 직후) */
+  windupFrames: number
+}
+
+const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
+const SUB = 4
+
+export class Rig<P extends string> {
+  readonly def: RigDef<P>
+  readonly w: number
+  readonly h: number
+  readonly frameW: number
+  readonly frameH: number
+  readonly layers: Record<P, Layer>
+  readonly owner: (P | null)[]
+
+  constructor(def: RigDef<P>) {
+    this.def = def
+    this.w = Math.max(...def.rows.map((r) => r.length))
+    this.h = def.rows.length
+    this.frameW = this.w + def.pad.left + def.pad.right
+    this.frameH = this.h + def.pad.top + def.pad.bottom
+    const source = this.sourcePixels()
+    this.layers = Object.fromEntries(def.order.map((p) => [p, new Array(this.w * this.h).fill(null)])) as Record<P, Layer>
+    this.owner = new Array(this.w * this.h).fill(null)
+    for (let y = 0; y < this.h; y++) {
+      for (let x = 0; x < this.w; x++) {
+        const c = source[y * this.w + x]
+        if (!c) continue
+        const part = def.classify(x, y)
+        this.layers[part][y * this.w + x] = c
+        this.owner[y * this.w + x] = part
+      }
+    }
+    def.fill?.(this.layers, this.owner, this.w)
+  }
+
+  private sourcePixels(): Layer {
+    const { rows, palette, repairOutline } = this.def
+    // 줄 길이가 들쭉날쭉해도 좌표로 읽는다 (짧은 줄의 나머지는 투명)
+    const px: Layer = new Array(this.w * this.h).fill(null)
+    rows.forEach((row, y) => {
+      for (let x = 0; x < Math.min(row.length, this.w); x++) {
+        const ch = row[x]
+        if (ch !== '.') px[y * this.w + x] = palette[CHARS.indexOf(ch)]
+      }
+    })
+    if (!repairOutline) return px
+    const out = [...px]
+    for (let y = 0; y < this.h; y++) {
+      for (let x = 0; x < this.w; x++) {
+        if (px[y * this.w + x]) continue
+        const touches = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => {
+          const xx = x + dx
+          const yy = y + dy
+          if (xx < 0 || yy < 0 || xx >= this.w || yy >= this.h) return false
+          const c = px[yy * this.w + xx]
+          return c !== null && c !== repairOutline
+        })
+        if (touches) out[y * this.w + x] = repairOutline
+      }
+    }
+    return out
+  }
+
+  /** 포즈 하나를 frameW x frameH 픽셀로 굽는다. 결과는 원본처럼 왼쪽을 본다. */
+  render(pose: Pose<P>, highlight?: P | null): Layer {
+    const { def, w, h, frameW, frameH } = this
+    const out: Layer = new Array(frameW * frameH).fill(null)
+    for (const name of def.order) {
+      const bright = !highlight || highlight === name
+      if (pose.stride && def.legs && (name === def.legs.front || name === def.legs.back)) {
+        this.drawStrideLeg(out, this.layers[name], pose.stride[name === def.legs.front ? 'front' : 'back'], bright)
+        continue
+      }
+      const layer = this.layers[name]
+      const hideFrom = pose.stride && def.strideHide?.part === name ? def.strideHide.fromRow : Infinity
+      const { dx = 0, dy = 0, rot = 0, sx = 1, sy = 1 } = pose.parts[name] ?? {}
+      const [px, py] = def.pivots[name]
+      const rad = -rot * Math.PI / 180
+      const cos = Math.cos(rad)
+      const sin = Math.sin(rad)
+      const sampleAt = (fx: number, fy: number) => {
+        const ox = fx - def.pad.left - dx - px
+        const oy = fy - def.pad.top - dy - py
+        const rx = ox * cos - oy * sin
+        const ry = ox * sin + oy * cos
+        const srcX = Math.round(rx / sx + px)
+        const srcY = Math.round(ry / sy + py)
+        if (srcX < 0 || srcY < 0 || srcX >= w || srcY >= h) return null
+        if (srcY >= hideFrom) return null
+        return layer[srcY * w + srcX]
+      }
+      for (let Y = 0; Y < frameH; Y++) {
+        for (let X = 0; X < frameW; X++) {
+          let c: string | null
+          if (rot === 0) {
+            c = sampleAt(X, Y)
+          } else {
+            // 회전 시 4x4 하위 샘플 다수결: 가는 선이 끊기지 않게 한다.
+            const counts = new Map<string, number>()
+            let hits = 0
+            for (let j = 0; j < SUB; j++) {
+              for (let i = 0; i < SUB; i++) {
+                const s = sampleAt(X + (i + 0.5) / SUB - 0.5, Y + (j + 0.5) / SUB - 0.5)
+                if (!s) continue
+                hits++
+                counts.set(s, (counts.get(s) ?? 0) + 1)
+              }
+            }
+            c = null
+            if (hits >= SUB * SUB * 0.3) {
+              let best = 0
+              for (const [color, n] of counts) if (n > best) { best = n; c = color }
+            }
+          }
+          if (!c) continue
+          if (def.glow && name === def.glow.part && pose.glow && def.glow.colors.includes(c)) c = brighten(c, pose.glow * 0.55)
+          if (!bright) c = dim(c)
+          out[Y * frameW + X] = c
+        }
+      }
+    }
+    // 발광 최고조: 빛 주변 반짝임
+    if (def.glow && (pose.glow ?? 0) >= 1) {
+      const [cx, cy] = this.pointAt(def.glow.part, def.glow.center, pose)
+      for (const [ox, oy] of [[0, -4], [0, 4], [-4, 0], [4, 0], [-3, -3], [3, 3]]) {
+        const x = cx + ox
+        const y = cy + oy
+        if (x >= 0 && y >= 0 && x < frameW && y < frameH) out[y * frameW + x] = '#fbe4ff'
+      }
+    }
+    return out
+  }
+
+  private drawStrideLeg(out: Layer, layer: Layer, stride: LegStride, bright: boolean) {
+    const { w, h, frameW, frameH, def } = this
+    const legs = def.legs!
+    // 위 줄부터 그려서 들어 올린 무릎 아래가 허벅지 위에 겹치게 한다
+    for (let sy = 0; sy < h; sy++) {
+      const t = Math.max(0, Math.min(1, (sy - legs.hipRow) / (legs.footRow - legs.hipRow)))
+      const hip = stride.foot * legs.hipFollow
+      const dx = Math.round(hip + (stride.foot - hip) * t)
+      const dy = sy >= legs.kneeRow ? -(stride.lift ?? 0) : 0
+      for (let sx = 0; sx < w; sx++) {
+        const c = layer[sy * w + sx]
+        if (!c) continue
+        const X = sx + dx + def.pad.left
+        const Y = sy + dy + def.pad.top
+        if (X < 0 || Y < 0 || X >= frameW || Y >= frameH) continue
+        out[Y * frameW + X] = bright ? c : dim(c)
+      }
+    }
+  }
+
+  /** 파츠에 붙은 원본 좌표 점이 포즈 후 프레임의 어디에 오는지 */
+  pointAt(part: P, point: [number, number], pose: Pose<P>): [number, number] {
+    const { dx = 0, dy = 0, rot = 0, sx = 1, sy = 1 } = pose.parts[part] ?? {}
+    const [px, py] = this.def.pivots[part]
+    const ox = (point[0] - px) * sx
+    const oy = (point[1] - py) * sy
+    const rad = rot * Math.PI / 180
+    const x = ox * Math.cos(rad) - oy * Math.sin(rad) + px + dx
+    const y = ox * Math.sin(rad) + oy * Math.cos(rad) + py + dy
+    return [Math.round(x) + this.def.pad.left, Math.round(y) + this.def.pad.top]
+  }
+
+  animation(name: Animation['name']) {
+    return this.def.animations.find((a) => a.name === name)!
+  }
+
+  /** 게임용 시트: 대기 + 걷기 + 공격 프레임을 이어 붙이고 오른쪽을 보도록 뒤집는다. */
+  buildSheet(): Sheet {
+    const idle = this.animation('idle')
+    const walk = this.animation('walk')
+    const attack = this.animation('attack')
+    const poses = [...idle.poses, ...walk.poses, ...attack.poses]
+    const canvas = document.createElement('canvas')
+    canvas.width = this.frameW * poses.length
+    canvas.height = this.frameH
+    const ctx = canvas.getContext('2d')!
+    poses.forEach((pose, i) => ctx.drawImage(pixelsToCanvas(this.render(pose), this.frameW, this.frameH, true), i * this.frameW, 0))
+    const walkStart = idle.poses.length
+    const attackStart = walkStart + walk.poses.length
+    const windup = this.def.windupFrames
+    const sheet: Sheet = {
+      canvas,
+      frameW: this.frameW,
+      frameH: this.frameH,
+      frames: poses.length,
+      anims: {
+        idle: range(0, idle.poses.length),
+        walk: range(walkStart, walk.poses.length),
+        windup: range(attackStart, windup),
+        strike: range(attackStart + windup, attack.poses.length - windup),
+        frameMs: 160,
+        walkMs: walk.frameMs,
+      },
+    }
+    const muzzle = this.def.muzzle
+    if (muzzle) {
+      const [x, y] = this.pointAt(muzzle.part, muzzle.point, attack.poses[muzzle.attackFrame])
+      sheet.muzzle = [this.frameW - 1 - x - this.frameW / 2, y - this.frameH]
+    }
+    return sheet
+  }
+}
+
+/** 상체 파츠를 같이 움직이는 포즈 도우미 */
+export function together<P extends string>(group: P[], dy: number, extra: Partial<Record<P, PartPose>> = {}, dx = 0) {
+  const parts: Partial<Record<P, PartPose>> = {}
+  for (const p of group) parts[p] = { dx, dy }
+  for (const [p, pose] of Object.entries(extra) as [P, PartPose][]) {
+    parts[p] = { dx, dy, ...pose, ...(pose.dy !== undefined ? {} : { dy }) }
+  }
+  return parts
+}
+
+/**
+ * 반측면 걷기 4프레임: 접지 → 교차 → 반대 발 접지 → 교차.
+ * 두 발은 각자의 중심선을 기준으로 ±step 오가며 서로 엇갈려 지나가고,
+ * 교차 프레임에서는 뒤에서 넘어오는 발이 1도트 뜬다.
+ */
+export function walkStrides(toCenter: { front: number; back: number }, step = 3): Pose['stride'][] {
+  const steps = [-step, 0, step, 0]
+  const lift = [0, 0, 0, 1]
+  return steps.map((_, t) => {
+    const back = (t + 2) % 4
+    return {
+      front: { foot: toCenter.front + steps[t], lift: lift[t] },
+      back: { foot: toCenter.back + steps[back], lift: lift[back] },
+    }
+  })
+}
+
+function brighten(hex: string, t: number) {
+  const n = parseInt(hex.slice(1), 16)
+  const mix = (v: number) => Math.round(v + (255 - v) * t)
+  return `rgb(${mix(n >> 16)}, ${mix((n >> 8) & 255)}, ${mix(n & 255)})`
+}
+
+function dim(c: string) {
+  return c.startsWith('#') ? `${c}55` : c
+}
+
+export function pixelsToCanvas(pixels: Layer, w: number, h: number, flip = false) {
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')!
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const c = pixels[y * w + x]
+      if (!c) continue
+      ctx.fillStyle = c
+      ctx.fillRect(flip ? w - 1 - x : x, y, 1, 1)
+    }
+  }
+  return canvas
+}
+
+function range(start: number, count: number) {
+  return Array.from({ length: count }, (_, i) => start + i)
+}

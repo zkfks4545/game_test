@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#140a1c">
+    <link rel="icon" href="data:,">
+    <title>WE ARE LEGION — 프로토타입</title>
+  </head>
+  <body>
+    <main id="stage">
+      <div id="game"></div>
+
+      <section id="title-ui" class="overlay" aria-label="타이틀">
+        <h1 class="logo">
+          <span class="we">WE ARE</span>
+          <span class="legion">LEGION</span>
+          <span class="tag">몬스터 군단 · 프로토타입</span>
+        </h1>
+        <nav class="menu" aria-label="메인 메뉴">
+          <button type="button" data-act="start" class="primary">▶ Start</button>
+          <button type="button" disabled title="준비 중">Load</button>
+          <button type="button" disabled title="준비 중">Options</button>
+          <button type="button" disabled title="준비 중">Exit</button>
+        </nav>
+        <p class="hint">Enter 로 시작</p>
+      </section>
+
+      <section id="battle-ui" class="overlay" aria-label="전투" hidden>
+        <header class="topbar">
+          <div class="hp monster">
+            <span class="label">군단 둥지</span>
+            <span class="bar"><i></i></span>
+            <span class="num"></span>
+          </div>
+          <div class="clock">
+            <span id="stage-name"></span>
+            <b id="timer">00:00</b>
+            <button type="button" id="speed" title="배속 (F)">×1</button>
+            <button type="button" id="pause" title="일시정지 (Space)">❚❚</button>
+          </div>
+          <div class="hp human">
+            <span class="num"></span>
+            <span class="bar"><i></i></span>
+            <span class="label">인간 초소</span>
+          </div>
+        </header>
+        <div class="paused-banner">일시정지</div>
+        <footer class="panel">
+          <div class="gold">
+            <span class="label">마력</span>
+            <b id="gold">0</b>
+            <small id="gold-rate"></small>
+            <span class="bar"><i></i></span>
+          </div>
+          <div class="group lines">
+            <div class="group-title">생산라인 <span id="line-count">0/2</span></div>
+            <div id="line-slots" class="slots"></div>
+          </div>
+          <div class="group hand">
+            <div class="group-title">용병 고용</div>
+            <div id="hand-cards" class="slots"></div>
+          </div>
+        </footer>
+      </section>
+
+      <section id="result-ui" class="overlay" aria-live="polite" hidden>
+        <div class="result-box">
+          <h2></h2>
+          <p class="summary"></p>
+          <dl>
+            <div><dt>전투 시간</dt><dd data-stat="time"></dd></div>
+            <div><dt>고용한 용병</dt><dd data-stat="mercs"></dd></div>
+            <div><dt>쓰러뜨린 인간</dt><dd data-stat="killed"></dd></div>
+          </dl>
+          <div class="buttons">
+            <button type="button" data-act="retry" class="primary">다시 하기 (R)</button>
+            <button type="button" data-act="title">타이틀로 (Esc)</button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

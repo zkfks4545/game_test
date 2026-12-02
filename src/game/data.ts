@@ -1,0 +1,190 @@
+// 모든 밸런스 수치는 이 파일에서 조정한다.
+// 거리 단위는 게임 픽셀(내부 해상도 640x360), 시간 단위는 ms.
+
+export type Side = 'monster' | 'human'
+export type Tier = 'basic' | 'merc' | 'enemy'
+export type Projectile = 'melee' | 'orb' | 'arrow' | 'fire' | 'curse' | 'charm'
+
+export interface UnitStats {
+  name: string
+  side: Side
+  tier: Tier
+  role: string
+  maxHealth: number
+  damage: number
+  /** 몸 가장자리 사이 거리 기준 공격 사거리 */
+  range: number
+  attackInterval: number
+  /** 초당 이동 픽셀 */
+  speed: number
+  radius: number
+  projectile: Projectile
+  /** 0보다 크면 착탄 지점 반경 안의 적 모두에게 피해 */
+  splash?: number
+  /** 맞은 적이 이 시간 동안 멈춘다 */
+  stunMs?: number
+}
+
+export const world = {
+  width: 640,
+  height: 360,
+  /** 유닛 발이 닿는 가장 앞쪽 줄 */
+  groundY: 262,
+  /** 유닛이 서는 줄의 깊이(픽셀). 겹쳐 보이지 않게 흩어 놓는다. */
+  laneDepth: 12,
+  /** 기지 정면 x 좌표 */
+  baseX: { monster: 62, human: 578 },
+  stepMs: 1000 / 30,
+  /** 투사체 속도(px/s). 피해는 착탄 시점에 들어간다. */
+  projectileSpeed: 300,
+}
+
+export const units = {
+  // ── 몬스터 기본 유닛 (생산라인) ──
+  slime: {
+    name: '슬라임', side: 'monster', tier: 'basic', role: '물량',
+    maxHealth: 45, damage: 6, range: 3, attackInterval: 900, speed: 23, radius: 7,
+    projectile: 'melee',
+  },
+  goblin: {
+    name: '고블린', side: 'monster', tier: 'basic', role: '근접',
+    maxHealth: 75, damage: 11, range: 4, attackInterval: 1000, speed: 21, radius: 7,
+    projectile: 'melee',
+  },
+  golem: {
+    name: '골렘', side: 'monster', tier: 'basic', role: '탱커',
+    maxHealth: 210, damage: 13, range: 4, attackInterval: 1500, speed: 13, radius: 9,
+    projectile: 'melee',
+  },
+  imp: {
+    name: '임프', side: 'monster', tier: 'basic', role: '원거리',
+    maxHealth: 45, damage: 10, range: 77, attackInterval: 1400, speed: 17, radius: 7,
+    projectile: 'orb',
+  },
+
+  // ── 몬스터 용병 (손패) ──
+  werecat: {
+    name: '웨어캣', side: 'monster', tier: 'merc', role: '근접 화력',
+    maxHealth: 200, damage: 22, range: 4, attackInterval: 600, speed: 27, radius: 7,
+    projectile: 'melee',
+  },
+  minotaur: {
+    name: '미노타우로스', side: 'monster', tier: 'merc', role: '중장갑',
+    maxHealth: 760, damage: 19, range: 5, attackInterval: 1500, speed: 12, radius: 11,
+    projectile: 'melee',
+  },
+  harpy: {
+    name: '하피', side: 'monster', tier: 'merc', role: '돌격',
+    maxHealth: 120, damage: 15, range: 4, attackInterval: 700, speed: 56, radius: 7,
+    projectile: 'melee',
+  },
+  witch: {
+    name: '마녀', side: 'monster', tier: 'merc', role: '광역',
+    maxHealth: 105, damage: 21, range: 88, attackInterval: 2000, speed: 16, radius: 7,
+    projectile: 'curse', splash: 27,
+  },
+  succubus: {
+    name: '서큐버스', side: 'monster', tier: 'merc', role: '제어',
+    maxHealth: 130, damage: 7, range: 61, attackInterval: 1600, speed: 19, radius: 7,
+    projectile: 'charm', splash: 16, stunMs: 1400,
+  },
+  dragonewt: {
+    name: '드래곤뉴트', side: 'monster', tier: 'merc', role: '중화력',
+    maxHealth: 310, damage: 65, range: 5, attackInterval: 1700, speed: 16, radius: 8,
+    projectile: 'melee',
+  },
+
+  // ── 인간 일반 유닛 (COM 스케줄) ──
+  swordsman: {
+    name: '검사', side: 'human', tier: 'enemy', role: '근접',
+    maxHealth: 120, damage: 16, range: 4, attackInterval: 1100, speed: 16, radius: 7,
+    projectile: 'melee',
+  },
+  shieldbearer: {
+    name: '방패병', side: 'human', tier: 'enemy', role: '탱커',
+    maxHealth: 320, damage: 10, range: 4, attackInterval: 1500, speed: 11, radius: 9,
+    projectile: 'melee',
+  },
+  archer: {
+    name: '궁수', side: 'human', tier: 'enemy', role: '원거리',
+    maxHealth: 70, damage: 14, range: 96, attackInterval: 1600, speed: 15, radius: 7,
+    projectile: 'arrow',
+  },
+  mage: {
+    name: '마법사', side: 'human', tier: 'enemy', role: '광역',
+    maxHealth: 90, damage: 10, range: 80, attackInterval: 2400, speed: 12, radius: 7,
+    projectile: 'fire', splash: 21,
+  },
+} satisfies Record<string, UnitStats>
+
+export type UnitId = keyof typeof units
+export const unitStats = units as Record<UnitId, UnitStats>
+
+export const economy = {
+  startGold: 100,
+  goldPerSecond: 8,
+  maxGold: 400,
+  /** 동시에 가동 가능한 생산라인 수 (기본 라인 포함) */
+  maxLines: 2,
+  /** 전투 시작 시 무료로 가동되는 기본 생산라인 */
+  defaultLines: ['slime'] as UnitId[],
+}
+
+export interface ProductionLine {
+  unit: UnitId
+  cost: number
+  intervalMs: number
+}
+
+/** 생산라인 후보. 구축은 1회 비용, 이후 생산은 무료. 교체·중복 구축은 없음. */
+export const productionLines: ProductionLine[] = [
+  { unit: 'slime', cost: 0, intervalMs: 2000 },
+  { unit: 'goblin', cost: 100, intervalMs: 2500 },
+  { unit: 'golem', cost: 150, intervalMs: 4700 },
+  { unit: 'imp', cost: 140, intervalMs: 3500 },
+]
+
+export interface MercCard {
+  unit: UnitId
+  cost: number
+}
+
+export const handSize = 3
+
+export const mercCards: MercCard[] = [
+  { unit: 'werecat', cost: 130 },
+  { unit: 'minotaur', cost: 180 },
+  { unit: 'harpy', cost: 70 },
+  { unit: 'witch', cost: 180 },
+  { unit: 'succubus', cost: 120 },
+  { unit: 'dragonewt', cost: 240 },
+]
+
+export interface EnemyWave {
+  unit: UnitId
+  startMs: number
+  intervalMs: number
+  /** 이 시간 이후로는 생산하지 않는다. 생략하면 전투 끝까지. */
+  untilMs?: number
+}
+
+export interface Stage {
+  name: string
+  baseHealth: Record<Side, number>
+  waves: EnemyWave[]
+}
+
+export const stage1: Stage = {
+  name: '국경 초소',
+  baseHealth: { monster: 1000, human: 6500 },
+  waves: [
+    { unit: 'swordsman', startMs: 5_000, intervalMs: 4_500 },
+    { unit: 'shieldbearer', startMs: 25_000, intervalMs: 13_000 },
+    { unit: 'archer', startMs: 40_000, intervalMs: 9_000 },
+    { unit: 'swordsman', startMs: 70_000, intervalMs: 6_000 },
+    { unit: 'mage', startMs: 90_000, intervalMs: 16_000 },
+    // 2분 30초부터 총공세
+    { unit: 'shieldbearer', startMs: 150_000, intervalMs: 10_000 },
+    { unit: 'archer', startMs: 150_000, intervalMs: 7_000 },
+  ],
+}

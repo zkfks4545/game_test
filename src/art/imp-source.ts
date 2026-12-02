@@ -1,0 +1,46 @@
+// 임프 시안 PNG(1354x1161, 셀 약 30px)를 원래 도트 격자 46x38로 복원한 데이터.
+// '.' = 투명, 나머지 글자는 palette 인덱스(a=0, b=1, ... z=25, A=26 ... Z=51, 0=52 ...).
+// 시안은 왼쪽(지팡이 쪽)을 보고 있다.
+
+export const impPalette = ['#14080d', '#893265', '#c06093', '#d66494', '#ba5485', '#4a1632', '#a84b80', '#fcf6eb', '#fdedd2', '#f194c0', '#54138a', '#3b0f5a', '#712e65', '#fcb2d3', '#b935f6', '#f6a4fc', '#dc64fc', '#fa85aa', '#cd73a5', '#d2507d', '#552455', '#fefdfe', '#fbcafc', '#ca43fb', '#ec81fc', '#63159c', '#4b1d4c', '#833a72', '#4a1173', '#ac29f0', '#c36a5d', '#e5638b', '#9e2d68', '#ae4173', '#fdd8bb', '#2c0a44', '#9922e3', '#e99c6a', '#d5ab9d', '#712046', '#fdf486', '#dc6265', '#c64875', '#fddb6c', '#301021', '#f16d91', '#5c193a', '#fcab9c', '#7a225d', '#9d2952', '#b53361', '#fcc0ac', '#fcbd6c', '#c23a6b', '#9a3e75', '#fb9994', '#62295c', '#8b4684', '#fcc583', '#050203', '#932660', '#d57d59', '#dbb5a9', '#e37c6a', '#1f0b18']
+
+export const impRows = [
+  '..............................................',
+  '..............................................',
+  '..........a...............a...................',
+  '.........aba.............aba..................',
+  '.........aca............adea..................',
+  '....a..afacgaa..........ahiaa.................',
+  '....ja.aklammhj.........abggg.a...............',
+  '...hja.aklamahja........abgggga...............',
+  '..ahnaaoppqaahrsaa..fttataugmgeea.............',
+  '..ahahapvvwxlagamuaatrttraaumbeggba...........',
+  '.ahvraooyvqzaiauuurrrrrrrrrauAbgbua...........',
+  '.aBdahaCopDahEauaarFrrrrrrrrauuGuAa...........',
+  '..auHIiaJKahLHgaririirrtrrrrrauuAAa...........',
+  '...afIbMMaaAaauarrrrrrrNrrrrrFaAAa............',
+  '....aHaaaLOua.aarrrFrrrtHrHrrraaua............',
+  '....aa..aBHuP.arrQIQrrrNIIQrrFHHQa............',
+  '........aRRGa.STraaaFrraaaaarQIITIIa..........',
+  '.........aHbaaINrtifIITiUiVrHHtTITa...........',
+  '..........aWa.aVatiXIIIIYirrFQVIaaaaaa........',
+  '...........aY..aFHTVIIIIVVHrrWaaTT..AAaa......',
+  '.........aaaha.aTSZIIIIIIVrrraHHTTa.aAAua.....',
+  '........aAuuGa.aTtatIIIItarrHGHHaaa.aubuAa....',
+  '........AWWAaha.ataWaaaGaurQaGaaa..aAAWWbua...',
+  '.......SWYWuAIaaaaNaa0QQuuaQaa....aubuGGGGWa..',
+  '......aWQ1GAbaiaaaaa2vIv0b1IIUaaaaubbuY111Ga..',
+  '......a1111AaI3i4440A5bmm4aFi6a44bb11A11Y1QGa.',
+  '.....aG1aaaWaIINau4A7aYiaA7a1iQau4aa1u1aaa11a.',
+  '.....a1a...a1aHauAA7A2iiuuA7au4a....aAa...a8a.',
+  '.....aa.....aaMia..Au0QH97uuSAuua....a.....aa.',
+  '.....a........aha.a4fu4uu74uua0ia.............',
+  '..............aHa0a3VmvvI3f0Yaaaa11a.........',
+  '...............aiaaaiiIaViiiaAGGGa.aWYa.......',
+  '...............acuaaSIIaaZi3aaaa.....1a.......',
+  '...............aGiaaAbua..444......a111a......',
+  '...............aa1a44a...a44a......1111......',
+  '................aHH00A.....aRba.....a1a.......',
+  '.................a.aSa......a.......a........',
+  '..............................................',
+]
