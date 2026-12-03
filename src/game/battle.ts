@@ -1,10 +1,34 @@
 // 전투 시뮬레이션. 렌더링과 분리되어 있어 브라우저 없이도 돌릴 수 있다.
 import {
-  economy, handSize, mercCards, productionLines, unitStats, world,
+  combat, economy, handSize, mercCards, productionLines, unitStats, world,
 } from './data.ts'
 import type { Projectile, Side, Stage, UnitId, UnitStats } from './data.ts'
 
 export type BattleStatus = 'fighting' | 'victory' | 'defeat'
+
+/** 의사 랜덤 확률의 한 걸음 C: 확률을 C, 2C, 3C … 로 올릴 때 평균 치명타 비율이 p 가 되는 C 를 찾는다 */
+function prdStep(p: number) {
+  const average = (c: number) => {
+    // 첫 치명타까지 걸리는 공격 수의 기댓값 E 를 구하면 평균 비율은 1 / E
+    let expected = 0
+    let notYet = 1
+    for (let n = 1; notYet > 1e-12; n++) {
+      const chance = Math.min(1, c * n)
+      expected += n * notYet * chance
+      notYet *= 1 - chance
+    }
+    return 1 / expected
+  }
+  let lo = 0
+  let hi = p
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2
+    if (average(mid) < p) lo = mid
+    else hi = mid
+  }
+  return (lo + hi) / 2
+}
+const critStep = prdStep(combat.critChance)
 
 export interface Unit {
   id: number
@@ -20,6 +44,8 @@ export interface Unit {
   hitAt: number
   stunUntil: number
   moving: boolean
+  /** 마지막 치명타 이후 치명타가 안 나온 공격 수 (의사 랜덤 확률용) */
+  critMisses: number
 }
 
 export interface Base {
@@ -38,17 +64,20 @@ export interface LineState {
 
 export type BattleEvent =
   | { kind: 'spawn'; unit: Unit }
-  | { kind: 'attack'; attacker: Unit; fromX: number; toX: number; projectile: Projectile; travelMs: number }
-  | { kind: 'impact'; side: Side; x: number; projectile: Projectile; splash: number; damage: number; victims: number[]; hitBase: boolean }
+  | { kind: 'attack'; attacker: Unit; fromX: number; toX: number; targetLane: number | null; projectile: Projectile; travelMs: number }
+  | { kind: 'impact'; attackerType: UnitId; side: Side; x: number; targetLane: number | null; projectile: Projectile; splash: number; damage: number; crit: boolean; victims: number[]; hitBase: boolean }
   | { kind: 'death'; unit: Unit }
   | { kind: 'baseHit'; side: Side }
 
 interface PendingHit {
   at: number
   attackerSide: Side
+  attackerType: UnitId
   targetId: number | 'base'
+  targetLane: number | null
   x: number
   stats: UnitStats
+  crit: boolean
 }
 
 const direction = { monster: 1, human: -1 } as const
@@ -108,6 +137,20 @@ export class Battle {
     // 첫 병력은 바로 나와서 구축이 체감되게 한다.
     this.lines.push({ line, nextAt: this.elapsedMs + 400 })
     return true
+  }
+
+  /** 가동 중인 생산라인을 취소해 슬롯을 비운다. 구축 비용은 돌려주지 않는다 (다시 구축하면 비용이 또 든다, 슬라임은 0). */
+  cancelLine(line: number) {
+    if (this.status !== 'fighting') return false
+    const index = this.lines.findIndex((state) => state.line === line)
+    if (index < 0) return false
+    this.lines.splice(index, 1)
+    return true
+  }
+
+  /** 플레이어 입력: 가동 중이면 취소, 아니면 구축 */
+  toggleLine(line: number) {
+    return this.isLineBuilt(line) ? this.cancelLine(line) : this.buildLine(line)
   }
 
   canPlayCard(slot: number) {
@@ -199,17 +242,34 @@ export class Battle {
     unit.attackAt = this.elapsedMs
     unit.nextAttackAt = this.elapsedMs + stats.attackInterval
     const toX = target === 'base' ? this.bases[opponent[unit.side]].x : target.x
+    const targetLane = target === 'base' ? null : target.lane
     const ranged = stats.projectile !== 'melee'
     // 근접 공격은 휘두르는 모션 뒤에 맞는다.
+    const crit = this.rollCrit(unit)
     const travelMs = ranged ? Math.max(80, (gap + unit.radius) / world.projectileSpeed * 1000) : 150
     this.pending.push({
       at: this.elapsedMs + travelMs,
       attackerSide: unit.side,
+      attackerType: unit.type,
       targetId: target === 'base' ? 'base' : target.id,
+      targetLane,
       x: toX,
       stats,
+      crit,
     })
-    this.events.push({ kind: 'attack', attacker: unit, fromX: unit.x, toX, projectile: stats.projectile, travelMs })
+    this.events.push({ kind: 'attack', attacker: unit, fromX: unit.x, toX, targetLane, projectile: stats.projectile, travelMs })
+  }
+
+/**
+   * 치명타 판정 (의사 랜덤 확률). 유닛마다 "치명타 없이 지나간 공격 수" N 을 세고, 이번 공격의 확률을 C × (N + 1) 로 올린다.
+   * 치명타가 나면 N 을 0으로 되돌린다. C 는 장기 평균이 combat.critChance(10%)가 되도록 고른 값이라,
+   * 운 나쁘게 오래 안 터지거나 연달아 몰려 터지는 일이 줄어든다.
+   */
+  private rollCrit(unit: Unit) {
+    const chance = Math.min(1, critStep * (unit.critMisses + 1))
+    const crit = this.random() < chance
+    unit.critMisses = crit ? 0 : unit.critMisses + 1
+    return crit
   }
 
   private resolveHits() {
@@ -226,6 +286,9 @@ export class Battle {
         if (target) x = target.x
       }
 
+      // 치명타는 공격할 때 굴려 둔다 (rollCrit). 범위 공격은 맞은 대상 모두에게 같은 판정
+      const crit = hit.crit
+      const damage = hit.stats.damage * (crit ? combat.critMultiplier : 1)
       const victims: Unit[] = []
       if (splash > 0) {
         for (const unit of this.units) {
@@ -236,21 +299,22 @@ export class Battle {
         if (target) victims.push(target)
       }
       for (const victim of victims) {
-        victim.health -= hit.stats.damage
+        victim.health -= damage
         victim.hitAt = this.elapsedMs
         if (hit.stats.stunMs) victim.stunUntil = Math.max(victim.stunUntil, this.elapsedMs + hit.stats.stunMs)
       }
 
       const base = this.bases[enemySide]
-      const hitsBase = hit.targetId === 'base' || (splash > 0 && Math.abs(base.x - x) <= splash)
-      if (hitsBase && base.health > 0) {
-        base.health = Math.max(0, base.health - hit.stats.damage)
+      const hitsBase = base.health > 0 && (hit.targetId === 'base' || (splash > 0 && Math.abs(base.x - x) <= splash))
+      if (hitsBase) {
+        base.health = Math.max(0, base.health - damage)
         base.hitAt = this.elapsedMs
         this.events.push({ kind: 'baseHit', side: enemySide })
       }
       this.events.push({
-        kind: 'impact', side: hit.attackerSide, x, projectile: hit.stats.projectile, splash,
-        damage: hit.stats.damage, victims: victims.map((v) => v.id), hitBase: hitsBase,
+        kind: 'impact', attackerType: hit.attackerType, side: hit.attackerSide, x, targetLane: hit.targetLane,
+        projectile: hit.stats.projectile, splash,
+        damage, crit, victims: victims.map((v) => v.id), hitBase: hitsBase,
       })
     }
   }
@@ -287,6 +351,7 @@ export class Battle {
       hitAt: -Infinity,
       stunUntil: -Infinity,
       moving: false,
+      critMisses: 0,
     }
     this.units.push(unit)
     this.stats.spawned++

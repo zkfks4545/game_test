@@ -120,6 +120,17 @@ export const units = {
 export type UnitId = keyof typeof units
 export const unitStats = units as Record<UnitId, UnitStats>
 
+/** 전투 공통 규칙 */
+export const combat = {
+  /**
+   * 모든 공격의 평균 치명타 확률 (10%). 매번 같은 10%가 아니라 의사 랜덤 확률이다:
+   * 유닛마다 치명타가 안 나올수록 확률이 조금씩 올라가고, 터지면 처음으로 돌아가 장기 평균이 10%가 된다 (battle.ts rollCrit).
+   */
+  critChance: 0.1,
+  /** 치명타 피해 배율 */
+  critMultiplier: 1.5,
+}
+
 export const economy = {
   startGold: 100,
   goldPerSecond: 8,
@@ -136,7 +147,10 @@ export interface ProductionLine {
   intervalMs: number
 }
 
-/** 생산라인 후보. 구축은 1회 비용, 이후 생산은 무료. 교체·중복 구축은 없음. */
+/**
+ * 생산라인 후보. 구축은 1회 비용, 이후 생산은 무료. 중복 구축은 없음.
+ * 가동 중인 라인을 다시 누르면 취소되고 슬롯이 빈다. 비용은 돌려주지 않아서, 다른 라인으로 바꾸거나 다시 구축하면 비용이 또 든다 (슬라임은 0).
+ */
 export const productionLines: ProductionLine[] = [
   { unit: 'slime', cost: 0, intervalMs: 2000 },
   { unit: 'goblin', cost: 100, intervalMs: 2500 },

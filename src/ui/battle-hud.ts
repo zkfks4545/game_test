@@ -45,9 +45,10 @@ export class BattleHud {
         <span class="cost">${isDefault ? '기본' : line.cost}</span>
         <span class="state"></span>
         <span class="progress"><i></i></span>`
-      button.title = isDefault
+      button.title = (isDefault
         ? `${stats.name} 기본 생산라인 — ${line.intervalMs / 1000}초마다 1기 자동 생산`
-        : `${stats.name} 생산라인 구축 (${line.cost}) — ${line.intervalMs / 1000}초마다 1기 자동 생산`
+        : `${stats.name} 생산라인 구축 (${line.cost}) — ${line.intervalMs / 1000}초마다 1기 자동 생산`)
+        + (line.cost > 0 ? `\n가동 중에 다시 누르면 취소. 비용은 돌려받지 않고, 다시 구축하면 ${line.cost}이 또 든다` : '\n가동 중에 다시 누르면 취소 (다시 구축은 무료)')
       button.onclick = () => handlers.buildLine(i)
       lineBox.append(button)
       this.lineButtons.push(button)
