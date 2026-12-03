@@ -14,6 +14,8 @@ export interface PartPose {
   /** 회전 중심 기준 가로·세로 배율 */
   sx?: number
   sy?: number
+  /** 파츠 전체를 외곽선 없이 한 색으로 그린다. 모양과 투명 픽셀은 원본을 따른다. */
+  solidColor?: string
 }
 
 /**
@@ -31,6 +33,10 @@ export interface Pose<P extends string = string> {
   glow?: number
   /** 걷기용 다리 기울이기 */
   stride?: { front: LegStride; back: LegStride }
+  /** 특정 파츠를 포즈 전용 도트로 직접 그릴 때 (긴 다리 관절 보행·역동적 공격 등) */
+  customParts?: Partial<Record<P, (paint: (x: number, y: number, color: string) => void) => void>>
+  /** 복사된 외곽선이 실루엣 안쪽에 드러날 때 적용할 색 */
+  filledOutline?: { colors: ReadonlySet<string>; replacements: Partial<Record<P, Layer>> }
 }
 
 export interface Animation<P extends string = string> {
@@ -66,6 +72,13 @@ export interface RigDef<P extends string> {
   animations: Animation<P>[]
   /** 공격 애니메이션 중 '공격 직전' 프레임 수 (나머지는 공격 직후) */
   windupFrames: number
+  /** 게임에서 그릴 배율. 고해상도로 복원한 캐릭터는 0.5 (도트 1칸 = 캔버스 1픽셀). 없으면 1 */
+  scale?: number
+  /**
+   * 가려진 자리를 파츠별로 이어 그려 메운다. 앞 파츠에 가려진 픽셀을 그 파츠의 가장 가까운 색으로 depth 칸까지 늘이고,
+   * 프레임을 구울 때 메운 픽셀이 빈 공간에 드러나면 outline 색으로 테두리를 긋는다.
+   */
+  extendHidden?: { depth: number; outline: string }
 }
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
@@ -79,6 +92,8 @@ export class Rig<P extends string> {
   readonly frameH: number
   readonly layers: Record<P, Layer>
   readonly owner: (P | null)[]
+  /** 파츠별로 원본이 아니라 메워서 채운 픽셀 표시 (1 = 메움) */
+  readonly filled: Record<P, Uint8Array>
 
   constructor(def: RigDef<P>) {
     this.def = def
@@ -99,6 +114,51 @@ export class Rig<P extends string> {
       }
     }
     def.fill?.(this.layers, this.owner, this.w)
+    if (def.extendHidden) this.extendHidden(def.extendHidden.depth, def.extendHidden.outline)
+    this.filled = Object.fromEntries(def.order.map((p) => {
+      const mark = new Uint8Array(this.w * this.h)
+      this.layers[p].forEach((c, i) => { if (c && this.owner[i] !== p) mark[i] = 1 })
+      return [p, mark]
+    })) as Record<P, Uint8Array>
+  }
+
+  /**
+   * 파츠별 이어 그리기: 앞 파츠에 가려진 픽셀을, 이웃한 자기 파츠 픽셀의 색(외곽선 제외)으로 한 칸씩 늘인다.
+   * 단색 사각형 대신 원래 음영과 결이 이어지므로, 앞 파츠가 비켜나도 덜 어색하다.
+   */
+  private extendHidden(depth: number, outline: string) {
+    const { w, h, def } = this
+    const rank = new Map(def.order.map((p, i) => [p, i]))
+    for (const part of def.order) {
+      const layer = this.layers[part]
+      const mine = rank.get(part)!
+      for (let step = 0; step < depth; step++) {
+        const add: [number, string][] = []
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const i = y * w + x
+            if (layer[i]) continue
+            const over = this.owner[i]
+            // 원래 앞 파츠가 덮고 있던 자리만 (빈 공간이나 뒤 파츠 자리는 늘이지 않는다)
+            if (!over || rank.get(over)! <= mine) continue
+            const counts = new Map<string, number>()
+            for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+              const xx = x + ox
+              const yy = y + oy
+              if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue
+              const c = layer[yy * w + xx]
+              if (c && c !== outline) counts.set(c, (counts.get(c) ?? 0) + 1)
+            }
+            let best: string | null = null
+            let n = 0
+            for (const [c, k] of counts) if (k > n) { n = k; best = c }
+            if (best) add.push([i, best])
+          }
+        }
+        if (!add.length) break
+        for (const [i, c] of add) layer[i] = c
+      }
+    }
   }
 
   private sourcePixels(): Layer {
@@ -133,15 +193,31 @@ export class Rig<P extends string> {
   render(pose: Pose<P>, highlight?: P | null): Layer {
     const { def, w, h, frameW, frameH } = this
     const out: Layer = new Array(frameW * frameH).fill(null)
+    /** 최종 픽셀이 메운 픽셀에서 왔는지 (테두리 다시 긋기용) */
+    const fromFill = new Uint8Array(frameW * frameH)
+    const interior = pose.filledOutline
+    const interiorColors: Layer | undefined = interior && new Array(frameW * frameH).fill(null)
     for (const name of def.order) {
       const bright = !highlight || highlight === name
+      const customDraw = pose.customParts?.[name]
+      if (customDraw) {
+        customDraw((sx, sy, c) => {
+          const X = Math.round(sx) + def.pad.left
+          const Y = Math.round(sy) + def.pad.top
+          if (X < 0 || Y < 0 || X >= frameW || Y >= frameH) return
+          out[Y * frameW + X] = bright ? c : dim(c)
+          fromFill[Y * frameW + X] = 0
+        })
+        continue
+      }
       if (pose.stride && def.legs && (name === def.legs.front || name === def.legs.back)) {
-        this.drawStrideLeg(out, this.layers[name], pose.stride[name === def.legs.front ? 'front' : 'back'], bright)
+        this.drawStrideLeg(out, this.layers[name], pose.stride[name === def.legs.front ? 'front' : 'back'], bright, fromFill)
         continue
       }
       const layer = this.layers[name]
+      const fillMark = this.filled[name]
       const hideFrom = pose.stride && def.strideHide?.part === name ? def.strideHide.fromRow : Infinity
-      const { dx = 0, dy = 0, rot = 0, sx = 1, sy = 1 } = pose.parts[name] ?? {}
+      const { dx = 0, dy = 0, rot = 0, sx = 1, sy = 1, solidColor } = pose.parts[name] ?? {}
       const [px, py] = def.pivots[name]
       const rad = -rot * Math.PI / 180
       const cos = Math.cos(rad)
@@ -156,6 +232,13 @@ export class Rig<P extends string> {
         if (srcX < 0 || srcY < 0 || srcX >= w || srcY >= h) return null
         if (srcY >= hideFrom) return null
         return layer[srcY * w + srcX]
+      }
+      const sourceIndexAt = (fx: number, fy: number) => {
+        const ox = fx - def.pad.left - dx - px
+        const oy = fy - def.pad.top - dy - py
+        const srcX = Math.round((ox * cos - oy * sin) / sx + px)
+        const srcY = Math.round((ox * sin + oy * cos) / sy + py)
+        return srcX >= 0 && srcY >= 0 && srcX < w && srcY < h ? srcY * w + srcX : -1
       }
       for (let Y = 0; Y < frameH; Y++) {
         for (let X = 0; X < frameW; X++) {
@@ -181,11 +264,34 @@ export class Rig<P extends string> {
             }
           }
           if (!c) continue
-          if (def.glow && name === def.glow.part && pose.glow && def.glow.colors.includes(c)) c = brighten(c, pose.glow * 0.55)
+          const color = c
+          if (solidColor) c = solidColor
+          else if (def.glow && name === def.glow.part && pose.glow && def.glow.colors.includes(c)) c = brighten(c, pose.glow * 0.55)
           if (!bright) c = dim(c)
-          out[Y * frameW + X] = c
+          const i = Y * frameW + X
+          const sourceIndex = sourceIndexAt(X, Y)
+          out[i] = c
+          fromFill[i] = !solidColor && fillMark[sourceIndex] === 1 ? 1 : 0
+          if (interiorColors) {
+            const replacement = interior?.colors.has(color) && interior.replacements[name]?.[sourceIndex]
+            interiorColors[i] = replacement ? (bright ? replacement : dim(replacement)) : null
+          }
         }
       }
+    }
+    // 메운 픽셀이 빈 공간에 드러난 가장자리는 외곽선으로 마감한다 (잘린 단면이 보이지 않게)
+    if (def.extendHidden) {
+      const line = def.extendHidden.outline
+      const edge: number[] = []
+      for (let Y = 0; Y < frameH; Y++) {
+        for (let X = 0; X < frameW; X++) {
+          const i = Y * frameW + X
+          if (!fromFill[i] || !out[i]) continue
+          if ((X > 0 && !out[i - 1]) || (X < frameW - 1 && !out[i + 1]) || (Y > 0 && !out[i - frameW]) || (Y < frameH - 1 && !out[i + frameW])) edge.push(i)
+        else if (interiorColors?.[i]) out[i] = interiorColors[i]
+        }
+      }
+      for (const i of edge) out[i] = line
     }
     // 발광 최고조: 빛 주변 반짝임
     if (def.glow && (pose.glow ?? 0) >= 1) {
@@ -199,7 +305,7 @@ export class Rig<P extends string> {
     return out
   }
 
-  private drawStrideLeg(out: Layer, layer: Layer, stride: LegStride, bright: boolean) {
+  private drawStrideLeg(out: Layer, layer: Layer, stride: LegStride, bright: boolean, fromFill: Uint8Array) {
     const { w, h, frameW, frameH, def } = this
     const legs = def.legs!
     // 위 줄부터 그려서 들어 올린 무릎 아래가 허벅지 위에 겹치게 한다
@@ -215,6 +321,7 @@ export class Rig<P extends string> {
         const Y = sy + dy + def.pad.top
         if (X < 0 || Y < 0 || X >= frameW || Y >= frameH) continue
         out[Y * frameW + X] = bright ? c : dim(c)
+        fromFill[Y * frameW + X] = 0
       }
     }
   }
@@ -262,11 +369,13 @@ export class Rig<P extends string> {
         frameMs: 160,
         walkMs: walk.frameMs,
       },
+      scale: this.def.scale,
     }
     const muzzle = this.def.muzzle
     if (muzzle) {
       const [x, y] = this.pointAt(muzzle.part, muzzle.point, attack.poses[muzzle.attackFrame])
-      sheet.muzzle = [this.frameW - 1 - x - this.frameW / 2, y - this.frameH]
+      const s = this.def.scale ?? 1
+      sheet.muzzle = [(this.frameW - 1 - x - this.frameW / 2) * s, (y - this.frameH) * s]
     }
     return sheet
   }

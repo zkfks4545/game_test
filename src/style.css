@@ -69,93 +69,562 @@ kbd {
   font: inherit;
 }
 
+/* ── 접근성 전용 숨김 텍스트 ── */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* ── 공용 픽셀 버튼 ── */
-.pixel-btn, .menu button, .result-box button, .clock button {
+.pixel-btn, .result-box button, .clock button {
   border: var(--u) solid var(--outline);
   background: var(--panel);
   box-shadow: inset 0 0 0 var(--u) var(--panel-edge), 0 var(--u) 0 var(--outline);
   padding: calc(2 * var(--u)) calc(6 * var(--u));
 }
 
-/* ── 타이틀 ── */
-#title-ui .logo {
+/* ── 타이틀 (5단 셀 레이어 합성: 배경 → 우측 인간 → 좌측 몬스터(임프) → 좌우 신축 로고 → 좌측 드로어 메뉴) ── */
+#title-ui {
+  pointer-events: auto;
+  overflow: hidden;
+  background: #140a1c;
+}
+#title-ui .title-scene {
   position: absolute;
-  left: calc(300 * var(--u));
-  top: calc(18 * var(--u));
-  width: calc(300 * var(--u));
-  margin: 0;
-  display: grid;
-  justify-items: center;
-  font-family: Georgia, "Times New Roman", serif;
-  font-weight: 900;
-  line-height: 0.95;
-  text-align: center;
-  --o: var(--outline);
-  text-shadow:
-    var(--u) 0 var(--o), calc(-1 * var(--u)) 0 var(--o), 0 var(--u) var(--o), 0 calc(-1 * var(--u)) var(--o),
-    calc(2 * var(--u)) calc(2 * var(--u)) 0 var(--wine), calc(3 * var(--u)) calc(3 * var(--u)) 0 var(--o);
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
 }
-#title-ui .we {
-  font-size: calc(22 * var(--u));
-  color: #f4dcb4;
-  letter-spacing: calc(1 * var(--u));
-}
-#title-ui .legion {
-  font-size: calc(46 * var(--u));
-  color: #fff0d0;
-  letter-spacing: calc(2 * var(--u));
-}
-#title-ui .tag {
-  margin-top: calc(6 * var(--u));
-  padding: var(--u) calc(8 * var(--u));
-  font-family: "Galmuri11", "Malgun Gothic", sans-serif;
-  font-size: calc(8 * var(--u));
-  font-weight: 700;
-  color: var(--ink);
-  background: var(--wine);
-  border: var(--u) solid var(--outline);
-  box-shadow: inset 0 0 0 var(--u) var(--wine-light);
-  text-shadow: none;
+#title-ui .cel {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+  pointer-events: none;
+  image-rendering: auto;
+  will-change: transform, opacity;
 }
 
-#title-ui .menu {
+/* 셀 1: 순수 석양 하늘·구름·평원 배경 (화면 전체를 잘림 없이 먼저 채움, 0.00s ~ 0.55s) */
+#title-ui .cel-bg {
+  z-index: 1;
+}
+#title-ui.intro-ready .cel-bg {
+  animation: cel-bg-fade 0.6s ease-out both;
+}
+
+/* 셀 2: 우측 인간 진영(성채·행군 기사단) 투명 셀 — 배경 위로 오른쪽에서 드로어처럼 등장 (0.18s ~ 0.90s) */
+#title-ui .cel-humans {
+  z-index: 2;
+  image-rendering: pixelated;
+  top: -3.2%;
+  left: 2.5%;
+  filter: drop-shadow(0 calc(2 * var(--u)) calc(3 * var(--u)) #1b0c2488);
+}
+#title-ui.intro-ready .cel-humans {
+  animation: cel-drawer-right 0.74s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+}
+
+/* 셀 3: 좌측 몬스터 진영(마왕·임프 포함 군단·절벽·창병 실루엣) 투명 셀 — 왼쪽에서 드로어처럼 등장 (0.58s ~ 1.30s) */
+#title-ui .cel-monsters {
+  z-index: 3;
+  filter: drop-shadow(calc(2 * var(--u)) 0 calc(4 * var(--u)) #12061899);
+}
+#title-ui.intro-ready .cel-monsters {
+  animation: cel-drawer-left 0.74s cubic-bezier(0.22, 1, 0.36, 1) 0.58s both;
+}
+
+/* 로고가 등장하는 순간 노을빛 플래시 */
+#title-ui .intro-flash {
   position: absolute;
-  right: calc(26 * var(--u));
-  top: calc(180 * var(--u));
-  display: grid;
-  gap: calc(6 * var(--u));
-  width: calc(118 * var(--u));
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: radial-gradient(circle at 55% 24%, #ffe8a877 0%, #ffb06022 42%, transparent 72%);
+  opacity: 0;
+}
+#title-ui.intro-ready .intro-flash {
+  animation: logo-impact-flash 0.6s ease-out 1.24s both;
+}
+
+/* 황금 픽셀 아트 액자 (최상단 z-index: 6 — 각 셀과 메뉴가 액자 안쪽에서 자연스럽게 겹쳐짐) */
+#title-ui .title-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+  z-index: 6;
+}
+#title-ui.intro-ready .title-frame {
+  animation: frame-fade-in 0.45s ease-out both;
+}
+
+/* 석양 불티 파티클 */
+#title-ui .title-embers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+#title-ui.intro-ready .title-embers {
+  animation: embers-fade-in 0.9s ease-out 0.85s both;
+}
+#title-ui .title-embers i {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: calc(var(--size) * var(--u));
+  height: calc(var(--size) * var(--u));
+  background: #ffe6a8;
+  box-shadow: 0 0 calc(2.5 * var(--u)) #ffb668;
+  opacity: 0;
+  animation: ember-drift var(--dur) linear var(--delay) infinite;
+}
+
+/* 셀 4: 초반엔 로고가 없다가(0~1.22s) 좌우 신축 등장 → 좌우로 살짝씩 늘어났다 줄어드는 호흡 */
+#title-ui .title-logo-wrap {
+  position: absolute;
+  left: 35.2539%;
+  top: 1.3889%;
+  width: 40.1367%;
+  height: 39.4097%;
+  z-index: 4;
+  cursor: pointer;
+  transform-origin: 50% 50%;
+  will-change: transform, filter, opacity;
+}
+#title-ui.intro-ready .title-logo-wrap {
+  animation:
+    logo-stretch-in 0.62s cubic-bezier(0.22, 1, 0.36, 1) 1.22s both,
+    logo-stretch-x 2.6s ease-in-out 1.86s infinite;
+}
+#title-ui .title-logo-wrap.boing {
+  animation:
+    logo-boing 0.5s cubic-bezier(0.22, 1, 0.36, 1) both,
+    logo-stretch-x 2.6s ease-in-out 0.5s infinite;
+}
+#title-ui .title-logo {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: fill;
+  filter: drop-shadow(0 calc(3 * var(--u)) calc(4 * var(--u)) #120618aa);
+}
+#title-ui .logo-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  -webkit-mask-image: var(--logo-mask);
+  mask-image: var(--logo-mask);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  overflow: hidden;
+}
+#title-ui .logo-sheen::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  left: -45%;
+  width: 34%;
+  height: 140%;
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    #fff7d000 22%,
+    #fff7d099 48%,
+    #ffffffcc 53%,
+    #ffd97844 65%,
+    transparent 100%
+  );
+  transform: skewX(-18deg);
+  animation: flash-sheen 4s ease-in-out 2.0s infinite;
+}
+
+/* 셀 5(마지막): 로비 메뉴 버튼 4개가 좌측에서부터 드로어처럼 순차 펼쳐짐 (1.78s~) */
+#title-ui .menu {
+  --title-menu-lift: clamp(3px, calc(2 * var(--u)), 5px);
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
 }
 #title-ui .menu button {
-  font-size: calc(11 * var(--u));
+  position: absolute;
+  left: 81.3%;
+  width: 16.1%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(5 * var(--u));
+  padding: 0 calc(16 * var(--u));
+  border: none;
+  background-color: transparent;
+  background-image: var(--btn-secondary);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+  box-shadow: none;
+  font-size: calc(12.5 * var(--u));
   font-weight: 700;
-  padding-block: calc(3 * var(--u));
-  background: #2e1a36;
-  box-shadow: inset 0 0 0 var(--u) #6a3a5e, 0 var(--u) 0 var(--outline);
+  letter-spacing: calc(0.5 * var(--u));
+  color: #f4e8e2;
+  text-shadow:
+    var(--u) 0 var(--outline), calc(-1 * var(--u)) 0 var(--outline),
+    0 var(--u) var(--outline), 0 calc(-1 * var(--u)) var(--outline),
+    0 calc(1.5 * var(--u)) var(--outline);
+  transform-origin: 15% 50%;
+  transition:
+    transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+    filter 0.14s ease-out;
+  pointer-events: auto;
+  overflow: hidden;
 }
-#title-ui .menu button.primary {
-  background: var(--wine);
-  box-shadow: inset 0 0 0 var(--u) #e8a0b8, 0 var(--u) 0 var(--outline);
-  animation: pulse 1.2s steps(2) infinite;
+#title-ui .menu button[data-act="start"]   { top: calc(59.4% - var(--title-menu-lift)); height: 10.6%; --stagger: 1.78s; }
+#title-ui .menu button[data-act="load"]    { top: calc(70.0% - var(--title-menu-lift)); height: 8.9%;  --stagger: 1.91s; }
+#title-ui .menu button[data-act="options"] { top: calc(79.1% - var(--title-menu-lift)); height: 9.0%;  --stagger: 2.04s; }
+#title-ui .menu button[data-act="exit"]    { top: calc(88.5% - var(--title-menu-lift)); height: 8.9%;  --stagger: 2.17s; }
+
+/* 메뉴 버튼 마지막 순차 등장: 좌측에서부터 드로어 와이프-슬라이드 */
+#title-ui.intro-ready .menu button {
+  animation: menu-drawer-from-left 0.5s cubic-bezier(0.22, 1.18, 0.36, 1) var(--stagger) both;
 }
-#title-ui .menu button:disabled {
-  color: #7a6680;
+
+/* 인트로 도중 클릭 시 즉시 완료 상태로 전환 (로고 좌우 신축·광택은 계속 유지) */
+#title-ui.intro-skipped .cel-bg,
+#title-ui.intro-skipped .cel-humans,
+#title-ui.intro-skipped .cel-monsters,
+#title-ui.intro-skipped .intro-flash,
+#title-ui.intro-skipped .title-frame,
+#title-ui.intro-skipped .title-embers,
+#title-ui.intro-skipped .menu button {
+  animation: none !important;
 }
-#title-ui .menu button:not(:disabled):hover,
+#title-ui.intro-skipped .intro-flash {
+  opacity: 0 !important;
+}
+#title-ui.intro-skipped .title-logo-wrap {
+  animation: logo-stretch-x 2.6s ease-in-out infinite;
+}
+
+#title-ui .menu button .arrow {
+  display: none;
+  font-size: calc(9.5 * var(--u));
+  line-height: 1;
+  color: #fff8ec;
+}
+#title-ui .menu button.active {
+  background-image: var(--btn-primary);
+  color: #fffaf0;
+  transform: translateX(calc(-1 * var(--u)));
+  z-index: 2;
+}
+#title-ui .menu button.active .arrow {
+  display: inline-block;
+  animation: arrow-bounce 0.72s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+#title-ui .menu button:hover,
 #title-ui .menu button:focus-visible {
+  background-image: var(--btn-primary-hover);
+  outline: none;
+  transform: translateX(calc(-2 * var(--u)));
+}
+#title-ui .menu button:active {
+  transform: translateX(calc(-2 * var(--u))) scale(0.95);
+  transition-duration: 0.05s;
+}
+
+/* ── 타이틀 서브 모달 (Load / Options / Exit) ── */
+.title-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: #140a1cb8;
+  pointer-events: auto;
+}
+.title-modal[hidden] { display: none; }
+.modal-box {
+  width: calc(280 * var(--u));
+  padding: calc(12 * var(--u)) calc(14 * var(--u));
+  background: #24132e;
+  border: var(--u) solid var(--outline);
+  box-shadow: inset 0 0 0 var(--u) var(--gold), 0 calc(4 * var(--u)) 0 var(--outline);
+  display: grid;
+  gap: calc(9 * var(--u));
+  animation: modal-pop 0.24s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.modal-title {
+  margin: 0;
+  font-size: calc(13 * var(--u));
+  color: #ffebc2;
+  text-align: center;
+  text-shadow: var(--u) var(--u) 0 var(--outline);
+}
+.modal-body {
+  display: grid;
+  gap: calc(6 * var(--u));
+}
+.modal-note {
+  margin: 0;
+  font-size: calc(7.5 * var(--u));
+  line-height: 1.45;
+  color: #e6d4df;
+  text-align: center;
+}
+.modal-note.keys {
+  margin-top: calc(3 * var(--u));
+  font-size: calc(6.5 * var(--u));
+  color: var(--ink-dim);
+}
+.opt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(10 * var(--u));
+  padding: calc(4 * var(--u)) calc(6 * var(--u));
+  background: #1a0d24;
+  border: var(--u) solid var(--panel-edge);
+  font-size: calc(8 * var(--u));
+}
+.opt-row button,
+.modal-actions button {
+  border: var(--u) solid var(--outline);
+  background: #361e42;
+  box-shadow: inset 0 0 0 var(--u) #6e4478, 0 var(--u) 0 var(--outline);
+  padding: calc(3 * var(--u)) calc(9 * var(--u));
+  font-size: calc(8 * var(--u));
+  font-weight: 700;
+  color: #fff6e8;
+  transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.opt-row button.primary,
+.modal-actions button.primary {
+  background: var(--wine);
+  box-shadow: inset 0 0 0 var(--u) #f0b2c0, 0 var(--u) 0 var(--outline);
+}
+.opt-row button:hover,
+.opt-row button:focus-visible,
+.modal-actions button:hover,
+.modal-actions button:focus-visible {
   outline: var(--u) solid var(--gold);
   outline-offset: var(--u);
+  transform: scale(1.05);
 }
-#title-ui .hint {
-  position: absolute;
-  right: calc(26 * var(--u));
-  bottom: calc(10 * var(--u));
+.modal-actions {
+  display: flex;
+  justify-content: center;
+  gap: calc(8 * var(--u));
+}
+.record-list {
+  list-style: none;
   margin: 0;
-  color: var(--ink-dim);
-  font-size: calc(6 * var(--u));
+  padding: 0;
+  display: grid;
+  gap: calc(4 * var(--u));
 }
-@keyframes pulse {
-  50% { background: var(--wine-light); }
+.record-list li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  padding: calc(3 * var(--u)) calc(6 * var(--u));
+  background: #1a0d24;
+  border: var(--u) solid var(--panel-edge);
+  font-size: calc(7 * var(--u));
+}
+.record-list .win { color: var(--monster); }
+.record-list .lose { color: #e87a84; }
+.record-list small { color: var(--ink-dim); font-size: calc(6 * var(--u)); }
+
+/* ── 플래시 게임 스타일 셀 키프레임 ── */
+@keyframes cel-bg-fade {
+  0%   { opacity: 0; transform: scale(1.04); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes cel-drawer-right {
+  0% {
+    opacity: 0;
+    transform: translateX(42%);
+  }
+  74% {
+    opacity: 1;
+    transform: translateX(-1%);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes cel-drawer-left {
+  0% {
+    opacity: 0;
+    transform: translateX(-46%);
+  }
+  74% {
+    opacity: 1;
+    transform: translateX(1%);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes logo-impact-flash {
+  0%   { opacity: 0; transform: scale(0.7); }
+  28%  { opacity: 0.9; transform: scale(1.06); }
+  100% { opacity: 0; transform: scale(1.2); }
+}
+
+@keyframes frame-fade-in {
+  0%   { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes embers-fade-in {
+  0%   { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+/* 로고 등장: 중앙에서 좌우로 탄성 있게 펼쳐지며 등장 */
+@keyframes logo-stretch-in {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.32) scaleY(0.85);
+    filter: brightness(1.6) drop-shadow(0 0 calc(8 * var(--u)) #ffd878);
+  }
+  58% {
+    opacity: 1;
+    transform: scaleX(1.13) scaleY(1.02);
+    filter: brightness(1.18) drop-shadow(0 0 calc(6 * var(--u)) #ffc864);
+  }
+  80% {
+    transform: scaleX(0.95) scaleY(1);
+    filter: brightness(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(1) scaleY(1);
+    filter: brightness(1);
+  }
+}
+
+/* 로고 상시 모션: 위아래 흔들림 없이 좌우로 살짝씩 늘어났다 줄어듦 */
+@keyframes logo-stretch-x {
+  0%, 100% {
+    transform: scaleX(0.972);
+    filter: drop-shadow(0 calc(2 * var(--u)) calc(4 * var(--u)) #180820aa);
+  }
+  50% {
+    transform: scaleX(1.046);
+    filter: drop-shadow(0 calc(3 * var(--u)) calc(7 * var(--u)) #ffb85866);
+  }
+}
+
+@keyframes logo-boing {
+  0%   { transform: scaleX(1); }
+  25%  { transform: scaleX(1.17); }
+  55%  { transform: scaleX(0.88); }
+  78%  { transform: scaleX(1.05); }
+  100% { transform: scaleX(1); }
+}
+
+/* 메뉴 버튼 마지막 등장: 좌측에서 우측으로 드로어처럼 펼쳐지며 나타남 */
+@keyframes menu-drawer-from-left {
+  0% {
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+    transform: translateX(-18%);
+  }
+  72% {
+    opacity: 1;
+    clip-path: inset(0);
+    transform: translateX(1%);
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(0);
+  }
+}
+
+@keyframes flash-sheen {
+  0%, 62% { left: -50%; opacity: 0; }
+  68%     { opacity: 1; }
+  88%     { left: 125%; opacity: 0.95; }
+  100%    { left: 135%; opacity: 0; }
+}
+
+
+@keyframes arrow-bounce {
+  0%, 100% { transform: translateX(0) scale(1); }
+  50%      { transform: translateX(calc(2.5 * var(--u))) scale(1.18); }
+}
+
+@keyframes ember-drift {
+  0%   { opacity: 0; transform: translate(0, 0) scale(0.8); }
+  20%  { opacity: 0.85; }
+  80%  { opacity: 0.55; }
+  100% { opacity: 0; transform: translate(calc(-34 * var(--u)), calc(-28 * var(--u))) scale(1.2); }
+}
+
+@keyframes modal-pop {
+  0%   { opacity: 0; transform: scale(0.82); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #title-ui .cel-bg,
+  #title-ui .cel-humans,
+  #title-ui .cel-monsters,
+  #title-ui .intro-flash,
+  #title-ui .title-frame,
+  #title-ui .title-embers,
+  #title-ui .title-logo-wrap,
+  #title-ui .logo-sheen::after,
+  #title-ui .menu button,
+
+  #title-ui .menu button.active .arrow,
+  #title-ui .title-embers i,
+  .modal-box {
+    animation: none !important;
+  }
+  #title-ui .intro-flash {
+    opacity: 0 !important;
+  }
+}
+:root[data-reduced-motion="true"] #title-ui .cel-bg,
+:root[data-reduced-motion="true"] #title-ui .cel-humans,
+:root[data-reduced-motion="true"] #title-ui .cel-monsters,
+:root[data-reduced-motion="true"] #title-ui .intro-flash,
+:root[data-reduced-motion="true"] #title-ui .title-frame,
+:root[data-reduced-motion="true"] #title-ui .title-embers,
+:root[data-reduced-motion="true"] #title-ui .title-logo-wrap,
+:root[data-reduced-motion="true"] #title-ui .logo-sheen::after,
+:root[data-reduced-motion="true"] #title-ui .menu button,
+
+:root[data-reduced-motion="true"] #title-ui .menu button.active .arrow,
+:root[data-reduced-motion="true"] #title-ui .title-embers i,
+:root[data-reduced-motion="true"] .modal-box {
+  animation: none !important;
+}
+:root[data-reduced-motion="true"] #title-ui .intro-flash {
+  opacity: 0 !important;
 }
 
 /* ── 전투 상단 ── */
@@ -234,7 +703,7 @@ kbd {
   bottom: 0;
   height: calc(72 * var(--u));
   display: grid;
-  grid-template-columns: calc(62 * var(--u)) auto auto;
+  grid-template-columns: calc(62 * var(--u)) 1fr calc(62 * var(--u));
   justify-content: space-between;
   gap: calc(5 * var(--u));
   padding: calc(4 * var(--u)) calc(5 * var(--u)) calc(4 * var(--u));
@@ -341,6 +810,75 @@ kbd {
 }
 .slot[data-mode="built"] .cost { visibility: hidden; }
 .slot[data-mode="built"] .progress { display: block; }
+/* ── 기본 유닛 생산라인: 오른쪽 위 아이콘 패널 (Age of War 식) ── */
+.lines-panel {
+  position: absolute;
+  top: calc(18 * var(--u));
+  right: calc(6 * var(--u));
+  display: grid;
+  gap: calc(2 * var(--u));
+  padding: calc(3 * var(--u));
+  background: var(--panel);
+  border: var(--u) solid var(--outline);
+  box-shadow: inset 0 0 0 var(--u) var(--panel-edge), 0 var(--u) 0 #0006;
+  pointer-events: auto;
+}
+.line-icons { display: flex; gap: calc(3 * var(--u)); }
+.line-icons .slot {
+  width: calc(34 * var(--u));
+  height: calc(40 * var(--u));
+  grid-template-columns: 1fr;
+  grid-template-rows: calc(28 * var(--u)) auto;
+  justify-items: center;
+  padding: calc(2 * var(--u));
+}
+.line-icons .slot img { grid-row: 1; }
+.line-icons .slot .cost { align-self: center; font-size: calc(6 * var(--u)); }
+.line-icons .slot .cost::before { font-size: calc(5 * var(--u)); }
+.line-icons .slot .state {
+  right: 0;
+  left: 0;
+  bottom: calc(2 * var(--u));
+  text-align: center;
+  font-size: calc(5 * var(--u));
+}
+
+/* ── 엑스트라 유닛(용병): 아래쪽 카드 손패 (클래시 로얄 식) ── */
+.hand-area {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: calc(6 * var(--u));
+  min-width: 0;
+}
+.cards { display: flex; gap: calc(4 * var(--u)); }
+.cards .slot.card {
+  width: calc(50 * var(--u));
+  height: calc(64 * var(--u));
+  grid-template-columns: 1fr;
+  grid-template-rows: calc(42 * var(--u)) auto 1fr;
+  justify-items: center;
+  padding: calc(2 * var(--u)) calc(2 * var(--u)) calc(3 * var(--u));
+}
+.cards .slot img { grid-row: 1; width: calc(42 * var(--u)); height: calc(42 * var(--u)); }
+.cards .slot .name { font-size: calc(6 * var(--u)); }
+/* 비용은 카드 아래쪽 가운데 둥근 방울 */
+.cards .slot .cost {
+  position: absolute;
+  left: 50%;
+  bottom: calc(-1 * var(--u));
+  transform: translateX(-50%);
+  min-width: calc(16 * var(--u));
+  padding: 0 calc(2 * var(--u));
+  font-size: calc(7 * var(--u));
+  text-align: center;
+  color: #fff;
+  background: #a040e0;
+  border: var(--u) solid var(--outline);
+  border-radius: calc(8 * var(--u));
+}
+.cards .slot .cost::before { content: none; }
+
 .slot.fresh { animation: deal 0.25s steps(3); }
 @keyframes deal {
   from { transform: translateY(calc(10 * var(--u))); opacity: 0.2; }

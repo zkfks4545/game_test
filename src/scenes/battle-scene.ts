@@ -1,26 +1,50 @@
 import Phaser from 'phaser'
 import { getArt, unitKey } from '../art/library.ts'
+import { BASE_DRAW_SCALE } from '../art/bases.ts'
+import { CANVAS_SCALE } from '../art/pixel.ts'
 import type { SheetAnims } from '../art/pixel.ts'
 import { Battle } from '../game/battle.ts'
 import type { BattleEvent, Unit } from '../game/battle.ts'
 import { stage1, unitStats, world } from '../game/data.ts'
-import type { Projectile, Side } from '../game/data.ts'
+import type { Projectile, Side, UnitId } from '../game/data.ts'
 import { BattleHud } from '../ui/battle-hud.ts'
-import { formatTime, hideResult, showResult, showScreen } from '../ui/screens.ts'
+import { formatTime, getGameOptions, hideResult, showResult, showScreen } from '../ui/screens.ts'
 
 const dir = { monster: 1, human: -1 } as const
-const projectileTexture: Partial<Record<Projectile, string>> = {
+const projectileTexture: Record<Exclude<Projectile, 'melee'>, string> = {
   orb: 'fx-orb', arrow: 'fx-arrow', fire: 'fx-fire', curse: 'fx-curse', charm: 'fx-charm',
 }
-const impactTint: Partial<Record<Projectile, number>> = {
-  fire: 0xff8a3a, curse: 0x5fe0a0, charm: 0xff7ab0,
+const projectileTint: Record<Exclude<Projectile, 'melee'>, number> = {
+  orb: 0xe0a0ff, arrow: 0xffdfad, fire: 0xff984d, curse: 0x68eba5, charm: 0xff7ab0,
 }
+
+interface MeleeEffect {
+  mark: 'slash' | 'thrust' | 'claw' | 'impact'
+  color: number
+  lunge: number
+  heavy?: boolean
+}
+
+const swordEffect: MeleeEffect = { mark: 'slash', color: 0xffedcf, lunge: 4 }
+const meleeEffect: Partial<Record<UnitId, MeleeEffect>> = {
+  slime: { mark: 'impact', color: 0x8abaff, lunge: 3 },
+  goblin: { mark: 'thrust', color: 0xffd995, lunge: 3 },
+  golem: { mark: 'impact', color: 0xe9c19d, lunge: 3, heavy: true },
+  werecat: { mark: 'claw', color: 0xffc7ea, lunge: 4 },
+  minotaur: { mark: 'slash', color: 0xffbc80, lunge: 4, heavy: true },
+  harpy: { mark: 'claw', color: 0xc1f4ff, lunge: 5 },
+  dragonewt: { mark: 'slash', color: 0xff9876, lunge: 5, heavy: true },
+  shieldbearer: { mark: 'impact', color: 0xc6d6f6, lunge: 3, heavy: true },
+}
+type ImpactEvent = Extract<BattleEvent, { kind: 'impact' }>
 
 interface UnitView {
   sprite: Phaser.GameObjects.Sprite
+  /** 시트 그리기 배율 (고해상도 시트는 0.5) */
+  scale: number
   height: number
   anims: SheetAnims
-  /** 피격·반동 연출 (씬 시계 ms) */
+  /** 피격·반동 연출 (전투 시계 ms) */
   kickX: number
   kickAt: number
   hitAt: number
@@ -38,16 +62,25 @@ export class BattleScene extends Phaser.Scene {
   private ended = false
   /** 히트스톱이 끝나는 실제 시각 (performance.now) */
   private hitStopUntil = 0
-  private lastShakeAt = -Infinity
+  private lastHitStopAt = -Infinity
+  private lastCritShakeAt = -Infinity
+  private reducedMotion = false
 
   constructor() {
     super('battle')
   }
 
   create() {
+    // 캔버스가 게임 좌표의 2배라서, 왼쪽 위를 기준으로 2배 확대해 게임 좌표 그대로 그린다
+    this.cameras.main.setOrigin(0, 0).setZoom(CANVAS_SCALE)
     this.battle = new Battle(stage1)
     this.views = new Map()
     this.accumulator = 0
+    const options = getGameOptions()
+    this.speed = options.defaultSpeed
+    this.reducedMotion = options.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches
+    this.hitStopUntil = 0
+    this.lastHitStopAt = -Infinity
     this.paused = false
     this.ended = false
     this.tweens.timeScale = this.speed
@@ -56,15 +89,17 @@ export class BattleScene extends Phaser.Scene {
     this.add.image(0, 0, 'bg-battle').setOrigin(0)
     const groundY = world.groundY + 4
     this.bases = {
-      monster: this.add.image(world.baseX.monster + 12, groundY, 'base-monster').setOrigin(1, 1).setDepth(groundY - 40),
-      human: this.add.image(world.baseX.human - 12, groundY, 'base-human').setOrigin(0, 1).setDepth(groundY - 40),
+      monster: this.add.image(world.baseX.monster + 12, groundY, 'base-monster')
+        .setOrigin(1, 1).setScale(BASE_DRAW_SCALE).setDepth(groundY - 40),
+      human: this.add.image(world.baseX.human - 12, groundY, 'base-human')
+        .setOrigin(0, 1).setScale(BASE_DRAW_SCALE).setDepth(groundY - 40),
     }
     this.bars = this.add.graphics().setDepth(10_000)
 
     showScreen('battle')
     hideResult()
     this.hud = new BattleHud(this.battle, {
-      buildLine: (line) => { if (!this.paused) this.battle.buildLine(line) },
+      buildLine: (line) => { if (!this.paused) this.battle.toggleLine(line) },
       playCard: (slot) => { if (!this.paused) this.battle.playCard(slot) },
       togglePause: () => this.setPaused(!this.paused),
       toggleSpeed: () => this.setSpeed(this.speed === 1 ? 2 : 1),
@@ -121,57 +156,40 @@ export class BattleScene extends Phaser.Scene {
     return world.groundY - unit.lane
   }
 
+  private contactY(lane: number | null) {
+    return world.groundY - (lane === null ? 30 : lane + 16)
+  }
+
   private handle(event: BattleEvent) {
     switch (event.kind) {
       case 'spawn': {
         const view = this.ensureView(event.unit)
-        view.sprite.setScale(1, 0.6)
-        this.tweens.add({ targets: view.sprite, scaleY: 1, duration: 160, ease: 'Back.Out' })
+        view.sprite.setScale(view.scale, view.scale * 0.6)
+        this.tweens.add({ targets: view.sprite, scaleY: view.scale, duration: 160, ease: 'Back.Out' })
         this.puff(event.unit.x, this.feetY(event.unit), 0xd8c8e0)
         break
       }
       case 'attack': {
-        const texture = projectileTexture[event.projectile]
-        if (!texture) break
+        const { projectile } = event
+        if (projectile === 'melee') break
         const a = event.attacker
         const muzzle = getArt().units[a.type].muzzle ?? [10, -22]
+        const x = event.fromX + dir[a.side] * muzzle[0]
         const y = this.feetY(a) + muzzle[1]
-        const target = event.attacker.side === 'monster' ? 'human' : 'monster'
-        const toY = Math.abs(event.toX - this.bases[target].x) < 2 ? world.groundY - 30 : world.groundY - 16
-        if (event.projectile === 'orb') {
-          const shooter = this.views.get(a.id)
-          if (shooter) { shooter.kickX = -dir[a.side] * 2; shooter.kickAt = this.time.now }
-          this.fireOrb(a.x + dir[a.side] * muzzle[0], y, event.toX, toY, event.travelMs)
+        const toY = this.contactY(event.targetLane)
+        if (projectile === 'orb' && !this.reducedMotion) {
+          this.fireOrb(x, y, event.toX, toY, event.travelMs)
           break
         }
-        const shot = this.add.image(a.x + dir[a.side] * muzzle[0], y, texture).setDepth(9_000).setFlipX(a.side === 'human')
-        this.tweens.add({
-          targets: shot, x: event.toX, y: toY, duration: event.travelMs,
-          onComplete: () => shot.destroy(),
-        })
+        if (projectile === 'charm' && !this.reducedMotion) {
+          this.fireCharm(x, y, event.toX, toY, event.travelMs, a.side)
+          break
+        }
+        this.fireShot(projectile, projectileTexture[projectile], x, y, event.toX, toY, event.travelMs)
         break
       }
       case 'impact': {
-        const y = world.groundY - 14
-        if (event.splash > 0) {
-          const ring = this.add.image(event.x, y, 'fx-ring').setDepth(9_100).setTint(impactTint[event.projectile] ?? 0xffffff)
-          ring.setScale(0.3)
-          this.tweens.add({
-            targets: ring, scale: event.splash * 2 / 17, alpha: 0, duration: 320,
-            onComplete: () => ring.destroy(),
-          })
-        } else if (event.projectile === 'melee') {
-          const slash = this.add.image(event.x - dir[event.side] * 2, y - 4, 'fx-slash')
-            .setDepth(9_100).setFlipX(event.side === 'human')
-          this.tweens.add({ targets: slash, alpha: 0, duration: 160, onComplete: () => slash.destroy() })
-        }
-        if (event.projectile === 'orb') this.orbImpact(event)
-        if (event.projectile === 'charm') {
-          for (let i = 0; i < 2; i++) {
-            const heart = this.add.image(event.x + i * 6 - 3, y - 10, 'fx-charm').setDepth(9_200)
-            this.tweens.add({ targets: heart, y: heart.y - 12, alpha: 0, duration: 600, delay: i * 90, onComplete: () => heart.destroy() })
-          }
-        }
+        this.showImpact(event)
         break
       }
       case 'death': {
@@ -191,6 +209,11 @@ export class BattleScene extends Phaser.Scene {
       case 'baseHit': {
         const base = this.bases[event.side]
         if (this.tweens.isTweening(base)) break
+        if (this.reducedMotion) {
+          base.setTint(0xffe7d7)
+          this.time.delayedCall(90, () => base.clearTint())
+          break
+        }
         const x = base.x
         base.setTint(0xffd0d0)
         this.tweens.add({
@@ -209,7 +232,9 @@ export class BattleScene extends Phaser.Scene {
       const sprite = this.add.sprite(unit.x, this.feetY(unit), unitKey(unit.type), 0)
         .setOrigin(0.5, 1)
         .setFlipX(unit.side === 'human')
-      view = { sprite, height: sheet.frameH, anims: sheet.anims, kickX: 0, kickAt: -Infinity, hitAt: -Infinity }
+      const scale = sheet.scale ?? 1
+      sprite.setScale(scale)
+      view = { sprite, scale, height: sheet.frameH * scale, anims: sheet.anims, kickX: 0, kickAt: -Infinity, hitAt: -Infinity }
       this.views.set(unit.id, view)
     }
     return view
@@ -223,30 +248,40 @@ export class BattleScene extends Phaser.Scene {
       const { sprite } = view
       const y = this.feetY(unit)
       // 피격·반동: 밀렸다가 돌아온다
-      const now = this.time.now
-      const kickT = (now - view.kickAt) / 140
+      const kickT = (elapsed - view.kickAt) / 140
       const kick = kickT < 1 ? Math.round(view.kickX * (1 - kickT * kickT)) : 0
-      sprite.setPosition(Math.round(unit.x) + kick, y).setDepth(y)
+      const stats = unitStats[unit.type]
+      const attackAge = elapsed - unit.attackAt
+      const melee = stats.projectile === 'melee'
+      const attackMotion = melee
+        ? (meleeEffect[unit.type] ?? swordEffect).lunge * Math.sin(Math.PI * Math.min(1, attackAge / 270))
+        : -2 * Math.max(0, 1 - attackAge / 140)
+      const attackX = this.reducedMotion ? 0 : Math.round(dir[unit.side] * attackMotion)
+      sprite.setPosition(Math.round(unit.x) + kick + attackX, y).setDepth(y)
 
       const stunned = unit.stunUntil > elapsed
       sprite.setFrame(this.frameFor(unit, view.anims, stunned))
 
       // 강한 피격: 납작하게 찌그러졌다가 튀어 돌아온다
-      const hitT = (now - view.hitAt) / 160
-      const heavyFlash = now - view.hitAt < 90
-      if (hitT < 1) {
-        const s = 1 - hitT
-        sprite.setScale(1 + 0.2 * s, 1 - 0.16 * s)
-      } else if (view.hitAt > -Infinity) {
-        sprite.setScale(1)
-        view.hitAt = -Infinity
+      const hitT = (elapsed - view.hitAt) / 160
+      const heavyFlash = elapsed - view.hitAt < 90
+      if (!this.reducedMotion) {
+        if (hitT < 1) {
+          const s = 1 - hitT
+          sprite.setScale(view.scale * (1 + 0.2 * s), view.scale * (1 - 0.16 * s))
+        } else if (view.hitAt > -Infinity) {
+          sprite.setScale(view.scale)
+          view.hitAt = -Infinity
+        }
       }
 
-      if (heavyFlash || elapsed - unit.hitAt < 80) sprite.setTintFill(0xffffff)
+      if (heavyFlash || elapsed - unit.hitAt < 80) {
+        if (this.reducedMotion) sprite.setTint(0xffe1d2)
+        else sprite.setTintFill(0xffffff)
+      }
       else if (stunned) sprite.setTint(0xffa8d8)
       else sprite.clearTint()
 
-      const stats = unitStats[unit.type]
       const top = y - view.height + 6
       if (unit.health < stats.maxHealth) {
         const w = 16
@@ -260,6 +295,116 @@ export class BattleScene extends Phaser.Scene {
         this.bars.fillStyle(0xffe36a).fillRect(Math.round(unit.x) - 4 + t * 3, top - 5, 2, 2)
       }
     }
+  }
+
+  private fireShot(projectile: Exclude<Projectile, 'melee'>, texture: string, x: number, y: number, toX: number, toY: number, duration: number) {
+    const color = projectileTint[projectile]
+    const arrow = projectile === 'arrow'
+    const angle = Math.atan2(toY - y, toX - x)
+    const shot = this.add.image(x, y, texture).setDepth(9_000).setScale(arrow ? 1.4 : 1.15)
+    if (arrow) shot.setRotation(angle)
+    if (!this.reducedMotion) {
+      const flash = this.add.image(x, y, 'fx-spark').setDepth(9_010).setTint(color).setScale(1.25)
+      this.tweens.add({ targets: flash, alpha: 0, scale: 0.5, duration: 125, onComplete: () => flash.destroy() })
+    }
+    let lastTrail = -Infinity
+    this.tweens.add({
+      targets: shot, x: toX, y: toY, duration,
+      onUpdate: () => {
+        if (this.reducedMotion || this.time.now - lastTrail < 36) return
+        lastTrail = this.time.now
+        const trail = this.add.image(Math.round(shot.x), Math.round(shot.y), arrow ? 'fx-px' : texture)
+          .setDepth(8_980).setTint(color).setAlpha(0.7)
+        if (arrow) trail.setScale(5, 1).setRotation(angle)
+        this.tweens.add({ targets: trail, alpha: 0, duration: arrow ? 115 : 185, onComplete: () => trail.destroy() })
+      },
+      onComplete: () => shot.destroy(),
+    })
+  }
+
+  private showImpact(event: ImpactEvent) {
+    const { projectile } = event
+    const x = Math.round(event.x)
+    const y = this.contactY(event.targetLane)
+    const hit = event.victims.length > 0 || event.hitBase
+    const melee = projectile === 'melee'
+    const style = meleeEffect[event.attackerType] ?? swordEffect
+    const color = melee ? style.color : projectileTint[projectile]
+
+    if (melee) {
+      const mark = this.add.image(x - dir[event.side] * 3, y, `fx-${style.mark}`)
+        .setTint(color).setFlipX(event.side === 'human').setDepth(9_100)
+        .setAlpha(hit ? 1 : 0.45).setScale(style.heavy && !this.reducedMotion ? 1.15 : 0.85)
+      this.tweens.add({ targets: mark, alpha: 0, duration: 145, onComplete: () => mark.destroy() })
+    } else if (!this.reducedMotion && projectile === 'orb') {
+      this.orbBurst(x, y)
+    } else if (!this.reducedMotion && projectile === 'charm') {
+      this.charmBurst(x, y, event.splash)
+    } else if (event.splash > 0) {
+      this.impactRing(x, y, color, event.splash * 2 / 17)
+    }
+
+    // The impact feedback is shared by every hit. The attack's VFX above identifies its source.
+    const elapsed = this.battle.elapsedMs
+    for (const id of event.victims) {
+      const view = this.views.get(id)
+      if (!view) continue
+      view.kickX = this.reducedMotion ? 0 : dir[event.side] * 3
+      view.kickAt = elapsed
+      view.hitAt = elapsed
+      this.damageNumber(view.sprite.x, view.sprite.y - view.height + 4, event.damage, event.crit)
+      if (projectile === 'charm' && !this.reducedMotion) {
+        const top = view.sprite.y - view.height
+        const heart = this.add.image(view.sprite.x, top, 'fx-heartMini').setDepth(9_200)
+        this.tweens.add({ targets: heart, y: top - 9, alpha: 0, duration: 570, onComplete: () => heart.destroy() })
+      }
+    }
+    if (event.hitBase) {
+      const target = event.side === 'monster' ? 'human' : 'monster'
+      this.damageNumber(world.baseX[target], world.groundY - 60, event.damage, event.crit)
+    }
+    // 치명타: 데미지 숫자는 빨갛게(damageNumber), 화면은 어지럽지 않게 짧고 가볍게 흔든다 (0.3초에 한 번까지)
+    if (event.crit && (event.victims.length > 0 || event.hitBase) && !this.reducedMotion) {
+      const now = performance.now()
+      if (now - this.lastCritShakeAt >= 300) {
+        this.lastCritShakeAt = now
+        this.cameras.main.shake(100, 0.0025)
+      }
+    }
+    if (!hit) return
+
+    const spark = this.add.image(x, y, 'fx-spark').setDepth(9_190).setScale(1.7)
+    this.tweens.add({ targets: spark, alpha: 0, duration: 125, onComplete: () => spark.destroy() })
+    if (this.reducedMotion) return
+    if (projectile !== 'orb' && projectile !== 'charm') {
+      const bits = projectile === 'fire' || projectile === 'curse'
+        ? `fx-${projectile}`
+        : melee && style.heavy ? 'fx-puff' : 'fx-spark'
+      this.impactBits(x, y, color, bits)
+    }
+    const real = performance.now()
+    if (real - this.lastHitStopAt >= 220) {
+      this.lastHitStopAt = real
+      this.hitStopUntil = real + 45
+    }
+  }
+
+  private impactBits(x: number, y: number, color: number, texture: string) {
+    for (let i = 0; i < 5; i++) {
+      const angle = i * Math.PI * 2 / 5 + Math.random() * 0.5
+      const distance = Phaser.Math.Between(7, 13)
+      const bit = this.add.image(x, y, texture).setTint(color).setDepth(9_170)
+      this.tweens.add({
+        targets: bit, x: x + Math.cos(angle) * distance, y: y + Math.sin(angle) * distance - 3,
+        alpha: 0, duration: 235, ease: 'Quad.Out', onComplete: () => bit.destroy(),
+      })
+    }
+  }
+
+  private impactRing(x: number, y: number, color: number, scale: number) {
+    const ring = this.add.image(x, y, 'fx-ring').setDepth(9_160).setTint(color).setScale(this.reducedMotion ? scale : 0.3)
+      .setAlpha(this.reducedMotion ? 0.55 : 0.85)
+    this.tweens.add({ targets: ring, scale, alpha: 0, duration: 275, onComplete: () => ring.destroy() })
   }
 
   /** 임프 마력탄: 발사 섬광 → 빛 번짐을 두른 탄 + 잔상 → 착탄 폭발(orbBurst) */
@@ -287,40 +432,84 @@ export class BattleScene extends Phaser.Scene {
     })
   }
 
-  /** 마력탄 착탄 손맛: 폭발 + 피격 유닛 밀림·찌그러짐 + 데미지 숫자 + 히트스톱 + 화면 흔들림 */
-  private orbImpact(event: Extract<BattleEvent, { kind: 'impact' }>) {
-    const now = this.time.now
-    let y = world.groundY - 16
-    for (const id of event.victims) {
-      const view = this.views.get(id)
-      if (!view) continue
-      view.kickX = dir[event.side] * 3
-      view.kickAt = now
-      view.hitAt = now
-      y = view.sprite.y - view.height * 0.45
-      this.damageNumber(view.sprite.x, view.sprite.y - view.height + 4, event.damage)
+  /** 서큐버스 매혹 키스: 손끝 분홍 섬광 → 두근거리며 살짝 출렁이는 큰 하트 + 작은 하트 잔상 → 착탄 */
+  private fireCharm(x0: number, y0: number, x1: number, y1: number, travelMs: number, side: Side) {
+    const add = Phaser.BlendModes.ADD
+    const flash = this.add.image(x0, y0, 'fx-pinkGlow').setDepth(9_010).setBlendMode(add).setScale(0.3)
+    this.tweens.add({ targets: flash, scale: 1.1, alpha: 0, duration: 180, onComplete: () => flash.destroy() })
+    for (let i = 0; i < 3; i++) {
+      const mini = this.add.image(x0, y0, 'fx-heartMini').setDepth(9_020)
+      this.tweens.add({
+        targets: mini, x: x0 + dir[side] * Phaser.Math.Between(2, 7), y: y0 - Phaser.Math.Between(3, 9), alpha: 0,
+        duration: 320, delay: i * 40, ease: 'Quad.Out', onComplete: () => mini.destroy(),
+      })
     }
-    if (event.hitBase) this.damageNumber(event.x, world.groundY - 60, event.damage)
-    this.orbBurst(event.x, y)
 
-    // 히트스톱과 흔들림은 너무 잦으면 끊겨 보이므로 간격을 둔다.
-    const real = performance.now()
-    if (real - this.lastShakeAt > 220) {
-      this.lastShakeAt = real
-      this.hitStopUntil = real + 45
-      this.cameras.main.shake(90, 0.0035)
+    const glow = this.add.image(x0, y0, 'fx-pinkGlow').setDepth(8_990).setBlendMode(add).setAlpha(0.8).setScale(0.7)
+    const heart = this.add.image(x0, y0, 'fx-charmBig').setDepth(9_000).setScale(0.25)
+    // 손을 떠날 때 작게 시작해 금방 제 크기로 부푼다
+    this.tweens.add({ targets: heart, scale: 0.5, duration: 120, ease: 'Back.Out' })
+    let lastTrail = -Infinity
+    const progress = { t: 0 }
+    this.tweens.add({
+      targets: progress, t: 1, duration: travelMs,
+      onUpdate: () => {
+        const now = this.time.now
+        const x = x0 + (x1 - x0) * progress.t
+        // 살짝 위로 휘었다 내려오는 궤적 + 위아래 출렁임
+        const y = y0 + (y1 - y0) * progress.t - Math.sin(progress.t * Math.PI) * 6 + Math.sin(now / 60) * 1.2
+        heart.setPosition(x, y)
+        glow.setPosition(x, y).setScale(0.6 + 0.12 * Math.sin(now / 40))
+        // 두근두근: 크기가 살짝 커졌다 작아진다
+        if (heart.scale >= 0.45) heart.setScale(0.5 + 0.05 * Math.sin(now / 55))
+        if (now - lastTrail < 45) return
+        lastTrail = now
+        const trail = this.add.image(Math.round(x), Math.round(y) + Phaser.Math.Between(-2, 2), 'fx-heartMini').setDepth(8_980).setAlpha(0.9)
+        this.tweens.add({ targets: trail, alpha: 0, y: trail.y - 4, scale: 0.5, duration: 300, onComplete: () => trail.destroy() })
+      },
+      onComplete: () => { glow.destroy(); heart.destroy() },
+    })
+  }
+
+  /** 매혹의 고유 착탄 연출. 피격 반응은 showImpact에서 처리한다. */
+  private charmBurst(x: number, y: number, splash: number) {
+    const add = Phaser.BlendModes.ADD
+    const glow = this.add.image(x, y, 'fx-pinkGlow').setDepth(9_150).setBlendMode(add).setScale(0.5)
+    this.tweens.add({ targets: glow, scale: 1.8, alpha: 0, duration: 300, onComplete: () => glow.destroy() })
+    this.impactRing(x, y, projectileTint.charm, splash * 2 / 17)
+    const pop = this.add.image(x, y, 'fx-charmBig').setDepth(9_170).setScale(0.5)
+    this.tweens.add({ targets: pop, scale: 0.9, alpha: 0, duration: 220, ease: 'Quad.Out', onComplete: () => pop.destroy() })
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * Math.PI * 2 + Math.random() * 0.4
+      const dist = Phaser.Math.Between(10, 17)
+      const bit = this.add.image(x, y, i % 2 ? 'fx-heartMini' : 'fx-spark').setDepth(9_180)
+      if (i % 2 === 0) bit.setBlendMode(add).setTint(0xffa0c8)
+      this.tweens.add({
+        targets: bit, x: x + Math.cos(angle) * dist, y: y + Math.sin(angle) * dist - 3, alpha: 0,
+        duration: Phaser.Math.Between(280, 420), ease: 'Quad.Out', onComplete: () => bit.destroy(),
+      })
     }
   }
 
-  private damageNumber(x: number, y: number, value: number) {
+  /** 데미지 숫자. 치명타는 빨간색으로 더 크게 튀어나온다 */
+  private damageNumber(x: number, y: number, value: number, crit = false) {
     const text = String(Math.round(value))
     const w = text.length * 4 + 1
-    const box = this.add.container(Math.round(x), Math.round(y)).setDepth(9_500)
-    ;[...text].forEach((ch, i) => box.add(this.add.image(i * 4 - w / 2 + 2.5, 0, `fx-digit${ch}`)))
-    box.setScale(1.6)
-    this.tweens.add({ targets: box, scale: 1, duration: 120, ease: 'Back.Out' })
+    const box = this.add.container(Math.round(x), Math.round(y)).setDepth(crit ? 9_510 : 9_500)
+    ;[...text].forEach((ch, i) => {
+      const digit = this.add.image(i * 4 - w / 2 + 2.5, 0, `fx-digit${ch}`)
+      if (crit) digit.setTint(0xff2e3a)
+      box.add(digit)
+    })
+    const rest = crit ? 1.35 : 1
+    if (!this.reducedMotion) {
+      box.setScale(crit ? 2.4 : 1.6)
+      this.tweens.add({ targets: box, scale: rest, duration: crit ? 160 : 120, ease: 'Back.Out' })
+    } else {
+      box.setScale(rest)
+    }
     this.tweens.add({
-      targets: box, y: y - 12, alpha: 0, delay: 180, duration: 420, ease: 'Quad.Out',
+      targets: box, y: this.reducedMotion ? box.y : y - 12, alpha: 0, delay: 180, duration: 420, ease: 'Quad.Out',
       onComplete: () => box.destroy(),
     })
   }
@@ -329,8 +518,7 @@ export class BattleScene extends Phaser.Scene {
     const add = Phaser.BlendModes.ADD
     const glow = this.add.image(x, y, 'fx-glow').setDepth(9_150).setBlendMode(add).setScale(0.6)
     this.tweens.add({ targets: glow, scale: 1.7, alpha: 0, duration: 280, onComplete: () => glow.destroy() })
-    const ring = this.add.image(x, y, 'fx-ring').setDepth(9_160).setTint(0xe0a0ff).setScale(0.3)
-    this.tweens.add({ targets: ring, scale: 1, alpha: 0, duration: 260, onComplete: () => ring.destroy() })
+    this.impactRing(x, y, projectileTint.orb, 1)
     for (let i = 0; i < 7; i++) {
       const angle = (i / 7) * Math.PI * 2 + Math.random() * 0.4
       const dist = Phaser.Math.Between(9, 15)

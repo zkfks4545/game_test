@@ -213,9 +213,14 @@ export interface Sheet {
   frameH: number
   frames: number
   anims: SheetAnims
-  /** 투사체가 나가는 위치 (발 가운데 기준, 오른쪽을 볼 때) */
+  /** 투사체가 나가는 위치 (발 가운데 기준, 오른쪽을 볼 때, 게임 좌표) */
   muzzle?: [number, number]
+  /** 게임 좌표 1칸에 그릴 배율. 고해상도 시트는 0.5 (도트 1칸 = 캔버스 1픽셀). 없으면 1 */
+  scale?: number
 }
+
+/** Phaser 캔버스는 게임 좌표의 이 배수로 그린다 (전투 카메라가 같은 배수로 확대) */
+export const CANVAS_SCALE = 2
 
 /** 코드로 그린 4프레임 시트(0 걷기A, 1 걷기B, 2 준비, 3 공격)의 기본 구성 */
 export const basicAnims: SheetAnims = { idle: [0], walk: [0, 1], windup: [2], strike: [3], frameMs: 220 }

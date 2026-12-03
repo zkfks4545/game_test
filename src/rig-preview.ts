@@ -2,9 +2,15 @@
 import impUrl from './assets/imp-mage-placeholder.png'
 import goblinUrl from './assets/goblin-concept-new.png'
 import slimeUrl from './assets/slime-concept.webp'
+import succubusUrl from './assets/succubus-side-concept.webp'
+import vampireUrl from './assets/vampire-concept.png'
+import humanWarriorUrl from './assets/human-warrior-idle.png'
+import { succubusRig } from './art/succubus-rig.ts'
 import { impRig } from './art/imp-rig.ts'
 import { goblinRig } from './art/goblin-rig.ts'
 import { slimeRig } from './art/slime-rig.ts'
+import { vampireRig } from './art/vampire-rig.ts'
+import { humanWarriorRig } from './art/human-warrior-rig.ts'
 import { pixelsToCanvas } from './art/rig.ts'
 import type { Rig } from './art/rig.ts'
 
@@ -12,8 +18,11 @@ const characters = [
   { rig: impRig as Rig<string>, concept: impUrl },
   { rig: goblinRig as Rig<string>, concept: goblinUrl },
   { rig: slimeRig as Rig<string>, concept: slimeUrl },
+  { rig: succubusRig as Rig<string>, concept: succubusUrl },
+  { rig: vampireRig as Rig<string>, concept: vampireUrl },
+  { rig: humanWarriorRig as Rig<string>, concept: humanWarriorUrl },
 ]
-const PART_COLORS = ['#7a5cff', '#ff8a3a', '#4fb0e0', '#9cc45e', '#5fdf9a', '#e05a4a', '#f2c14e', '#ff5fd0', '#9af0ff']
+const PART_COLORS = ['#7a5cff', '#ff8a3a', '#4fb0e0', '#9cc45e', '#5fdf9a', '#e05a4a', '#f2c14e', '#ff5fd0', '#9af0ff', '#ff5f87', '#c7ff5f', '#ffa86a', '#6ad1ff', '#ff82c4']
 const SCALE = 6
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!

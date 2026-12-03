@@ -37,17 +37,17 @@ export class BattleHud {
       const button = document.createElement('button')
       button.type = 'button'
       button.className = 'slot line'
+      // Age of War 처럼 오른쪽 위에 아이콘만 작게 늘어놓는다. 이름·역할·주기는 마우스를 올리면 보인다.
       button.innerHTML = `
         <kbd>${lineKeys[i]}</kbd>
-        <img alt="" src="${portraits[line.unit]}">
-        <span class="name">${stats.name}</span>
-        <span class="role">${stats.role} · ${(line.intervalMs / 1000).toFixed(1)}초</span>
+        <img alt="${stats.name}" src="${portraits[line.unit]}">
         <span class="cost">${isDefault ? '기본' : line.cost}</span>
         <span class="state"></span>
         <span class="progress"><i></i></span>`
-      button.title = isDefault
+      button.title = (isDefault
         ? `${stats.name} 기본 생산라인 — ${line.intervalMs / 1000}초마다 1기 자동 생산`
-        : `${stats.name} 생산라인 구축 (${line.cost}) — ${line.intervalMs / 1000}초마다 1기 자동 생산`
+        : `${stats.name} 생산라인 구축 (${line.cost}) — ${line.intervalMs / 1000}초마다 1기 자동 생산`)
+        + (line.cost > 0 ? `\n가동 중에 다시 누르면 취소하고 ${Math.floor(line.cost * economy.lineRefund)}을 돌려받는다. 다시 구축하면 ${line.cost}이 든다` : '\n가동 중에 다시 누르면 취소 (다시 구축은 무료)')
       button.onclick = () => handlers.buildLine(i)
       lineBox.append(button)
       this.lineButtons.push(button)
@@ -92,7 +92,8 @@ export class BattleHud {
 
     const gold = Math.floor(battle.gold)
     this.text('gold', $('#gold'), String(gold))
-    this.style('goldbar', $('.gold .bar i'), 'width', `${battle.gold / economy.maxGold * 100}%`)
+    // 마력 최대치가 없어서, 바는 100 단위로 다음 100까지 차오르는 정도를 보여 준다
+    this.style('goldbar', $('.gold .bar i'), 'width', `${(battle.gold % 100)}%`)
     this.text('lines', $('#line-count'), `${battle.lines.length}/${economy.maxLines}`)
 
     productionLines.forEach((line, i) => {
@@ -116,11 +117,11 @@ export class BattleHud {
       const card = mercCards[cardIndex]
       const stats = unitStats[card.unit]
       if (this.shownHand[slot] !== cardIndex) {
+        // 클래시 로얄 처럼 세로 카드: 큰 초상, 이름, 아래쪽 비용 방울
         button.innerHTML = `
           <kbd>${cardKeys[slot]}</kbd>
           <img alt="" src="${portraits[card.unit]}">
           <span class="name">${stats.name}</span>
-          <span class="role">${stats.role}</span>
           <span class="cost">${card.cost}</span>`
         button.title = `${stats.name} 고용 (${card.cost}) — ${stats.role}`
         if (this.shownHand[slot] !== undefined) {

@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
 import { initArt } from './art/library.ts'
+import { CANVAS_SCALE } from './art/pixel.ts'
 import { world } from './game/data.ts'
 import { BattleScene } from './scenes/battle-scene.ts'
 import { TitleScene } from './scenes/title-scene.ts'
@@ -20,12 +21,14 @@ async function boot() {
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
-    width: world.width,
-    height: world.height,
+    // 캔버스는 게임 좌표의 2배로 그린다. 전투 카메라가 2배 확대해서 좌표·수치는 그대로이고,
+    // 고해상도 스프라이트(서큐버스)는 0.5배로 그려 도트 1칸 = 캔버스 1픽셀로 보인다.
+    width: world.width * CANVAS_SCALE,
+    height: world.height * CANVAS_SCALE,
     backgroundColor: '#140a1c',
     pixelArt: true,
     roundPixels: true,
-    scale: { mode: Phaser.Scale.NONE, zoom },
+    scale: { mode: Phaser.Scale.NONE, zoom: zoom / CANVAS_SCALE },
     input: { keyboard: false, mouse: false, touch: false, gamepad: false },
     audio: { noAudio: true },
     scene: [TitleScene, BattleScene],
@@ -36,7 +39,7 @@ async function boot() {
     stage.style.width = `${world.width * z}px`
     stage.style.height = `${world.height * z}px`
     stage.style.setProperty('--u', `${z}px`)
-    game.scale.setZoom(z)
+    game.scale.setZoom(z / CANVAS_SCALE)
   }
   fit()
   window.addEventListener('resize', fit)
