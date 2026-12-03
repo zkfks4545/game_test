@@ -90,6 +90,8 @@ export class Battle {
   units: Unit[] = []
   lines: LineState[] = []
   hand: number[] = []
+  /** 다음에 손패로 들어올 용병 카드. 미리 뽑아 두고 카드를 쓰면 빈자리에 넣는다 (화면에는 보여 주지 않는다) */
+  next = 0
   readonly bases: Record<Side, Base>
   /** 렌더러가 매 프레임 가져가는 이벤트 */
   events: BattleEvent[] = []
@@ -116,6 +118,7 @@ export class Battle {
       }
     }
     while (this.hand.length < handSize) this.hand.push(this.drawCard())
+    this.next = this.drawCard(this.hand)
   }
 
   // ── 플레이어 행동 ──
@@ -139,12 +142,13 @@ export class Battle {
     return true
   }
 
-  /** 가동 중인 생산라인을 취소해 슬롯을 비운다. 구축 비용은 돌려주지 않는다 (다시 구축하면 비용이 또 든다, 슬라임은 0). */
+  /** 가동 중인 생산라인을 취소해 슬롯을 비운다. 구축 비용의 50%를 돌려받는다 (다시 구축하면 비용이 또 든다, 슬라임은 0). */
   cancelLine(line: number) {
     if (this.status !== 'fighting') return false
     const index = this.lines.findIndex((state) => state.line === line)
     if (index < 0) return false
     this.lines.splice(index, 1)
+    this.gold += Math.floor(productionLines[line].cost * economy.lineRefund)
     return true
   }
 
@@ -164,9 +168,9 @@ export class Battle {
     this.gold -= card.cost
     this.spawn(card.unit)
     this.stats.mercsHired++
-    // 남은 손패와 겹치지 않는 카드 중에서 무작위 보충. 방금 쓴 카드도 다시 나올 수 있다.
-    const rest = this.hand.filter((_, i) => i !== slot)
-    this.hand[slot] = this.drawCard(rest)
+    // 미리 뽑아 둔 다음 카드가 빈자리에 들어오고, 새 다음 카드는 손패와 겹치지 않게 무작위로 뽑는다.
+    this.hand[slot] = this.next
+    this.next = this.drawCard(this.hand)
     return true
   }
 
@@ -182,7 +186,7 @@ export class Battle {
     if (this.status !== 'fighting') return
     const dt = world.stepMs
     this.elapsedMs += dt
-    this.gold = Math.min(economy.maxGold, this.gold + economy.goldPerSecond * dt / 1000)
+    this.gold += economy.goldPerSecond * dt / 1000
 
     for (const state of this.lines) {
       while (state.nextAt <= this.elapsedMs) {

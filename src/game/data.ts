@@ -43,12 +43,12 @@ export const units = {
   // ── 몬스터 기본 유닛 (생산라인) ──
   slime: {
     name: '슬라임', side: 'monster', tier: 'basic', role: '물량',
-    maxHealth: 45, damage: 6, range: 3, attackInterval: 900, speed: 23, radius: 7,
+    maxHealth: 40, damage: 6, range: 3, attackInterval: 1000, speed: 23, radius: 7,
     projectile: 'melee',
   },
   goblin: {
     name: '고블린', side: 'monster', tier: 'basic', role: '근접',
-    maxHealth: 75, damage: 11, range: 4, attackInterval: 1000, speed: 21, radius: 7,
+    maxHealth: 75, damage: 9, range: 4, attackInterval: 1200, speed: 21, radius: 7,
     projectile: 'melee',
   },
   golem: {
@@ -58,7 +58,7 @@ export const units = {
   },
   imp: {
     name: '임프', side: 'monster', tier: 'basic', role: '원거리',
-    maxHealth: 45, damage: 10, range: 77, attackInterval: 1400, speed: 17, radius: 7,
+    maxHealth: 60, damage: 10, range: 77, attackInterval: 1250, speed: 17, radius: 7,
     projectile: 'orb',
   },
 
@@ -102,17 +102,17 @@ export const units = {
   },
   shieldbearer: {
     name: '방패병', side: 'human', tier: 'enemy', role: '탱커',
-    maxHealth: 320, damage: 10, range: 4, attackInterval: 1500, speed: 11, radius: 9,
+    maxHealth: 320, damage: 10, range: 4, attackInterval: 1430, speed: 11, radius: 9,
     projectile: 'melee',
   },
   archer: {
     name: '궁수', side: 'human', tier: 'enemy', role: '원거리',
-    maxHealth: 70, damage: 14, range: 96, attackInterval: 1600, speed: 15, radius: 7,
+    maxHealth: 70, damage: 14, range: 96, attackInterval: 1750, speed: 15, radius: 7,
     projectile: 'arrow',
   },
   mage: {
     name: '마법사', side: 'human', tier: 'enemy', role: '광역',
-    maxHealth: 90, damage: 10, range: 80, attackInterval: 2400, speed: 12, radius: 7,
+    maxHealth: 90, damage: 10, range: 80, attackInterval: 2000, speed: 12, radius: 7,
     projectile: 'fire', splash: 21,
   },
 } satisfies Record<string, UnitStats>
@@ -134,9 +134,10 @@ export const combat = {
 export const economy = {
   startGold: 100,
   goldPerSecond: 8,
-  maxGold: 400,
   /** 동시에 가동 가능한 생산라인 수 (기본 라인 포함) */
   maxLines: 2,
+  /** 생산라인을 취소할 때 돌려받는 구축 비용 비율 */
+  lineRefund: 0.5,
   /** 전투 시작 시 무료로 가동되는 기본 생산라인 */
   defaultLines: ['slime'] as UnitId[],
 }
@@ -149,13 +150,13 @@ export interface ProductionLine {
 
 /**
  * 생산라인 후보. 구축은 1회 비용, 이후 생산은 무료. 중복 구축은 없음.
- * 가동 중인 라인을 다시 누르면 취소되고 슬롯이 빈다. 비용은 돌려주지 않아서, 다른 라인으로 바꾸거나 다시 구축하면 비용이 또 든다 (슬라임은 0).
+ * 가동 중인 라인을 다시 누르면 취소되고 슬롯이 빈다. 구축 비용의 50%를 돌려받는다(economy.lineRefund). 다시 구축하면 비용이 또 든다 (슬라임은 0).
  */
 export const productionLines: ProductionLine[] = [
-  { unit: 'slime', cost: 0, intervalMs: 2000 },
-  { unit: 'goblin', cost: 100, intervalMs: 2500 },
+  { unit: 'slime', cost: 0, intervalMs: 1500 },
+  { unit: 'goblin', cost: 100, intervalMs: 3000 },
   { unit: 'golem', cost: 150, intervalMs: 4700 },
-  { unit: 'imp', cost: 140, intervalMs: 3500 },
+  { unit: 'imp', cost: 125, intervalMs: 3000 },
 ]
 
 export interface MercCard {
@@ -166,12 +167,13 @@ export interface MercCard {
 export const handSize = 3
 
 export const mercCards: MercCard[] = [
-  { unit: 'werecat', cost: 130 },
-  { unit: 'minotaur', cost: 180 },
-  { unit: 'harpy', cost: 70 },
-  { unit: 'witch', cost: 180 },
-  { unit: 'succubus', cost: 120 },
-  { unit: 'dragonewt', cost: 240 },
+  // 2026-12-03: 이전 가격의 1.25배를 5 단위로 반올림 (130→165, 180→225, 70→90, 120→150, 240→300)
+  { unit: 'werecat', cost: 165 },
+  { unit: 'minotaur', cost: 225 },
+  { unit: 'harpy', cost: 90 },
+  { unit: 'witch', cost: 225 },
+  { unit: 'succubus', cost: 150 },
+  { unit: 'dragonewt', cost: 300 },
 ]
 
 export interface EnemyWave {
@@ -192,13 +194,13 @@ export const stage1: Stage = {
   name: '국경 초소',
   baseHealth: { monster: 1000, human: 6500 },
   waves: [
-    { unit: 'swordsman', startMs: 5_000, intervalMs: 4_500 },
-    { unit: 'shieldbearer', startMs: 25_000, intervalMs: 13_000 },
-    { unit: 'archer', startMs: 40_000, intervalMs: 9_000 },
-    { unit: 'swordsman', startMs: 70_000, intervalMs: 6_000 },
-    { unit: 'mage', startMs: 90_000, intervalMs: 16_000 },
-    // 2분 30초부터 총공세
-    { unit: 'shieldbearer', startMs: 150_000, intervalMs: 10_000 },
-    { unit: 'archer', startMs: 150_000, intervalMs: 7_000 },
+    { unit: 'swordsman', startMs: 4_000, intervalMs: 3_600 },
+    { unit: 'shieldbearer', startMs: 18_000, intervalMs: 10_400 },
+    { unit: 'archer', startMs: 30_000, intervalMs: 7_200 },
+    { unit: 'swordsman', startMs: 50_000, intervalMs: 4_800 },
+    { unit: 'mage', startMs: 65_000, intervalMs: 12_800 },
+    // 1분 50초부터 총공세 (2026-12-03: 시점 앞당기고 물량 1.25배)
+    { unit: 'shieldbearer', startMs: 110_000, intervalMs: 8_000 },
+    { unit: 'archer', startMs: 110_000, intervalMs: 5_600 },
   ],
 }

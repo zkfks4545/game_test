@@ -125,6 +125,7 @@ kbd {
 /* 셀 2: 우측 인간 진영(성채·행군 기사단) 투명 셀 — 배경 위로 오른쪽에서 드로어처럼 등장 (0.18s ~ 0.90s) */
 #title-ui .cel-humans {
   z-index: 2;
+  image-rendering: pixelated;
   top: -3.2%;
   left: 2.5%;
   filter: drop-shadow(0 calc(2 * var(--u)) calc(3 * var(--u)) #1b0c2488);
@@ -254,6 +255,7 @@ kbd {
 
 /* 셀 5(마지막): 로비 메뉴 버튼 4개가 좌측에서부터 드로어처럼 순차 펼쳐짐 (1.78s~) */
 #title-ui .menu {
+  --title-menu-lift: clamp(3px, calc(2 * var(--u)), 5px);
   position: absolute;
   inset: 0;
   z-index: 5;
@@ -261,8 +263,8 @@ kbd {
 }
 #title-ui .menu button {
   position: absolute;
-  left: 74.3%;
-  width: 23.9%;
+  left: 81.3%;
+  width: 16.1%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -289,13 +291,11 @@ kbd {
     filter 0.14s ease-out;
   pointer-events: auto;
   overflow: hidden;
-  /* 육각 뾰족 끝 모양으로 광택 스윕 클리핑 */
-  clip-path: polygon(8% 0%, 92% 0%, 100% 50%, 92% 100%, 8% 100%, 0% 50%);
 }
-#title-ui .menu button[data-act="start"]   { top: 51.4%; height: 10.6%; --stagger: 1.78s; }
-#title-ui .menu button[data-act="load"]    { top: 62.0%; height: 8.9%;  --stagger: 1.91s; }
-#title-ui .menu button[data-act="options"] { top: 71.1%; height: 9.0%;  --stagger: 2.04s; }
-#title-ui .menu button[data-act="exit"]    { top: 80.5%; height: 9.3%;  --stagger: 2.17s; }
+#title-ui .menu button[data-act="start"]   { top: calc(59.4% - var(--title-menu-lift)); height: 10.6%; --stagger: 1.78s; }
+#title-ui .menu button[data-act="load"]    { top: calc(70.0% - var(--title-menu-lift)); height: 8.9%;  --stagger: 1.91s; }
+#title-ui .menu button[data-act="options"] { top: calc(79.1% - var(--title-menu-lift)); height: 9.0%;  --stagger: 2.04s; }
+#title-ui .menu button[data-act="exit"]    { top: calc(88.5% - var(--title-menu-lift)); height: 8.9%;  --stagger: 2.17s; }
 
 /* 메뉴 버튼 마지막 순차 등장: 좌측에서부터 드로어 와이프-슬라이드 */
 #title-ui.intro-ready .menu button {
@@ -319,30 +319,6 @@ kbd {
   animation: logo-stretch-x 2.6s ease-in-out infinite;
 }
 
-/* 활성 버튼 대각선 플래시 광택 스윕 */
-#title-ui .menu button::after {
-  content: "";
-  position: absolute;
-  top: -20%;
-  left: -60%;
-  width: 42%;
-  height: 140%;
-  background: linear-gradient(
-    110deg,
-    transparent 0%,
-    #fff4d688 45%,
-    #ffffffbb 52%,
-    transparent 100%
-  );
-  transform: skewX(-22deg);
-  pointer-events: none;
-  opacity: 0;
-}
-#title-ui .menu button.active::after {
-  opacity: 1;
-  animation: btn-sheen 2.6s ease-in-out 0.9s infinite;
-}
-
 #title-ui .menu button .arrow {
   display: none;
   font-size: calc(9.5 * var(--u));
@@ -352,8 +328,7 @@ kbd {
 #title-ui .menu button.active {
   background-image: var(--btn-primary);
   color: #fffaf0;
-  transform: translateX(calc(-4 * var(--u))) scale(1.045);
-  filter: drop-shadow(0 0 calc(2.5 * var(--u)) #ffd67888);
+  transform: translateX(calc(-1 * var(--u)));
   z-index: 2;
 }
 #title-ui .menu button.active .arrow {
@@ -364,8 +339,7 @@ kbd {
 #title-ui .menu button:focus-visible {
   background-image: var(--btn-primary-hover);
   outline: none;
-  transform: translateX(calc(-5 * var(--u))) scale(1.065);
-  filter: drop-shadow(0 0 calc(3.5 * var(--u)) #ffe08aaa);
+  transform: translateX(calc(-2 * var(--u)));
 }
 #title-ui .menu button:active {
   transform: translateX(calc(-2 * var(--u))) scale(0.95);
@@ -575,17 +549,17 @@ kbd {
 @keyframes menu-drawer-from-left {
   0% {
     opacity: 0;
-    clip-path: polygon(0% 0%, 0% 0%, 0% 50%, 0% 100%, 0% 100%, 0% 50%);
+    clip-path: inset(0 100% 0 0);
     transform: translateX(-18%);
   }
   72% {
     opacity: 1;
-    clip-path: polygon(8% 0%, 94% 0%, 100% 50%, 94% 100%, 8% 100%, 0% 50%);
-    transform: translateX(3%);
+    clip-path: inset(0);
+    transform: translateX(1%);
   }
   100% {
     opacity: 1;
-    clip-path: polygon(8% 0%, 92% 0%, 100% 50%, 92% 100%, 8% 100%, 0% 50%);
+    clip-path: inset(0);
   }
 }
 
@@ -596,10 +570,6 @@ kbd {
   100%    { left: 135%; opacity: 0; }
 }
 
-@keyframes btn-sheen {
-  0%, 56% { left: -60%; }
-  84%, 100% { left: 130%; }
-}
 
 @keyframes arrow-bounce {
   0%, 100% { transform: translateX(0) scale(1); }
@@ -628,7 +598,7 @@ kbd {
   #title-ui .title-logo-wrap,
   #title-ui .logo-sheen::after,
   #title-ui .menu button,
-  #title-ui .menu button::after,
+
   #title-ui .menu button.active .arrow,
   #title-ui .title-embers i,
   .modal-box {
@@ -647,7 +617,7 @@ kbd {
 :root[data-reduced-motion="true"] #title-ui .title-logo-wrap,
 :root[data-reduced-motion="true"] #title-ui .logo-sheen::after,
 :root[data-reduced-motion="true"] #title-ui .menu button,
-:root[data-reduced-motion="true"] #title-ui .menu button::after,
+
 :root[data-reduced-motion="true"] #title-ui .menu button.active .arrow,
 :root[data-reduced-motion="true"] #title-ui .title-embers i,
 :root[data-reduced-motion="true"] .modal-box {
@@ -733,7 +703,7 @@ kbd {
   bottom: 0;
   height: calc(72 * var(--u));
   display: grid;
-  grid-template-columns: calc(62 * var(--u)) auto auto;
+  grid-template-columns: calc(62 * var(--u)) 1fr calc(62 * var(--u));
   justify-content: space-between;
   gap: calc(5 * var(--u));
   padding: calc(4 * var(--u)) calc(5 * var(--u)) calc(4 * var(--u));
@@ -840,6 +810,75 @@ kbd {
 }
 .slot[data-mode="built"] .cost { visibility: hidden; }
 .slot[data-mode="built"] .progress { display: block; }
+/* ── 기본 유닛 생산라인: 오른쪽 위 아이콘 패널 (Age of War 식) ── */
+.lines-panel {
+  position: absolute;
+  top: calc(18 * var(--u));
+  right: calc(6 * var(--u));
+  display: grid;
+  gap: calc(2 * var(--u));
+  padding: calc(3 * var(--u));
+  background: var(--panel);
+  border: var(--u) solid var(--outline);
+  box-shadow: inset 0 0 0 var(--u) var(--panel-edge), 0 var(--u) 0 #0006;
+  pointer-events: auto;
+}
+.line-icons { display: flex; gap: calc(3 * var(--u)); }
+.line-icons .slot {
+  width: calc(34 * var(--u));
+  height: calc(40 * var(--u));
+  grid-template-columns: 1fr;
+  grid-template-rows: calc(28 * var(--u)) auto;
+  justify-items: center;
+  padding: calc(2 * var(--u));
+}
+.line-icons .slot img { grid-row: 1; }
+.line-icons .slot .cost { align-self: center; font-size: calc(6 * var(--u)); }
+.line-icons .slot .cost::before { font-size: calc(5 * var(--u)); }
+.line-icons .slot .state {
+  right: 0;
+  left: 0;
+  bottom: calc(2 * var(--u));
+  text-align: center;
+  font-size: calc(5 * var(--u));
+}
+
+/* ── 엑스트라 유닛(용병): 아래쪽 카드 손패 (클래시 로얄 식) ── */
+.hand-area {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: calc(6 * var(--u));
+  min-width: 0;
+}
+.cards { display: flex; gap: calc(4 * var(--u)); }
+.cards .slot.card {
+  width: calc(50 * var(--u));
+  height: calc(64 * var(--u));
+  grid-template-columns: 1fr;
+  grid-template-rows: calc(42 * var(--u)) auto 1fr;
+  justify-items: center;
+  padding: calc(2 * var(--u)) calc(2 * var(--u)) calc(3 * var(--u));
+}
+.cards .slot img { grid-row: 1; width: calc(42 * var(--u)); height: calc(42 * var(--u)); }
+.cards .slot .name { font-size: calc(6 * var(--u)); }
+/* 비용은 카드 아래쪽 가운데 둥근 방울 */
+.cards .slot .cost {
+  position: absolute;
+  left: 50%;
+  bottom: calc(-1 * var(--u));
+  transform: translateX(-50%);
+  min-width: calc(16 * var(--u));
+  padding: 0 calc(2 * var(--u));
+  font-size: calc(7 * var(--u));
+  text-align: center;
+  color: #fff;
+  background: #a040e0;
+  border: var(--u) solid var(--outline);
+  border-radius: calc(8 * var(--u));
+}
+.cards .slot .cost::before { content: none; }
+
 .slot.fresh { animation: deal 0.25s steps(3); }
 @keyframes deal {
   from { transform: translateY(calc(10 * var(--u))); opacity: 0.2; }

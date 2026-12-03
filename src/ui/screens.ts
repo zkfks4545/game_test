@@ -1,6 +1,6 @@
 // HTML 오버레이 화면 전환 (타이틀 / 전투 / 결과) 및 셀 레이어 플래시 타이틀 인트로·조작
 import titleCelBgUrl from '../assets/title-cel-bg.png'
-import titleCelHumansUrl from '../assets/title-cel-humans.png'
+import titleCelHumansUrl from '../assets/title-cel-human-formation.png'
 import titleCelMonstersUrl from '../assets/title-cel-monsters-restored.png'
 import titleFrameUrl from '../assets/title-layer-frame.png'
 import titleLogoUrl from '../assets/title-logo.png'

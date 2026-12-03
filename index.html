@@ -60,6 +60,10 @@
           </div>
         </header>
         <div class="paused-banner">일시정지</div>
+        <aside class="lines-panel" aria-label="기본 유닛 생산라인">
+          <div class="group-title">생산라인 <span id="line-count">0/2</span></div>
+          <div id="line-slots" class="line-icons"></div>
+        </aside>
         <footer class="panel">
           <div class="gold">
             <span class="label">마력</span>
@@ -67,13 +71,8 @@
             <small id="gold-rate"></small>
             <span class="bar"><i></i></span>
           </div>
-          <div class="group lines">
-            <div class="group-title">생산라인 <span id="line-count">0/2</span></div>
-            <div id="line-slots" class="slots"></div>
-          </div>
-          <div class="group hand">
-            <div class="group-title">용병 고용</div>
-            <div id="hand-cards" class="slots"></div>
+          <div class="hand-area" aria-label="용병 고용">
+            <div id="hand-cards" class="cards"></div>
           </div>
         </footer>
       </section>
