@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WE ARE LEGION — 뱀파이어 (키포즈 · 파츠리깅 보간 21프레임 뷰어)</title>
+  
+  <style>
+    :root {
+      --background: #14101a;
+      --foreground: #f2edf8;
+      --card: #1d1726;
+      --border: #322842;
+      --muted-foreground: #a899bd;
+      --primary: #d84b7a;
+      --primary-foreground: #ffffff;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; padding: 0; background: var(--background); color: var(--foreground); font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; line-height: 1.5; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 24px 20px; display: flex; flex-direction: column; gap: 20px; }
+    .hdr { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+    .hdr h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    .hdr p { margin: 4px 0 0; font-size: 12px; color: var(--muted-foreground); }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; font-family: ui-monospace, monospace; }
+    .badge { padding: 4px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--border); font-size: 12px; }
+    .grp { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .sep { height: 20px; width: 1px; background: var(--border); margin: 0 4px; }
+    button { cursor: pointer; font: inherit; font-size: 12px; color: var(--foreground); background: transparent; border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; transition: background 0.15s; }
+    button:hover { background: rgba(255,255,255,0.06); }
+    button.is-active { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+    .anim-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    @media (max-width: 900px) { .anim-grid { grid-template-columns: 1fr; } }
+    .card { border-radius: 12px; overflow: hidden; background: var(--card); border: 1px solid var(--border); display: flex; flex-direction: column; }
+    .stage-box { display: flex; align-items: center; justify-content: center; min-height: 250px; padding: 12px; overflow: hidden; }
+    .card-body { padding: 14px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; font-size: 14px; }
+    .pill { font-size: 11px; font-family: ui-monospace, monospace; font-weight: 500; padding: 2px 8px; border-radius: 999px; background: var(--background); border: 1px solid var(--border); }
+    .card-note { margin: 0; font-size: 12px; color: var(--muted-foreground); }
+    .card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; font-size: 12px; font-family: ui-monospace, monospace; color: var(--muted-foreground); }
+    .panel { padding: 16px; border-radius: 12px; background: var(--card); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; }
+    .panel-hdr { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .panel-hdr h2 { margin: 0; font-size: 14px; font-weight: 600; }
+    .part-legend { display: flex; flex-wrap: wrap; gap: 6px; }
+    .part-btn { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; font-size: 12px; background: var(--background); }
+    .part-btn.ring { outline: 2px solid var(--primary); }
+    .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+    .map-stage { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 32px; padding: 16px; border-radius: 8px; }
+    .map-col { text-align: center; font-size: 12px; color: rgba(255,255,255,0.8); }
+    .strips { display: flex; flex-direction: column; gap: 12px; overflow-x: auto; }
+    .strip-lbl { font-size: 12px; color: var(--muted-foreground); margin-bottom: 4px; }
+    canvas, img.pixel-gif { image-rendering: pixelated; image-rendering: crisp-edges; max-width: 100%; height: auto; }
+    .bg-checker {
+      background-color: #2c243a;
+      background-image:
+        linear-gradient(45deg, #3a304c 25%, transparent 25%),
+        linear-gradient(-45deg, #3a304c 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #3a304c 75%),
+        linear-gradient(-45deg, transparent 75%, #3a304c 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+    .bg-night { background: linear-gradient(180deg, #1b112e 0%, #3b224f 74%, #261b29 74%, #1d1420 100%); }
+    .bg-sunset { background: linear-gradient(180deg, #3c2254 0%, #a54e6b 56%, #e89b6e 74%, #3a2d3a 74%, #241b26 100%); }
+    .bg-light { background: #ebe6f4; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="hdr">
+      <div>
+        <h1>뱀파이어 — 외곽선 보강 · 공격 이펙트 분리 뷰어 (21프레임)</h1>
+        <p>
+          순수 캐릭터 스프라이트(Idle 6F · Walk 8F · Attack 7F) + 분리된 마파헌치 FX 레이어(7F) · 회전 1px 외곽선 자동 보전
+        </p>
+      </div>
+      <div class="badges">
+        <span class="badge">프레임 180×114</span>
+        <span class="badge">게임 출력 0.56×</span>
+        <span class="badge">총 21프레임</span>
+      </div>
+    </header>
+
+    <section class="toolbar">
+      <div class="grp" id="bg-btns">
+        <span style="color:var(--muted-foreground);margin-right:2px">배경</span>
+        <button type="button" data-bg="bg-checker">체커</button>
+        <button type="button" data-bg="bg-night">밤</button>
+        <button type="button" data-bg="bg-sunset">노을</button>
+        <button type="button" data-bg="bg-light">밝음</button>
+      </div>
+      <span class="sep"></span>
+      <button type="button" id="btn-flip">방향: 오른쪽 (게임)</button>
+      <button type="button" id="btn-slow">속도: 1×</button>
+      <button type="button" id="btn-pause">일시정지</button>
+      <button type="button" id="btn-step">한 프레임씩 +1</button>
+      <button type="button" id="btn-fx">공격 이펙트: 분리 (캐릭터만)</button>
+      <button type="button" id="btn-gif-mode">표시: 실시간 캔버스 (GIF 전환 가능)</button>
+    </section>
+
+    <section class="anim-grid" id="anim-grid"></section>
+
+    <section class="panel">
+      <div class="panel-hdr">
+        <h2>13파츠 분해 맵 (파츠 클릭 시 단독 강조)</h2>
+        <div id="part-legend" class="part-legend"></div>
+      </div>
+      <div class="map-stage bg-checker">
+        <div class="map-col">
+          <canvas id="cv-rest"></canvas>
+          <div>Idle F1 (원본 74×104 일치)</div>
+        </div>
+        <div class="map-col">
+          <canvas id="cv-map"></canvas>
+          <div>13파츠 경계 맵</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-hdr">
+        <h2>전체 프레임 시트 (오른쪽 보기)</h2>
+        <span style="font-size:12px;color:var(--muted-foreground);font-family:ui-monospace,monospace">Idle 6F · Walk 8F · Attack 7F (Total 21F)</span>
+      </div>
+      <div id="strips" class="strips"></div>
+    </section>
+  </div>
+
+  <script>
+    const CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~";
+    const PART_COLORS = ["#a8385a","#7a5cff","#ff8a3a","#4fb0e0","#9cc45e","#5fdf9a","#e05a4a","#f2c14e","#ff5fd0","#9af0ff","#ff5f87","#c7ff5f","#ff3b6e"];
+    const vampirePalette = ["#1c0c14","#ffffff","#8f223d","#68182e","#e2d5f2","#c0add4","#b42e4c","#42223d","#ebb85b","#2c1529","#f0e7fb","#b87f35","#581c38","#572f50","#f4ebd0","#cfc0a0","#9f8ab8","#ca9355","#4b132c","#400715","#8f4464","#7b4353","#371e31","#be884c","#742333","#e06e97","#8d588b","#c44865","#6d4d5a","#fdccf6","#956996","#ac3d55","#d49b69","#caacbd","#5f3138","#ead9c9","#dea37a","#a42442","#b7a695","#a57ba9","#5f3d48","#a89783","#8f3b44","#12040b","#6d3c6c","#bc4d77","#f49cca","#ed94be","#320c1d","#740718","#e6b3ce","#a40a31","#fabae4","#e9a7b5","#a28d78","#eb7dab","#d889bb","#937d6a","#a16b44","#845849","#b594b7","#7d695c","#270805","#774339","#b43a65","#512529","#a9534a","#bf9dc6","#7c2943","#724c7a","#92592a","#cf567b","#801331","#dc618a","#c67948","#78516a","#bf9575","#ce5b93"];
+    const vampireRows = ["..........................................................................","...................................aaaaaaaaaa.............................","...............................aaaaaaaaaaaaaaaaa..........................",".............................aaammmmmmmmmmmmmjjaaaaR......................","............................aaammmmmmmmmmmjjmmjjaaaaa.....................","...........................aammmmmmmmmmmmmmjjmjWsmmmaa....................",".........................aammmmmmmmmmjjjmmmmjjsmmssmmma...................","........................aamummmmmmmmssmmaamjjjmmmmmmmmmaa.................",".......................aamummmmmmmmsmmmmmaajjsjjmmmmmmuma.................",".......................amummmmmmmmmmmmmmajajmmmmsmmmmmmuma................","......................aammuummmmmmmmmmmmaajmmmmmmmmmmmmuuma...............","......................ammuuuumummmmmmmmaaaammmmmmsmmmmuuuuaa..............",".....................aamuuuumuuummmuumaeeeammmmmmusmmummuuWa..............","....................aammuuummuuummuuusReeeRmmmuumuuWuummmumaa.............","....................ammmmmsmuuuummummReeeeeammuuumusmummmmmma.............","...................aammmmjsmmmmmmmmmmaeeeeeammmmummmjummmmmmaa............","...............y...aammmjjsmmmmmaammmaeeeeeeammmmmmmsmmmmsmjaa............","..............k_...aammmjjsmmmmhaammmaeeeeeeaammmmjmmsmmmjjwaa............","...*..........*-c..aammjjsmmmmmaqammaeeennnn(aammmjmmmjmmjjjaa............","........tttW...d...aammjsmmmmaaw8ammaenmmneeeeammmmjmmjjjjjjaa............",".......tttttt......ammjsmmmmaaNNwWmaaenmeeeeeeeaammjjwjaaaaaaa............",".....ttt__dyttt...aammammmmaNNNNWmmReeeee[aaaaaaaamwjaReeeeeaa............","....tt_U_$__ddtt..ammmammmaaaaaaWmaeeee&aaaaaaaaaamaReeeeeeaaa............","....td=0c3gL_dyt..ammammmaaaaaaajaeeeeeaaammHHHaammReeeeAeeaa.............","...tt_LL$DzcL_dtW.ammammaajaHHsaaaeeeeaassWsHHHaammeeeAA&eaaa.............","...td_L$4DD{g__dt.amaamajjmabbdadeeeeeeYddW_bbbaamaeAAAeeeaa..............","...tdBz0DDDD0=Fdt.a%ammjjsmabbLtFDeeeeeeggtgbbbammaAAAeeeawa..............","...td_g$4DD3ggddt.aaammjjjmabbLLgDeeeeeeggggbbaammaAAeeeaama..............","...Wtd_L$0zLLddtW.aaammjjjsmabkFFeeeeeeeYQFkbAammmaeeeeaamma..............","....tdd_LVggdddt...aammmjjsma111eeeeeeeeeee1111mmmaeeSaammma..............","....ttdydBddddtW....aammmjjWaeeeeeeeeeeeSeeeeeammWaaaajjmmmaa.............","..y..WttddddttW......aaaaaaaaeeeeeSSSSSSeeeaRRaaRR!aaajjmmmmaa............","..*....tttttW...y.....a!ccccWaeeeeetttbteeeRrrrrrrrr]awssmmmmaa...........",".*Ty....tttW.........aaxrcccc!aeeee--Lteeee!rhhhhhhhajjmsjmmmmaa..........","..y...................aa!r^ccssaeeeeffeeeea!Ghhhhhwajjjmmjwmmmmaa.........","............aaa..aaaa..aWa!rQyddaaeeeeeeN(!rhhhhhjajjjjjmaaaammmaa........","............aeeaaaaaa..amsaaRrdddsaaaA((Aa!rhhhjaajsjjjjmaaaaammma........",".....aaaaa..aeeaassa...ammjaa!+dddmRR8888!rhhjaaaaajjjjjmmassaaamaa.......","....aNeSeeRRaaeeaasa..aammajjjRrdd!rr!&8!rhjjajnhnhajjjjsmaswwaaaaa.......","....RaNDAeSAA&eeeasa.aam%ajhhjj!s!+UXxR!ajjjajhhnnhhajjjjmasjjmhaaa.......",".....RaNAeeAeeeeeaaaaamhRhhhhj!xR2+ZXx7GOhhhjjnhhhhnnajjjjasjjsjhaa.......",".......R8AeeEe88eNjaaamjahhhj!rRPo7XF5o!Gxhhjnnhhnwwnajjjaasjjmjwmaa......","........Raeeeeeee[oajaawahhj!rjlafeffffefalhanhhnnnjwajjaassjjmmsshaa.....",".........aa&eeee8CoOawaaaaha@Rlafeekeekeefarawnwwnnaaaaaawjmmsmmmsshaa....","..........aaaaNeCJoOO!wwajaa%dhafeekkkkeefahajhnWjajjajjjsmmmjmddmswaaa...",".........aawaMCCCoOOIraahjjahmjhapeeffeepahhjajwjajmmhRjmmdccssdcymswaa...",".........awwaMMOJvOOIxmawmjajmjjhapoooopahjjjaaaawmmmmjamccc*msccc*swwa...","........aassaM9JhhO%Gsmmammjaj6ssaaaiiaaajjjjassaajmmmma*cccc*scccc*swaa..","........aasma9ohI%%rjmmmjmhjaaj6dsmmllmmjjjjassssajaawm%a*ccccscccccmwaa..",".......aass**RaaaxxWsmmmmmjasaj6rmWdxs6jjjjRsssssRammmmmaaacc*sccccccswaa.",".......aass***mwaaajwwmm%j!ssajxsWhWWdxhhjjasssa!rrsmmmmaaa!**sccccccswaa.",".......aascyaaahaswaaawwwasssajryyW*ydxhhjjasaahhOIGsm%waawaa*sc*aaac*waa.",".......aas*aR..aawaaaaaaasssaRjryrwWrdxhhjaaaapoOOO%rjhaaaajaascaaaaa*waa.",".......aawaa....ahabbawccccddaWrydh*ddx%aaeeeeCCJOOvGRjaahaaaawaa...a*waa.",".......aaaa.....aaabahaccccddar%dxWWGd)rafSNeee&CoOO%raahhaa.aaa.....awaa.",".......aaa.......a.ahhaccccddaRxKdjydrraaa&eeeee8[Jhmraahhha.aa......ahaa.",".......aa..........ahadccccddaja!rsyraajjaNeNeeee[JO%aadahha..........aaa.",".......aa.........ahhadccccdda%xa!GGi!ijhaeNeeNNNO9oa!ddahhhR.........aaa.","..................ahasdccccddajjjjjjiiljjhaAeaaaaM9Jadddahhha.............",".................ahhaddcccddajjjjjjiacaijjhaajjjwca!dddddahhha............",".................ah!dddcccddajjjjjiadcgaijjjjjaddcccdddddahhha............","................ahhRdddccddahhnhhiacdcgcalhhnhhaddccdddddahhhwa...........","................ahh!dddccddahhnhiagcdcgcdaihnhhaddccdcddddahhha...........","...............ahhaddsdcddahhhniacgcdcgcdcainhhhaddcdcddddahhha...........","...............ahhaddscddahhhhiadcgcdcgcdcgalhhhhadddccdddahhhha..........","..............ahhhadddcddahhhiaciliiliiliilcaihhhadddccdddahhhha..........","..............ahhhaddccdanhhiagcdcgcdcgcdcgcdaihhnaddcccddahhhhha.........","..............ahhhWdcccdanliacgcdcgcdcgcdcgcdcalinaddccccsahhhhha.........",".............ahhhaddcccailaadcgcdcgcdcgcdcgcdcgcaliacccccddahhhha.........",".............ahhhasdcaasadgcdcgcdcgcdcgcdcgcdcgcdasaaccccddahhhha.........",".............ahhhasdadcgdcgcdcgcdcgcdcgcdcgcdcgcdcgcdacccddahhhhha........","............ahhhhadasdgcddgcdcgcdcgcdcgcdcgcdcgcddcgdsacccdahhhhha........","............ahhhhadaasdcgcgdccgcdadcgcdadccgcgdccgcgsaaccmmahhhhha........","............ahhhhadccadgdgdgdgdadaaaaaaaaadgdgdgdgdgacccccdahhhhha........","............ahhhhadcccaaaaaaakaaafaaa.aaafaaaeaaaaaadcccccmahhhhha........","............ahhhhad*maaawafekkeeefa.....afekkeeefcaaaascccdahhhhha........","............ahhhhamaR..a..afekkeefa.....afekkeefaaa...aaaQmahhhhha........","............ahhhhaa.....awafekkeefa.....afekkeefa........asahhhhha........","............ahhhhR......awafekkeefa.....afekkeefa.........Rahhhhha........",".............ahhha.......aafekkeefa.....afekkeefa..........ahhhha.........",".............ahhha........afekkfefa.....affkkeefa..........ahhhha.........","..............ahha........afekkeefa.....afekkeefa..........ahhha..........","..............ahha........afekkeefa.....afekkeefa..........ahhhR..........","...............aha........aqfffffqa.....aqfffffqa..........ahha...........","...............Rha........aaaaaaaaa.....aaaaaaaaaa.........ahha...........","................aa........amOar66R.......a6]ammnwa.........aha............",".................a........amOar66R.......a6]ammnwa.........aR.............","..........................aIaa%wwa.......awwraOhaa.........a..............","..........................aana%wja........awhaaaha........................","..........................aIaahja.........RwmaIIaa........................","..........................aIaahja.........RwmaIIaa........................","..........................aaIamja.........awmaaIaa........................","..........................awammj...........aw%aawa........................",".........................RImamhw...........awhRIOa........................",".........................RImamhw...........awhRIOa........................",".........................RaaG%%wa..........aw%Gaaaa.......................","........................anhammhwa..........aw%maIha.......................",".......................aaaa7m%jwa..........aw%%7aaaa......................",".......................R%%am%haha..........aa%%hmm%a......................",".....................aavv%%%haaha..........aham%vvvha.....................","....................amvv%%%haaaha..........ahah%%vvv%a....................","....................ahh%%%haa.aaa..........aaaa%h%hhha....................","....................aaaaaaaa..................aaaaaaaa....................",".........................................................................."];
+    const vampireMappaRows = ["...............................................RRRRRRRR................................................................................................","...........................................RRRRRRsRmRRRRRaRR...........................................................................................",".........................................RRRRsmmmsssmmjRRRRRRRR........................................................................................",".......................................RRRmssssmmWjWsjjjmmmmmRaRR......................................................................................","......................................RRmmmmmmmmmmmjjjssmmmmmmmsRR.....................................................................................",".....................................RRssssmmmmmssjjjssssmmmmvvmm!R....................................................................................","....................................RsmmmsssmmjjmjjjjmmmmtmmsmvQvssR...................................................................................","...................................RmmmmmmmmmmmjjjjssmmmmmmmmmvvvvmmR..................................................................................","..................................RmmmmmmmmmmmmjjjmssmmmmmmmmQQQmmmssRR....................RRRRRRRRRRRR................................................",".................................RssmmmmmmmmmmWjjjWWmmmmmmmmmmmvssssssRRR...............RRRRRvvmmmssRRRRR..............................................","................................RssvsmmmmmmmmmjWsssWWmmmmmmvvvmmsssmmmsRRRRR......RRaaRRRRvvmmmssssssmmWRRR............................................","...............................RRvvvmmmmmmmmsRWssssmsstssmvvvvmmmssmmmmmWRRRRRRRRRRRRRmmmssssmWjjjjjRRRRRRRR...........................................","...............................RRvvssvmmmmsssRasssssssstsvvvmssmmmssmsmmsWjjRRRRRRWmssmmmmssWjjjjRRRRR...RRRR..........................................","...............................RmQmsvvmmmsssRRRmmmssmmmvssvsssmmmmmWjmmmmmmmjjWsmmmmmssmmjjjjRRR.......................................................","..............................RsssWvvvsmvvsRR&RmmmsssvQvsWmmsmmmsmmmWWWssmmmmmssmmmmmsssjjjjRRRRRRRRRRRRR..............................................","..............................RmmssvvssvvsRR&e8RsssvssmvssjmmmmmmmmmssmjjjjssmmmmmmjWjjjjsmmmmRRvvvvvvvmmRRRR..........................................",".............................RRmmWsssWvQmmR8eeeRRmmQvsssssjjWmmmmssmmmmmmssWWWmmsWWjjmmsmssssssssssvvQQvmssmRRR........................................",".............................RRsWmmmWjmmm!&eeeeeR!mmsssmmmmjjWmsRRRmmmmmmmmmmmmmmmmmmmmmmmmmmssmmssttttttmmmmsRRR......................................",".............................RRsasmmjsssRReeeeeeeRRssmmWmmmWjjRReeRmmmmmmmmmmmmmmmmmmmmmmmmssssmttttWWWWjjjjjjsmaR.....................................",".............................RmjjsmWjmssR&eeeeeeeeRRmmmmWWssRRReeeRmmmmmmmmmmmsssmmmmsssmmmssjjjjjjWWssmmjjjjaaRmRR....................................",".............................Rmjjmsammm!Reeeenneeee&8RsmssmRRee(NeaWWmmmmsmmmmsssmmsssjjjjjjjjjjssmmmmssssssRR.RRRRR...................................",".............................RsWmmWjsm!a&eeemmeeeeee&8RRRRRReeA8eRaWjjmmmmRRRRRRRRRRRRjjjjjjjjmssssmmssWjsmmmRR...RR...................................",".............................RmasmjjssR8eeemmeeRRRRRe&ammWRee(&&eRssmmmmmmRR**ShhhhwhhRRRRRRRRmmWjjjjjjjjjjjWsR....R...................................",".............................Rmjssjams88eeemmRRRRRRReeqmmWReA8&eeRmmmmmmmmmRR*hwhhhhhhhhhhwRRRRRjjjjjjjjjjjjjjmR.......................................",".............................RmjmmjRmR&eeemmRRRRHHReeeeRmmRAAAeeRjmmmmmmmsmmRhhwwsWWWWWsaaaahhRRRRRjjjjjjRjjjjjRR......................................",".............................RjjmsjaWR8een8RRssekbReeeeRmmRNAeeRjjjjmmssmmssRwwhhWdssssssssdWWawhwRRRRRRRRRRRjjRR......................................",".............................RRjssjaRRReeeRRRsbbbbReeeeRmmReeeRRRRjjjjjmmsWjRhhahwssssddddddsssaWhhhRRRR....RRjjRR.....................................","..............................RaWsjaRjReeeeccccbbbeeeeeRssReeRRsRRjjjjjjssssRhWsWwwasdccccccccdddsWahhRR......RRRR.....................................","..............................RRjmjjRjReeeeecLbbbY11eeeRmsReRRRRRRjjjjjjjjjRRhassswhWsdcccccccccssssWhhRRR.....RRR.....................................","...............................RRmsjjjReeeeeeeeee111eeeRmRRRRRGGjRjjjjjjjjjRwWsssdsaahd_cccccccccccsssaahRR......a.....................................","................................RRssjReeeeeeeeeeeeeeeeeRRRRGrjjjjRRRRjjjjRRwhWddccssWaascccccccctRRRRRRmhhRR...........................................",".................................RRmmReeeeeeeeeeeeeeRRRGKKhhjjjjRRjjjRRRRwwwasdccccdssawccccccRRRR....RRRRRRR............RRRRRRRR......................","..................................RRRReeeee8SneeeeeeRKrwhhhhjjjRahhhhhhRRwwWsscccccccssaWccccRRR........RRRRR........RRRRRRRRRRRRRRR...................","..........RRR.....................RrssReeettbb!eeeeeeRGwwhhjjjRjjhhhjjhhhRsdddccccccccdWaWccRR..................RRRRRRRRRhhhhhhhRRRRRRRR...............","..........RMoRRRRRRRR............RGF_d!ReetttFFeeeeeeRGwwwwjjRjjjjhhhhjhjRRddcctRRRRRRcdaw!cRR...............RRRRRhhhhhhhhhhhhhhhhhhhhRRRR.............","..RRRRRRRRR9oRRRRRRRRR..........RRK^ccdRReetggFeeeee((KhhwwjRRjhhhjjhhhRhjR!ddRRRRRRRRRRRaWcR..............RRRRRhhhhhhhhhhhhhhhhhhhhhhhhhRR............",".RReeeeeeee8OooOOOOOKRRRRRRRRRRRRRRRKGyd!Ree88eeeej((&GhhhjRRRRhhhhjjhjajjRRRRRRR......RRRaWR........RRRRRRhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhRRR..........","RRfNeeeeeee88PohOOOOKRsssmssssssmjjRRRGcdsReeeeeERj(qfGwhjRR&ERRhhhhjajaRRRRwhRRRRRRRR..RRRwRR...RRRRRRRhhhhhhhhhhhhhwhhhhhhhhhhhhhhhhhhhhhhRR.........","RRSeeeeeeeeenoohOOOOKRsmmssssjssmsjjRjRR@lssRRRRsRR&fRGwwRqeeee8RRRhjjjRRWWsRRjwhhhhhRRRRRRRRRRRRhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhRR........","RRSeeqeeeeee&CoowOOOOismmssssjssssjjRRjjRRRdddddsRGR&RGhRReAeeeefRORRRRRjWsmsRRRhhhhhhhwwhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhRR.......","RRSee8neeeeeeooMwOOOOiRmmmsssjjssmjjRhhhjRRR66ddR1XRRRwRRe(eeeeeeeOoRRRRRRRRRsRRsRhhhwwwhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhRR......","RRSeqnSneeeeeoMMwOOO%6jsmmsmsjjssjjjRahhjRjjRR6RRXXxRRRRR(eeEeeeee8oowOOiRRssaam!stRRwhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhRR.....","RRSe888Seeee8ooM%%%%%6jjjjjmjjjjjjjjRRRjRjjjRRRRRXtxfRhhReeEeeeeeeeOo%OOOGRmmmsssRssssssRRRRhhhhhhhhhhhhhhhhhRRRRRRRRRRRRRRRRRhhhhhhhhhhhhhhhhhhhR.....","RRn888neeeeNhnMW%%%%l6jjjjjjjRRRRRRRRjjjjjjjRRRRnlxRYbRjRfEeeeeeeeeOooOOOKRmmmsssRsssssssssssRRRRRRRRRRRRRsssssssssssssssssssssssRRRhhhhhhhhhhhhhRR....","..RSSnqee8RRMbMO%%%%lRRRRRRRRRRRRRRRRRjjjjjRRRRbfRRffbbjhReee88eeee&ooOOOOissmmmmjssssssssssssssssssssssssssssssssssssssssssssssssssRRRhhhhhhhhhhhR....","..RRRN88RRRRCMRRRRRRRR...............RRRRRRRRRfbffffbfbRWRee(RE88888MM%OOOiWssmmjjsssssssssssssssssssssssssssssssssssssssssssssssssssRRRRRRhhhhhhhhR...","....RRRRRR.RRRRRRRRRR.................RRRR..RRbffbffbbJRhhRR8RRR888OoJ%%%%ljjssjjRsssssssssssssssssssssssssssssssssssssssssssssssssRRRR..RRRRhhhhhhRR..","............................................RRRffbbfoRRGwhhjjjjRR59o9j%%%6RjjjjjRRsssssssssssssssssssssssssssssssssssssssssssssssRR.........RRRhhhwwR..","............................................RRwRRJJRRddGhhhjjjjRRM9oj%%%%6RjjjjRRssssssssssssssssssssssssssssssssssssssssssssssRRR............RRwhhhRR.",".............................................RhhxRRRddd@hjjjjjjjRRRRRRRRRRsRRRRRsddddddddsdsssdsdssddddddddddddddddddddddddsssRR................RRhhRR.","..............................................Rjjjttsstt6jjjhhjjjjRRssRRRRsssssssdddddddddddddddddddddddddddddddddddddddddddd!R..................RRhhRR","...............................................RRR!sWs)td%hhwhhjjjjRRRsssssssssssssddddddddddddddddddddddddddddddddddddddddd!R....................RRhRR",".................................................RR!dWdddGwwwhhjjjRRjRRRRRsssssssssttdddddddddddddddddddddddddddddddddddddddR......................RRRR","..................................................RRddwGdrGhhhhjjRjjjjjjjRRssssssssssttddddddddddddddddddddddddddddddddddddRR.......................RRR","...................................................RGdwWrdKhhhaRwwhjjjjjjjjRRRssssssssssttddddddddddddddddddddddddddddddddRR...........................","..................................................RRR@GwGddwhhRhhhhhhhjjjjjjjRRRssssssssssttddddddddddddddddddddddddddddRRR............................","................................................RRRwwh!KKdRwwhhhhhhhhhhjjjjjjjjjRssssssssssttttddddddddddddddddddddddddRRR.............................","..............................................RRhhhhhwGRRRGhhhhhhhhhhhhhhjjjjjjjaRRssssssssssssttdddddddddddddddddddddRR...............................","............................................RRRwGGKKRRRtdd!KhwwhhhhhhhhhhhhjjjjjlRRsssssssssssssstt!ddddddddddddddddRRR................................","...........................................RRRRRRRdtddtdddtRRGwhhhhhhhhhhhhhjllR!dRsssssssssssssRRRRRRRRRRRRRRRRRRRRR..................................",".........................................RRRRLLLddtdddddddtdWRGKhwhhhhhhwhGGxlR!dddRsssssssssssRRRR....RRRRRRRRRRR.....................................",".........................................RLLLLdddtLLctddddtddtdRRGKKKKKKIRRRRddddtddRRssssssRRR........................................................",".......................................RRdLLLddttLLLtdLLddLLdtdddRRRRRRRRdddddddddttRRRRRRRRR..........................................................","......................................RRRRRddddLLLddLLLLdtLLdtLLLdtdddtdLLLddtdddddRR..................................................................",".....................................aRee&&RRyLLLLdtLLLddtLLLtLLLLtLLLdtLLLLddddddRR...................................................................","...................................RRReeee88RRLLLdtLLLLdtLLLLdLLLLtLLLLdtLLLLdddtRR....................................................................","..................................RRfeeeeee88&RdddLLLLddtLLLLdtLLLdtLLLddtLLLLLdRR.....................................................................",".................................RReeeeeeeee888RR!LLLLddtLLLLdtLLLddtLLLddtLLLRRR......................................................................",".................................Reeeeeeeeeee88&8RRRLdddLLLLLdtLLLLdtLLLLdtRRRR........................................................................","................................RReeeeeeeeee888888RRRdddLLLLLdtLLLLdttLL!RRRR..........................................................................","..............................RRReee8eeeeeee888RRRR..RRRRLLLLdtLLLLLRRRRR..............................................................................",".............................RRnRReeeeee88&&&RRR.......RRRRRRRRRRRRR&RR................................................................................",".............................RInRGReeee&8RRRR...........RR8&&&&&888&RR.................................................................................","............................RRhRGGGReee&RR..............RReeeeee&888RR.................................................................................","...........................RRRRGGGG6R&8R................Reeeeeeeee&RRRR................................................................................","..........................R%RhRRG66666R.................ReeeeeeeeeRR66RRRR.............................................................................",".........................RRRRRRhRR666RR.................Reeeeeeee8RR666RRRRR...........................................................................",".........................RRIRRshjRR66RR.................Reeeeeee&(8R666RjjjRRRRRRRRRRR.................................................................",".......................RR%RjRmmjjjjRRR..................Reeeeee8&&&R666RjjjjjRRRRjjjaRRR...............................................................","......................RRRRRRhhjjjRRRR...................Reeee8&&8&&RGGGRhhmmhjjjjj%jjRjjR..............................................................",".....................RRRRRmmjjjRRR......................RReee8&&&88RGGGRjmhhhhhh%%%%jRjjR..............................................................","....................RR%%RRshjjRRR........................RR888&&&&RRRRRRRRRRRRRR%%%%wRRRR..............................................................","....................RR%RmmjjRR............................RRRRw&8R%h%RR%RR%RR%%RR%%%%RRRR..............................................................","..................RRRRRsshjRR..............................RRRRRRR666RRRRRRRRRRRRR%%%wR................................................................",".................RRRORmmhhjRR...................................RRRRRR........RRhhR%%%R................................................................",".................RRRRRmmmhjRR..................................................RRRR%%%RR...............................................................","..............RRR%%RsssmhjRRR..................................................RRRRR%%RR...............................................................","............RRRR%%%%mmhhjRwRR..................................................RRRRR%%RR...............................................................","...........RRvvv%%%%RjRRRjjRR................................................RRRvv%%R%RR...............................................................","...........RRhm%%%%%RjRRRjRR.................................................RRh%%%%%%RR...............................................................","...........RRhh%%%%RjRR.RRRR.................................................RRh%%%RRRRR...............................................................","...........RRRRRRRRRRR..RRR..................................................RRRRRRRRR................................................................."];
+    const vampireWalkRows = ["...................................aaaaaaaaaa.........................................","................................aRaaammmsmaaaaa.......................................","..............................aaammmmmmmsmmmjjaRRaa...................................","............................RaRmmmmmmmmmjjmmmjjRaaRRR.................................","...........................aRmmmmmmmmmmmmjjmmjassmmmaaa...............................","..........................aammmmmmmmmmmmmmjjjmmsssmmmmaa..............................",".........................RavmmmmmmmjjjammjjjmmmmmmmmmmmRR.............................","........................aammmmmmmmsmmmsajjjjjjmmmmmmmvmma8............................","........................RmvmmmmmmmmmmmmjajmmmmsmmmmmmmvvmR............................",".......................aRvvmsmmmmmmmmmRRjmmmmmmsmmmmsvvvvRR...........................",".......................amvvmmvmmmmmmmmRaammmmmmmsmmmvvvvvsa...........................","......................aavvvsuvvmmummma&&ammmmmmvvsmvvmmvvmaa..........................","......................RmvvssvvvsvvQmRaeeRmmmvvmvvmavvmmmvmmR..........................","....................RRRmmssvvvmmvssmaeeeeammvvusvmWmmmmmmmsaa.........................","....................aammmsmmmmmmmmmReeeeeammsmvsmmmjmmmmsssja.........................","....................aammWWmmmmsmmmmaeeeeeeammmsmmmsssmmsjsmja.........................","....................aamjjmmmmmaRmmmaeeeeeeaasmmmmmmssmmsjjmja.........................","...................RRmmjsmmmmRqammaeeennne[Rammmmjmmjssmjjjja.........................","...................RRssjmmssaa(ammaenmmneeeeammmmjmmjjRaaRRja.........................","..............m....ammammmmRqnhamReenmeeeeeeeRmmmjjmRjjeeeRja.........................",".............*Ty..aammammmsaNnhsmaeeneeeeeeeeRaamjaREeeeeeRjaR........................",".......t!tt...Ty..aRmmjssmaRRaamReeeeeRAaaaaaaaRmjaeeeeeeRjjja........................",".....Wttttttt.....aRshmmsaaRaaaaeeeeeEaRaaaaaaasmaaeeeEeeRjjWa........................","....tttdddddtW....aRRammmRaaaRaaeeeeRaamsHHHaaRsmReeAAeeajjjsaa.......................","....tdzdF__ddtt...RRmammajjRHsRReeeeRsasmHHHaERmsReAAAeeRjjWmWa.......................","...tdT0$0{ccddt....aaammajjRbL!DeeeeeLLLLbbbaeamsRAAeeeRRjmmmmRa......................","..!t_cc$D0cc_ddW...aaamsjjjRbLLDeeeeeLLLbbbeeeammReeeeERjjmmmmmaaR....................","..td_cFD00DU__dt....Ramsmjja1YeeeeeeeeeebbneeeammReeeRjjjjjmmmmmRaaRR.................","..tmd{0D00DUTQmtt....RRmmjjRYeeeeeeeeeeeeYYYeRsmmReeARjjjjjjmmmmmmaRaaaa..............","..WmdL$300zgLdmt......aasmjaeeeeeeeeeeeeeeeeeRssmaRRajjjsjjjjmRRmmjmmWRRR.............","..Ytddcc4zLcddte.......RRmma8eeeeeeee(neeeeeeamsRjRjjjjjmmjjjRRaajjammmmaa............","...tdddc3gcdddt.........aamRReeeeSsssbseeeRaaaaRRRaaaRjjmmmjjjRssRaaRjjmmaa...........","....!mddFddddt...........aaRRaeeeeFFFseeeeRrrrrrr666lajjjmmjjjRjshhhhRaajmaR..........",".....Wtdmmdtt...........aaRccdaeeeeeeeeeeearhhhhhhwwRjjjjmmmjjRamjjjhhhhRRaRa.........",".*.....Wttt....yy.......RrrcccdaeeeeeeeeeNarhhhhhhjRjjjjjjmmmjRjssjjmmjjhhRaa.........","*Ty......................aarrcddaaeeeeeq((arhhhhjjRjjjjjjjmmmmaasssjmmmmjjhhaa........",".y..........Ra............aaarrdddaRRa((qqRrhhhjRaaRjjjjjjjmmaajmmmmsmmmmmjjhRR.......","...........ReaR.............RRRrdddmRa888RlhhhjRjjwwRRjjjjjjmajjmmdmjmdcdmmmjhaa......","....Ra.....aeeRR...........RRjjarddRxxa88alhjjawnnwnnjRjjjjjRajmmmdymmdccccmmjwaR.....","...ReEaRR..aAeeaa.........Rahhjwa@arVXxaaxjjjRwnnnnwnnwajjRRajmmdcccdssccccymmjwRa....","...awe[eeaaR[eeeRR........RhwjhjRxRxLXxaxhhhhjjnwnnwwnwaRRjjjjmmccccccsscccccdmjwaa...","....RRYAeeAeeeeeRRaa......RjwnjRlaY9Xc9fRxlhhjnnwnnnwwwajjjjmjjmccccccsmccccccmmjjRR..",".....aaqEeeEe88eNooaR.....RwhhRxRfkf55kfeaRxhannnwnnwaaRaammmmjmcccccccmmcccccccmjRR..","......EaReeeeeeeCoOOOR....aaRhRafkfkefkkYYRxhajnnwwwajjjajRmmmjmcccccccymcc*Raacmmwaa.","........Raeeeeeq5ooOOra..RjjjRRaYfkkkkkkffajhjRwhnwRwjsmjRwRmmmsdyRR*cc*sc*aRaaRRamjR.","..........RRRNeCoooOOGaRRwmmjjahaYkeekYkpRjhhjRRwwRjwmmmmjRwaamssRRjRR*ss*sRa....aajRR","............aMCCoOOOOlamjRmmmjRhRpeeeoopahhhjjjRRRRjwwmmmmjRwRjRajjjjjRRmsRjR.....RaRa","............RM9o%%OO%RRmhajsmwRjsRpopaaR%jjjjjjjaRdRjwhhhmmwRwRRjjjjjjRRRmajR.......Ra","............R5oo%%%%RRmmmmjmmjaaj6aRRmdljjjjjjjjaddmRjwjmmmmwaRRjjjjjjRRRaajR........a",".............aRR%%lRjjmmmmmjjaamRrdjdlsljjjjjjjjRddddRjmmmmjRrrrRRjjjjRRaaajR.........","................aaaaajjmmmjjR.RmRjryjjmrjjjjhjjRmdddddajhmjRrl%OORjjjjR..ajja.........","....................aaajjmja..RdRjrjyxsrhhhhhjjRdddddddRjjRGOOOOI%RRRR....Rjja........",".......................RRRa...RdmRryjsdrhhhhhjjRddddddddRRl%OOOOoooRRa.....RaaR.......","..............................RddRrsdw*srhhhhhhjRddddddddRl%OOoo2oCCwaa...............","..............................RddRryjrjmrhhhhhjjjRdddddddRR%%o9oCA8&RwwR..............","..............................RddRjryayGjhhhjjhjjjRmddddddR%J9oC8eeeeRRwa.............","..............................RdmRjwGGGahhjjhhhhjjjRadddddmap9[8eeeeeeeawR............","..............................RdRjhjGaRhhhhhhhhhhjjjjRdddcdaRR8eeeeeeEEahjR...........","..............................RmahhrRdaGhhhhhhhhhhjjjjRmddcdmReeNeeNeEERhhjR..........","..............................RRhhGRymyarrhhhhhhhhhjjjjRddccdaqeRqeeeEEahhhjR.........","..............................ajhhGaymyyRRGhhhhhhhhhjjjjRddcccReaR8eeRhhhhhhjR........","..............................ahhGRLymyyLdaGrwhhhhhhjjjjjRmdccmRaRa..RRhhhhhhjR.......",".............................RhhGRmLydyyLdyRRGxhhhhhhjjjjjRdcccdmmRRRaRhhhhhhhja......",".............................RhG!lGllKrGGll6yaaGGrhhhhjjj66!dccccddmddmjjhhhhhhjR.....","............................alGRmdgydLydgymLLm*RRRGGGr6llaaamdycccdddddRRhhhhhhwR.....","............................aa!smygydLydgymLLydLLyaaaRRaayLdRRcccccdddddmhhhhhhhjR....","............................RygymgLmdgydgydLLLdLLgdyyLcdyLLLmRdcccccdddddmRhhhhhhjR...","...........................adLLdcgymggydLgydLLydgLydyLgydyLd!mdccccccddddmRhhhhhhja...","..........................ayLLymggymgLydggydLLgdgLLydyLLyyRR!dddccccccddddmhhhhhhhja..","..........................RygydygLydgLydggymLggydLLLddyddRmmddddcccccccddddahhhhhhhR..","..........................aR!aaaR!!mLLydggymLLLymdLLy!ymRmdddddddccccccydddmhhhhhhhR..","..........................aRRaR&&aRRRQddLLymdgLym!QQRR8R!ddddmRmRRdcccccdddmRhhhhhhR..","..............................R&&&&RRamRRRRmaQyyma&RaR8RddmRmRRRRRaRR***cddmRhhhhhhR..","..............................R&&&&&&&RRRRdaRRR&a&&&&&&aRRaRR......Raaaa*RmdmjhhhhhR..","..............................Reee&&&&&RadddmR&&&&&&&e&aRR..............aRRmaahhhhhR..",".............................Reeeeee&&RaRddddmR&&&e&eeeeRR.................RaahhhhR...",".............................Reeeeeee&RjjmddddR&&eeeeeee&RR..................RhhhhR...",".............................aeeeeee&&RjjRdddRaR&eeeeeee&RRa.................Rhhhha...","............................Rqe&&eee&ajjjjmdmR.R&eeee&ee&R66R.................Rhhha...","............................aae&eee&RRjjjjRda...aReee&eearr6R.................RhhR....","............................Raaeeee&RRRjjjamR....R&eeeearrrwjR................RhhR....","............................ahIaaee&R.RRjjaR......R&&harrrjwwaR...............Rjha....","...........................RaIRGrRRRa..RajwR.......RRRhRrahhwwjR...............Ra.....","...........................Raaarr666R...aawR........RhmhRRRamjjRR..............RR.....","...........................RIaajj66aR....awR.........aaRRIRRhshwwaR............a......","..........................RaRRa%%jwa......RaR.........RRIIIIRhmwwwRRR.................","..........................aIRRR%wwRR.......aR...........RRIRaaamwwjwwR................",".........................RRaIRh%wwR......................RRIIaa%hjwwjwa...............",".........................RIRaahjwa........................RRIa]%hwRRRwwa..............",".........................RRIRmhwjR.........................RRRRR%wRaRRwR..............","......................RRaIaRsmhwR...........................RIIR%wR.RRR...............",".................RRaaRRIIRRGshjwa...........................aRIR%wwaa.................","................aRvv%%%RIRammhjR.............................RR%%%jaa.................","...............RRwh%vv%%RhmmmhjR.............................a%%%%jaa.................","...............aaa%%%%%%%mhhwwwa.............................R%v%%waa.................",".................RRaa%%hmhwRRwa..............................ROv%wRR..................","...................aaRRwwaaRwwR.............................ROv%%wR...................","......................RRR..RwwR.............................awhhwR....................","..........................aawR..............................RRRRa.....................","...........................aaR........................................................"];
+
+    const outline = vampirePalette[0];
+    const darkPlum = '#42223d', capeRed = '#8f223d', bodyPlum = '#2c1529', sleeveHi = '#572f50';
+    const goldBright = '#ebb85b', goldShade = '#b87f35', laceWhite = '#f4ebd0', laceShade = '#cfc0a0';
+    const skinTone = '#e2d5f2', skinShade = '#c0add4', skinDeep = '#9f8ab8', bootWine = '#b42e4c', bootDeep = '#68182e';
+    const LEG_EXTRA = 6;
+    const legSrcY = (y) => y < 74 ? y : y < 74 + 17 + LEG_EXTRA ? 74 + Math.floor((y - 74) * 17 / (17 + LEG_EXTRA)) : y - LEG_EXTRA;
+
+    function brighten(hex, t) { const n = parseInt(hex.slice(1),16), m = (v) => Math.round(v+(255-v)*t); return `rgb(${m(n>>16)}, ${m((n>>8)&255)}, ${m(n&255)})`; }
+    const dim = (c) => (c.startsWith('#') ? c + '55' : c);
+
+    // 공통 미니 Rig 엔진 (기본 시안 & 키포즈 시안 공용)
+    function compileRig(rigDef) {
+      const w = Math.max(...rigDef.rows.map((r) => r.length)), h = rigDef.rows.length;
+      const fw = w + rigDef.pad.left + rigDef.pad.right, fh = h + rigDef.pad.top + rigDef.pad.bottom;
+      const srcPx = new Array(w * h).fill(null);
+      rigDef.rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== '.') srcPx[y * w + x] = rigDef.palette[CHARS.indexOf(row[x])]; });
+      const layers = Object.fromEntries(rigDef.order.map((p) => [p, new Array(w * h).fill(null)]));
+      const filled = Object.fromEntries(rigDef.order.map((p) => [p, new Uint8Array(w * h)]));
+      const owner = new Array(w * h).fill(null);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const c = srcPx[y * w + x]; if (!c) continue;
+        const p = rigDef.classify(x, y); layers[p][y * w + x] = c; owner[y * w + x] = p;
+      }
+      if (rigDef.fill) rigDef.fill(layers, owner, w);
+      const rank = Object.fromEntries(rigDef.order.map((p, i) => [p, i]));
+      const depth = rigDef.extendHidden ? rigDef.extendHidden.depth : 4;
+      for (const part of rigDef.order) {
+        const layer = layers[part], mine = rank[part];
+        for (let step = 0; step < depth; step++) {
+          const next = [];
+          for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+            const i = y * w + x, over = owner[i];
+            if (layer[i] || !over || rank[over] <= mine) continue;
+            const colors = [[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>{const nx=x+dx,ny=y+dy; return nx>=0&&ny>=0&&nx<w&&ny<h?layer[ny*w+nx]:null;}).filter((c) => c && c !== outline);
+            if (!colors.length) continue;
+            const counts = new Map(); for (const c of colors) counts.set(c, (counts.get(c)||0)+1);
+            let best = colors[0], bestN = 0; for (const [c, n] of counts) if (n > bestN) { bestN = n; best = c; }
+            next.push([i, best]);
+          }
+          if (!next.length) break;
+          for (const [i, c] of next) layer[i] = c;
+        }
+        for (let i = 0; i < w * h; i++) if (layer[i] && owner[i] !== part) filled[part][i] = 1;
+      }
+      function pointAt(part, point, pose) {
+        const { dx=0, dy=0, rot=0, sx=1, sy=1 } = (pose.parts && pose.parts[part]) || {};
+        const [px, py] = rigDef.pivots[part], ox = (point[0] - px) * sx, oy = (point[1] - py) * sy, rad = rot * Math.PI / 180;
+        const x = ox * Math.cos(rad) - oy * Math.sin(rad) + px + dx, y = ox * Math.sin(rad) + oy * Math.cos(rad) + py + dy;
+        return [Math.round(x) + rigDef.pad.left, Math.round(y) + rigDef.pad.top];
+      }
+      function render(pose, highlight = null) {
+        const out = new Array(fw * fh).fill(null), fromFill = new Uint8Array(fw * fh), skipSeal = new Uint8Array(fw * fh);
+        const line = rigDef.extendHidden ? rigDef.extendHidden.outline : null;
+        for (const name of rigDef.order) {
+          const bright = !highlight || highlight === name;
+          const isFx = (rigDef.glow && name === rigDef.glow.part) || name === 'fx' || name === 'afterimage';
+          const customDraw = pose.customParts && pose.customParts[name];
+          if (customDraw) {
+            customDraw((sx, sy, c) => {
+              const X = Math.round(sx) + rigDef.pad.left, Y = Math.round(sy) + rigDef.pad.top;
+              if (X < 0 || Y < 0 || X >= fw || Y >= fh) return;
+              out[Y * fw + X] = bright ? c : dim(c); fromFill[Y * fw + X] = 0;
+              if (isFx) skipSeal[Y * fw + X] = 1;
+            });
+            continue;
+          }
+          if (pose.stride && rigDef.legs && (name === rigDef.legs.front || name === rigDef.legs.back)) {
+            const legs = rigDef.legs, stride = pose.stride[name === legs.front ? 'front' : 'back'], layer = layers[name];
+            for (let sy = 0; sy < h; sy++) {
+              const t = Math.max(0, Math.min(1, (sy - legs.hipRow) / (legs.footRow - legs.hipRow)));
+              const hip = stride.foot * legs.hipFollow, dx = Math.round(hip + (stride.foot - hip) * t), dy = sy >= legs.kneeRow ? -(stride.lift || 0) : 0;
+              for (let sx = 0; sx < w; sx++) {
+                const c = layer[sy * w + sx]; if (!c) continue;
+                const X = sx + dx + rigDef.pad.left, Y = sy + dy + rigDef.pad.top;
+                if (X < 0 || Y < 0 || X >= fw || Y >= fh) continue;
+                out[Y * fw + X] = bright ? c : dim(c); fromFill[Y * fw + X] = 0;
+              }
+            }
+            continue;
+          }
+          const layer = layers[name], fillMark = filled[name], { dx=0, dy=0, rot=0, sx=1, sy=1, solidColor } = (pose.parts && pose.parts[name]) || {};
+          const [px, py] = rigDef.pivots[name], rad = -rot*Math.PI/180, cos = Math.cos(rad), sin = Math.sin(rad);
+          const idxAt = (fx, fy) => {
+            const ox = fx - rigDef.pad.left - dx - px, oy = fy - rigDef.pad.top - dy - py;
+            const srcX = Math.round((ox*cos - oy*sin)/sx + px), srcY = Math.round((ox*sin + oy*cos)/sy + py);
+            return srcX >= 0 && srcY >= 0 && srcX < w && srcY < h ? srcY * w + srcX : -1;
+          };
+          for (let Y = 0; Y < fh; Y++) for (let X = 0; X < fw; X++) {
+            let c = null;
+            if (rot === 0) { const s = idxAt(X, Y); c = s >= 0 ? layer[s] : null; }
+            else {
+              const counts = new Map(); let hits = 0;
+              for (let j=0; j<4; j++) for (let i=0; i<4; i++) {
+                const si = idxAt(X+(i+0.5)/4-0.5, Y+(j+0.5)/4-0.5), s = si >= 0 ? layer[si] : null;
+                if (!s) continue; hits++; counts.set(s, (counts.get(s)||0)+1);
+              }
+              if (rigDef.preserveOutline && line && hits < 16 * 0.85 && (counts.get(line) || 0) >= 3) {
+                c = line;
+              } else if (hits >= 4.8) { let best = 0; for (const [col, n] of counts) if (n > best) { best = n; c = col; } }
+            }
+            if (!c) continue;
+            if (solidColor) c = solidColor;
+            else if (rigDef.glow && name === rigDef.glow.part && pose.glow && rigDef.glow.colors.includes(c)) c = brighten(c, pose.glow * 0.55);
+            if (!bright) c = dim(c);
+            const i = Y * fw + X, si = idxAt(X, Y);
+            out[i] = c; fromFill[i] = !solidColor && si >= 0 && fillMark[si] === 1 ? 1 : 0;
+            skipSeal[i] = isFx || solidColor ? 1 : 0;
+          }
+        }
+        const edge = [];
+        for (let Y = 0; Y < fh; Y++) for (let X = 0; X < fw; X++) {
+          const i = Y * fw + X; if (!fromFill[i] || !out[i]) continue;
+          if ((X>0&&!out[i-1])||(X<fw-1&&!out[i+1])||(Y>0&&!out[i-fw])||(Y<fh-1&&!out[i+fw])) edge.push(i);
+        }
+        for (const i of edge) out[i] = outline;
+        const hasTransform = pose.parts && Object.values(pose.parts).some((t) => t && ((t.rot || 0) !== 0 || (t.sx || 1) !== 1 || (t.sy || 1) !== 1));
+        if (rigDef.preserveOutline && line && hasTransform && !highlight) {
+          const darkSet = new Set([line.toLowerCase(), '#12040b', '#2c1529', '#320c1d', '#400715']);
+          const seal = [];
+          for (let Y = 1; Y < fh - 1; Y++) for (let X = 1; X < fw - 1; X++) {
+            const i = Y * fw + X, c = out[i];
+            if (!c || skipSeal[i] || darkSet.has(c.toLowerCase())) continue;
+            for (const ni of [i - 1, i + 1, i - fw, i + fw]) if (!out[ni]) seal.push(ni);
+          }
+          for (const ni of seal) out[ni] = line;
+          for (let Y = 1; Y < fh - 1; Y++) for (let X = 1; X < fw - 1; X++) {
+            const i = Y * fw + X; if (out[i] !== line) continue;
+            let touchesFill = false;
+            for (let oy = -1; oy <= 1 && !touchesFill; oy++) for (let ox = -1; ox <= 1; ox++) {
+              const nc = out[(Y + oy) * fw + (X + ox)]; if (nc && nc !== line) { touchesFill = true; break; }
+            }
+            if (!touchesFill) out[i] = null;
+          }
+        }
+        if (rigDef.postProcess && !highlight) rigDef.postProcess(out, pose, fw, fh);
+        if (rigDef.glow && (pose.glow || 0) >= 1) {
+          const [cx, cy] = pointAt(rigDef.glow.part, rigDef.glow.center, pose);
+          for (const [ox, oy] of [[0, -4], [0, 4], [-4, 0], [4, 0], [-3, -3], [3, 3]]) {
+            const x = cx + ox, y = cy + oy;
+            if (x >= 0 && y >= 0 && x < fw && y < fh) out[y * fw + x] = '#fbe4ff';
+          }
+        }
+        return out;
+      }
+      return { w, h, frameW: fw, frameH: fh, owner, def: rigDef, render };
+    }
+
+    function paintOutlined(paint, draw) {
+      const buf = new Map();
+      const put = (x, y, c) => { const rx = Math.round(x), ry = Math.round(y); buf.set(`${rx},${ry}`, { x: rx, y: ry, c }); };
+      draw(put);
+      for (const { x, y } of buf.values()) for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (!buf.has(`${x + ox},${y + oy}`)) paint(x + ox, y + oy, outline);
+      }
+      for (const { x, y, c } of buf.values()) paint(x, y, c);
+    }
+
+    function drawCapsule(put, x0, y0, x1, y1, r0, r1, colorAt) {
+      const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1) * 2;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps, cx = x0 + (x1 - x0) * t, cy = y0 + (y1 - y0) * t, r = r0 + (r1 - r0) * t, ri = Math.ceil(r);
+        for (let dy = -ri; dy <= ri; dy++) for (let dx = -ri; dx <= ri; dx++) {
+          if (dx * dx + dy * dy <= r * r + 0.35) put(cx + dx, cy + dy, colorAt(t, dx, dy));
+        }
+      }
+    }
+
+    function paintArticulatedLeg(paint, hipX, hipY, kneeX, kneeY, ankleX, ankleY, toeX, toeY, isFront) {
+      const reach = ankleY - hipY;
+      if (reach > 0) kneeY += Math.round(LEG_EXTRA * (kneeY - hipY) / reach);
+      ankleY += LEG_EXTRA; toeY += LEG_EXTRA;
+      paintOutlined(paint, (put) => {
+        const thighEndX = hipX + (kneeX - hipX) * 0.85, thighEndY = hipY + (kneeY - hipY) * 0.85;
+        drawCapsule(put, hipX, hipY, thighEndX, thighEndY, 3.2, 2.7, (_t, dx) => isFront ? (dx < 0 ? skinTone : skinShade) : (dx < -1 ? skinTone : dx < 1 ? skinShade : skinDeep));
+        const bootTopX = hipX + (kneeX - hipX) * 0.82, bootTopY = hipY + (kneeY - hipY) * 0.82;
+        drawCapsule(put, bootTopX, bootTopY, ankleX, ankleY, 3.0, 2.3, (t, dx) => {
+          if (t < 0.14) return goldBright;
+          if (t < 0.22) return goldShade;
+          if (Math.abs(dx) <= 0.65 && t < 0.82) return t % 0.24 < 0.12 ? bootWine : '#e2d5f2';
+          return dx < 0 ? darkPlum : bodyPlum;
+        });
+        drawCapsule(put, ankleX, ankleY, toeX, toeY - 1, 2.5, 1.4, (t, dx, dy) => {
+          if (dy > 0.7) return bodyPlum;
+          if (t > 0.68 && dy < 0) return bootDeep;
+          return dx < 0 ? darkPlum : bodyPlum;
+        });
+        put(bootTopX - 1, bootTopY, goldBright);
+        put(bootTopX + 1, bootTopY, goldShade);
+        put(ankleX, ankleY + 2, bodyPlum);
+      });
+    }
+
+    function paintPunchArm(paint, shoulderX, shoulderY, elbowX, elbowY, wristX, wristY, fistDir) {
+      paintOutlined(paint, (put) => {
+        drawCapsule(put, shoulderX, shoulderY, elbowX, elbowY, 3.1, 2.4, (t, _dx, dy) => t < 0.28 ? (dy < 0 ? capeRed : darkPlum) : (dy < 0 ? darkPlum : bodyPlum));
+        drawCapsule(put, elbowX, elbowY, wristX, wristY, 2.5, 3.1, (t, _dx, dy) => {
+          if (t > 0.84) return dy < 0 ? goldBright : goldShade;
+          if (t > 0.68) return capeRed;
+          return dy < 0 ? sleeveHi : darkPlum;
+        });
+        const frillX = wristX + fistDir * 1.5;
+        drawCapsule(put, frillX, wristY - 2, frillX, wristY + 2, 1.5, 1.5, (_t, dx) => dx === fistDir ? laceWhite : laceShade);
+        const fx = wristX + fistDir * 4.5, fy = wristY;
+        drawCapsule(put, wristX + fistDir * 2.5, fy, fx + fistDir * 1.8, fy, 2.7, 2.5, (t, dx, dy) => {
+          if (dy > 1 || (dy === 1 && t > 0.35)) return skinDeep;
+          if (dy < 0 && t > 0.35) return '#ffffff';
+          return dx * fistDir >= 0 ? skinTone : skinShade;
+        });
+        put(fx, fy + 1, skinDeep);
+        put(fx + fistDir, fy + 1, skinShade);
+      });
+    }
+
+    function paintBackArm(paint, shoulderX, shoulderY, elbowX, elbowY, handX, handY) {
+      paintOutlined(paint, (put) => {
+        drawCapsule(put, shoulderX, shoulderY, elbowX, elbowY, 2.3, 2.0, (_t, _dx, dy) => dy < 0 ? darkPlum : bodyPlum);
+        drawCapsule(put, elbowX, elbowY, handX, handY, 2.0, 2.3, (t, _dx, dy) => t > 0.78 ? goldShade : (dy < 0 ? darkPlum : bodyPlum));
+        drawCapsule(put, handX, handY, handX - 2, handY, 2.1, 1.8, (_t, _dx, dy) => dy > 0 ? skinDeep : skinShade);
+      });
+    }
+
+    function paintMotionTrail(paint, yList, xStart, xEnd, colHot, colTail) {
+      const lo = Math.min(xStart, xEnd), hi = Math.max(xStart, xEnd);
+      for (let idx = 0; idx < yList.length; idx++) {
+        const y = yList[idx];
+        for (let x = lo; x <= hi; x++) {
+          const t = (x - lo) / Math.max(1, hi - lo);
+          paint(x, y, t < 0.35 ? colHot : colTail);
+        }
+      }
+    }
+
+    const keyRig = compileRig({
+      palette: vampirePalette,
+      rows: vampireMappaRows,
+      order: ['capeBack', 'wingBack', 'hairBack', 'legBack', 'legFront', 'body', 'armBack', 'head', 'armFront'],
+      pivots: {
+        capeBack: [82, 46], wingBack: [80, 33], hairBack: [74, 22], legBack: [62, 70],
+        legFront: [42, 66], body: [58, 52], armBack: [68, 44], head: [55, 24], armFront: [36, 40],
+      },
+      extendHidden: { depth: 4, outline },
+      preserveOutline: true,
+      pad: { left: 16, right: 16, top: 10, bottom: 8 },
+      classify(x, y) {
+        if (x >= 108 && y >= 31) return 'capeBack';
+        if (x >= 96 && y >= 36) return 'capeBack';
+        if (y >= 32 && y <= 35 && x <= 34) return 'armFront';
+        if (y >= 36 && y <= 38 && x <= 37) return 'armFront';
+        if (y >= 39 && y <= 46 && x <= 44) return 'armFront';
+        if (y >= 37 && y <= 49 && x >= 55 && x <= 78) return 'armBack';
+        if (y <= 24 && x >= 72) return 'hairBack';
+        if (y >= 25 && y <= 29 && x >= 94) return 'hairBack';
+        if (y >= 22 && y <= 35 && x >= 72 && x <= 107) {
+          if (y <= 25 && x >= 72 && x <= 78) return 'hairBack';
+          return 'wingBack';
+        }
+        if (y <= 35 && x <= 71) {
+          if (y >= 34 && x >= 35 && x <= 38) return 'body';
+          return 'head';
+        }
+        if (y >= 36 && y <= 37 && x >= 44 && x <= 68) {
+          if (y === 37 && x <= 55) return 'body';
+          return 'head';
+        }
+        if (y >= 64) {
+          const thighSplit = y <= 65 ? 45 : y <= 67 ? 46 : y <= 69 ? 47 : 49;
+          if (x <= thighSplit) return 'legFront';
+          if (y >= 71 && x >= 50 && x <= 95) return 'legBack';
+          if (y === 70 && x >= 56 && x <= 90) return 'legBack';
+          if (y >= 71 && x <= 53) return 'legFront';
+        }
+        if (y >= 36 && x >= 84) return 'capeBack';
+        if (y >= 38 && y <= 61 && x >= 79) return 'capeBack';
+        if (y >= 62 && x >= 83) return 'capeBack';
+        return 'body';
+      },
+      fill(layers, owner, w) {
+        for (let y = 36; y <= 56; y++) for (let x = 34; x <= 92; x++) {
+          const i = y * w + x;
+          if (owner[i] === 'armFront' || owner[i] === 'armBack') layers.body[i] = bodyPlum;
+          if (owner[i] && owner[i] !== 'capeBack' && x >= 68 && y >= 34 && y <= 54) layers.capeBack[i] = y < 44 ? darkPlum : capeRed;
+        }
+        for (let y = 63; y <= 71; y++) for (let x = 34; x <= 66; x++) {
+          const i = y * w + x;
+          if (owner[i] === 'body') { if (x <= 48) layers.legFront[i] = skinShade; else layers.legBack[i] = skinShade; }
+        }
+        for (let y = 20; y <= 36; y++) for (let x = 66; x <= 84; x++) {
+          const i = y * w + x;
+          if (owner[i] === 'head') { if (y <= 26) layers.hairBack[i] = '#4b132c'; else layers.wingBack[i] = darkPlum; }
+        }
+      },
+    });
+
+    function paintRigOn(paint, subRig, keyPose, ox, oy, solidBody, solidEdge) {
+      const px = subRig.render(keyPose), kw = subRig.frameW, kh = subRig.frameH;
+      const kPadL = subRig.def.pad.left, kPadT = subRig.def.pad.top;
+      for (let y = 0; y < kh; y++) for (let x = 0; x < kw; x++) {
+        const c = px[y * kw + x]; if (!c) continue;
+        if (solidBody) {
+          const edge = x === 0 || x === kw - 1 || y === 0 || y === kh - 1 || !px[y * kw + x - 1] || !px[y * kw + x + 1] || !px[(y - 1) * kw + x] || !px[(y + 1) * kw + x];
+          if (edge || (x + y) % 2 === 0) paint(x - kPadL + ox, y - kPadT + oy, edge ? (solidEdge || solidBody) : solidBody);
+        } else paint(x - kPadL + ox, y - kPadT + oy, c);
+      }
+    }
+    const paintKeyRigPose = (paint, keyPose, ox, oy, solidBody, solidEdge) => paintRigOn(paint, keyRig, keyPose, ox, oy, solidBody, solidEdge);
+
+    const walkSealDark = new Set([outline, '#12040b', '#2c1529', '#320c1d', '#400715', '#270805'].map((c) => c.toLowerCase()));
+    function sealWalkKeyOutline(out, pose, w, h) {
+      const mask = (part) => walkKeyRig.render(pose, part).map((c) => !!c && c.length === 7);
+      const front = mask('legFront'), back = mask('legBack'), cape = mask('capeBack'), body = mask('body');
+      const dark = (i) => { const c = out[i]; return !!c && walkSealDark.has(c.toLowerCase()); };
+      for (const leg of [back, front]) {
+        for (let x = 1; x < w - 1; x++) {
+          let top = -1;
+          for (let y = 0; y < h; y++) if (leg[y * w + x]) { top = y; break; }
+          if (top < 0) continue;
+          let hem = -1;
+          for (let y = top - 1; y >= Math.max(0, top - 7); y--) if (body[y * w + x]) { hem = y; break; }
+          if (hem < 0 || top - hem <= 1) continue;
+          let fill = null;
+          for (let y = top; y < Math.min(h, top + 6); y++) { const i = y * w + x; if (leg[i] && out[i] && !dark(i)) { fill = out[i]; break; } }
+          if (!fill) continue;
+          const edge = !leg[top * w + x - 1] || !leg[top * w + x + 1];
+          for (let y = hem + 1; y <= top; y++) {
+            const i = y * w + x;
+            if (body[i]) continue;
+            out[i] = edge ? outline : fill;
+            leg[i] = true;
+          }
+        }
+      }
+      const added = new Uint8Array(w * h);
+      for (const [upper, lowers] of [[front, [back, cape]], [back, [cape]]]) {
+        for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+          const i = y * w + x;
+          if (!upper[i] || !out[i] || dark(i)) continue;
+          for (const d of [-1, 1, -w, w]) {
+            const n = i + d;
+            if (!out[n] || dark(n) || added[n] || !lowers.some((m) => m[n]) || upper[n]) continue;
+            if (dark(n + d)) continue;
+            added[n] = 1;
+          }
+        }
+      }
+      const line = (i) => added[i] === 1 || dark(i);
+      const drop = [];
+      for (let i = w; i < w * (h - 1); i++) {
+        if (!added[i]) continue;
+        if ((line(i - 1) || line(i + 1)) && (line(i - w) || line(i + w))) drop.push(i);
+      }
+      for (const i of drop) added[i] = 2;
+      for (let i = 0; i < w * h; i++) if (added[i] === 1) out[i] = outline;
+    }
+
+    const walkKeyRig = compileRig({
+      palette: vampirePalette,
+      rows: vampireWalkRows,
+      order: ['capeBack', 'wingBack', 'hairBack', 'legBack', 'legFront', 'body', 'armBack', 'head', 'armFront', 'orb'],
+      pivots: {
+        capeBack: [48, 42], wingBack: [61, 38], hairBack: [58, 28], legBack: [48, 71],
+        legFront: [40, 71], body: [44, 54], armBack: [56, 46], head: [42, 24], armFront: [28, 42], orb: [12, 26],
+      },
+      extendHidden: { depth: 4, outline },
+      preserveOutline: true,
+      postProcess: sealWalkKeyOutline,
+      pad: { left: 26, right: 26, top: 8, bottom: 8 },
+      glow: { part: 'orb', colors: ['#400715', '#8f223d', '#b42e4c', '#f49cca', '#fdccf6'], center: [12, 26] },
+      classify(x, y) {
+        if ((x <= 18 && y >= 15 && y <= 34) || (x <= 8 && y === 37)) return 'orb';
+        if (y >= 36 && y <= 46 && x <= 27) { if (y <= 38 && x >= 25) return 'body'; return 'armFront'; }
+        if (y >= 47 && y <= 52 && x <= 29) return 'armFront';
+        if (y >= 45 && y <= 49 && x >= 54 && x <= 68) return 'armBack';
+        if (y >= 50 && y <= 51 && x >= 56 && x <= 66) return 'armBack';
+        if (y >= 52 && y <= 53 && x >= 56 && x <= 68) return 'armBack';
+        if (y >= 54 && y <= 60 && x >= 56 && x <= 70) return 'armBack';
+        if (y === 61 && x >= 58 && x <= 65) return 'armBack';
+        if (y === 61 && x >= 66) return 'capeBack';
+        if (y <= 29 && x >= 58) return 'hairBack';
+        if (y === 30 && x >= 58) return x >= 64 ? 'wingBack' : 'hairBack';
+        if (y >= 31 && y <= 36 && x >= 58) return x >= 63 ? 'wingBack' : 'hairBack';
+        if (y >= 37 && y <= 52 && x >= 61) return 'wingBack';
+        if (y <= 32 && x <= 57) return 'head';
+        if (y >= 33 && y <= 37 && x >= 33 && x <= 57) {
+          if (y >= 33 && x >= 47) return 'body';
+          if (y >= 35 && x <= 35) return 'body';
+          return 'head';
+        }
+        if (y >= 72) {
+          const frontRightEdge = y <= 73 ? 36 : y <= 77 ? 37 : y <= 87 ? 36 : 42;
+          if (x >= 22 && x <= frontRightEdge) return 'legFront';
+          if (y >= 88 && x <= 42) return 'legFront';
+          if (y <= 73 && x >= 48 && x <= 56) return 'legBack';
+          if (y >= 74 && y <= 78 && x >= 47 && x <= 62) return 'legBack';
+          if (y >= 79 && y <= 84 && x >= 47 && x <= 66) return 'legBack';
+          if (y >= 85 && x >= 44 && x <= 71) return 'legBack';
+          return 'capeBack';
+        }
+        if (y >= 54 && y <= 63 && x <= 29) return 'capeBack';
+        if (y >= 64 && y <= 69 && x <= 32) return 'capeBack';
+        if (y >= 70 && y <= 71 && x <= 37) return 'capeBack';
+        if (y >= 53 && y <= 61 && x >= 68) return 'capeBack';
+        if (y >= 62 && y <= 67 && x >= 61) return 'capeBack';
+        if (y === 68 && x >= 59) return 'capeBack';
+        if (y === 69 && x >= 58) return 'capeBack';
+        if (y >= 70 && y <= 71 && x >= 57) return 'capeBack';
+        return 'body';
+      },
+      fill(layers, owner, w) {
+        for (let y = 46; y <= 76; y++) for (let x = 28; x <= 64; x++) {
+          const i = y * w + x;
+          if (owner[i] && owner[i] !== 'capeBack' && owner[i] !== 'wingBack') {
+            if (y <= 73 || (x >= 31 && x <= 58)) layers.capeBack[i] = y < 62 ? darkPlum : capeRed;
+          }
+        }
+        for (let y = 70; y <= 72; y++) for (let x = 30; x <= 56; x++) {
+          const i = y * w + x;
+          if (owner[i] === 'body') {
+            if (x <= 37) layers.legFront[i] = y === 70 ? darkPlum : skinShade;
+            else if (x >= 47) layers.legBack[i] = y === 70 ? darkPlum : skinShade;
+          }
+        }
+        for (let y = 36; y <= 53; y++) for (let x = 24; x <= 53; x++) {
+          const i = y * w + x; if (owner[i] === 'armFront' || owner[i] === 'armBack') layers.body[i] = bodyPlum;
+        }
+        for (let y = 26; y <= 46; y++) for (let x = 52; x <= 68; x++) {
+          const i = y * w + x;
+          if (owner[i] === 'head' || owner[i] === 'body') { if (y <= 34) layers.hairBack[i] = '#4b132c'; else layers.wingBack[i] = darkPlum; }
+          if (owner[i] === 'hairBack' && y >= 29 && y <= 37) layers.wingBack[i] = darkPlum;
+        }
+      },
+    });
+
+    const walkSteps = [
+      { dy: 0, leanX: 0, bodyRot: 0, bodyScale: [1, 1], lf: { dx: 0, dy: 0, rot: 0 }, lb: { dx: 0, dy: 0, rot: 0 }, ab: { dx: 0, dy: 0, rot: 0 }, af: { dx: 0, dy: 0, rot: 0 }, capeRot: 2, capeSx: 1.02, wingRot: 2, hairRot: 1, glow: 0.1 },
+      { dy: 2, leanX: 1, bodyRot: 1, bodyScale: [1.03, 0.96], lf: { dx: 2, dy: -1, rot: -14 }, lb: { dx: -2, dy: -3, rot: 14 }, ab: { dx: -3, dy: 2, rot: 9 }, af: { dx: 1, dy: 2, rot: -2 }, capeRot: 4, capeSx: 1.04, wingRot: 4, hairRot: 2, glow: 0.2 },
+      { dy: -2, leanX: 0, bodyRot: -1, bodyScale: [0.98, 1.02], lf: { dx: 5, dy: -3, rot: -26 }, lb: { dx: -5, dy: -5, rot: 24 }, ab: { dx: -6, dy: -1, rot: 16 }, af: { dx: 2, dy: -2, rot: -4 }, capeRot: 1, capeSx: 1.01, wingRot: 0, hairRot: 0, glow: 0.3 },
+      { dy: -1, leanX: -1, bodyRot: -2, bodyScale: [1.02, 1], lf: { dx: 8, dy: -3, rot: -44 }, lb: { dx: -8, dy: -2, rot: 42 }, ab: { dx: -9, dy: -2, rot: 22 }, af: { dx: 3, dy: -1, rot: -6 }, capeRot: -1, capeSx: 0.99, wingRot: -1, hairRot: -1, glow: 0.2 },
+      { dy: 0, leanX: -1, bodyRot: 1, bodyScale: [1.04, 1], lf: { dx: 10, dy: -3, rot: -54 }, lb: { dx: -10, dy: -2, rot: 52 }, ab: { dx: -10, dy: 0, rot: 25 }, af: { dx: 4, dy: 0, rot: -7 }, capeRot: -2, capeSx: 0.98, wingRot: -2, hairRot: -1, glow: 0.1 },
+      { dy: 2, leanX: 0, bodyRot: 2, bodyScale: [1.03, 0.96], lf: { dx: 6, dy: -3, rot: -34 }, lb: { dx: -6, dy: -1, rot: 32 }, ab: { dx: -7, dy: 2, rot: 17 }, af: { dx: 2, dy: 2, rot: -4 }, capeRot: 1, capeSx: 1.02, wingRot: 1, hairRot: 0, glow: 0.2 },
+      { dy: -2, leanX: 0, bodyRot: -1, bodyScale: [0.98, 1.02], lf: { dx: 3, dy: -2, rot: -18 }, lb: { dx: -3, dy: -2, rot: 18 }, ab: { dx: -3, dy: -2, rot: 9 }, af: { dx: 1, dy: -2, rot: -2 }, capeRot: 4, capeSx: 1.04, wingRot: 3, hairRot: 2, glow: 0.3 },
+      { dy: -1, leanX: 0, bodyRot: -1, bodyScale: [1, 1], lf: { dx: 1, dy: -2, rot: -6 }, lb: { dx: -1, dy: -1, rot: 7 }, ab: { dx: -1, dy: -1, rot: 4 }, af: { dx: 0, dy: -1, rot: -1 }, capeRot: 3, capeSx: 1.03, wingRot: 2, hairRot: 1, glow: 0.2 },
+    ];
+    const buildWalkPoses = () => walkSteps.map((s) => {
+      const uPose = {
+        body: { dy: s.dy, dx: s.leanX, sx: s.bodyScale[0], sy: s.bodyScale[1] },
+        head: { dy: s.dy, dx: s.leanX },
+        capeBack: { dy: s.dy, dx: s.leanX, rot: s.capeRot, sx: s.capeSx },
+        wingBack: { dy: s.dy, dx: s.leanX, rot: s.wingRot },
+        hairBack: { dy: s.dy, dx: s.leanX, rot: s.hairRot },
+        armFront: { dx: s.leanX + s.af.dx, dy: s.af.dy, rot: s.af.rot },
+        armBack: { dx: s.leanX + s.ab.dx, dy: s.ab.dy, rot: s.ab.rot },
+        orb: { dx: s.leanX + s.af.dx, dy: s.af.dy - (s.dy < 0 ? 1 : 0) },
+        legFront: { dx: s.lf.dx, dy: s.lf.dy, rot: s.lf.rot },
+        legBack: { dx: s.lb.dx, dy: s.lb.dy, rot: s.lb.rot },
+      };
+      return {
+        glow: s.glow,
+        parts: {},
+        customParts: {
+          orb: () => {}, hairBack: () => {}, wingFront: () => {}, wingBack: () => {},
+          body: () => {}, head: () => {}, armBack: () => {}, armFront: () => {}, legFront: () => {}, legBack: () => {},
+          capeBack: (p) => paintRigOn(p, walkKeyRig, { glow: s.glow, parts: uPose }, -6, 3),
+        },
+      };
+    });
+
+    function paintMappaImpact(paint, fx, fy, stage) {
+      const cCrimson = '#b42e4c', cPink = '#f49cca', cWhite = '#fff5fc', cDeep = '#68182e';
+      if (stage === 'charge') {
+        for (const [dx, dy, c] of [
+          [-4, -2, cCrimson], [-3, -3, cPink], [0, -4, cWhite], [3, -3, cCrimson],
+          [-5, 0, cPink], [-3, 0, cWhite], [4, 0, cCrimson],
+          [-4, 2, cCrimson], [-2, 4, cPink], [1, 4, cCrimson], [3, 2, cDeep],
+        ]) paint(fx + dx, fy + dy, c);
+        return;
+      }
+      for (const [dx, dy] of [[-14, -8], [-17, 2], [-13, 10], [-7, -14]]) paint(fx + dx, fy + dy, cCrimson);
+    }
+
+    function paintReferenceAura(paint, fx, fy, backX, stage, forAfterimage) {
+      const cWhite = '#ffffff', cGlow = '#fff5fc', cPink = '#f49cca', cBright = '#dc618a', cCrimson = '#b42e4c', cDeep = '#68182e';
+      if (forAfterimage) {
+        const flameRows = stage === 'peak' ? [43, 46, 50, 54, 58] : [45, 49, 54];
+        flameRows.forEach((y, idx) => {
+          const len = stage === 'peak' ? 24 - idx * 2 : 16 - idx * 2;
+          paintMotionTrail(paint, [y], backX, backX + len, cPink, cCrimson);
+          if (idx % 2 === 0) paintMotionTrail(paint, [y + 1], backX + 2, backX + len + 4, cCrimson, cDeep);
+        });
+        const maxLen = stage === 'peak' ? backX + 18 : backX + 10;
+        for (let x = 22; x <= maxLen; x++) {
+          const t = Math.max(0, (x - fx) / Math.max(1, maxLen - fx)), topY = Math.round(fy - 8 - t * 24), botY = Math.round(fy + 10 + t * 25);
+          paint(x, topY, t < 0.35 ? cGlow : t < 0.7 ? cPink : cDeep);
+          paint(x, topY + 1, t < 0.5 ? cPink : cCrimson);
+          paint(x, topY + 2, cDeep);
+          paint(x, botY, t < 0.35 ? cGlow : t < 0.7 ? cPink : cDeep);
+          paint(x, botY - 1, t < 0.5 ? cPink : cCrimson);
+          paint(x, botY - 2, cDeep);
+          if (x > 34 && x % 2 === 0) {
+            paint(x, Math.round(fy - 2 - t * 14), cCrimson);
+            paint(x, Math.round(fy + 3 + t * 14), cDeep);
+          }
+        }
+        for (const [cx, cy, r, c] of [
+          [34, 96, 2, '#9f8ab8'], [38, 98, 2, '#7d695c'], [43, 95, 2, '#42223d'],
+          [48, 98, 2, '#7d695c'], [53, 95, 2, '#5f3d48'], [58, 99, 2, '#42223d'],
+          [62, 95, 2, '#9f8ab8'], [31, 92, 1.5, '#6d4d5a'], [46, 91, 1.5, '#42223d'],
+          [51, 89, 1.3, '#6d4d5a'], [66, 99, 1.5, '#2c1529'],
+        ]) {
+          const ri = Math.ceil(r);
+          for (let dy = -ri; dy <= ri; dy++) for (let dx = -ri; dx <= ri; dx++) {
+            if (dx * dx + dy * dy <= r * r) paint(Math.round(cx + dx), Math.round(cy + dy), c);
+          }
+        }
+        return;
+      }
+      const nose = stage === 'peak' ? fx - 13 : stage === 'dash' ? fx - 8 : fx - 14;
+      const spanX = stage === 'peak' ? 30 : stage === 'dash' ? 20 : 24;
+      for (let x = nose; x <= nose + spanX; x++) {
+        const u = (x - nose) / Math.max(1, spanX), halfH = Math.max(1, Math.round(Math.sqrt(u) * (stage === 'peak' ? 14 : 10)));
+        for (let dy = -halfH; dy <= halfH; dy++) {
+          const r = Math.abs(dy) / Math.max(1, halfH);
+          if (x < fx - 2 || (r > 0.62 && x < 18)) paint(x, fy + dy, r < 0.48 ? cWhite : r < 0.74 ? cGlow : r < 0.9 ? cPink : cBright);
+        }
+      }
+      if (stage === 'peak') {
+        for (let dy = -13; dy <= 13; dy++) {
+          const cx = fx - 11 + Math.round((dy * dy) / 18);
+          paint(cx, fy + dy, Math.abs(dy) <= 6 ? cWhite : cPink);
+          paint(cx + 1, fy + dy, cBright);
+        }
+        paintMotionTrail(paint, [fy - 7, fy + 7], fx - 2, fx + 14, cGlow, cPink);
+      } else if (stage === 'expand') {
+        for (let dy = -16; dy <= 16; dy += 2) {
+          const cx = fx - 14 + Math.round((dy * dy) / 22);
+          paint(cx, fy + dy, Math.abs(dy) <= 6 ? cPink : cCrimson);
+          paint(cx + 1, fy + dy, cDeep);
+        }
+      }
+    }
+
+    const def = {
+      order: ["afterimage","capeBack","wingBack","wingFront","hairBack","legBack","legFront","body","armBack","head","armFront","orb","fx"],
+      labels: {"afterimage":"돌진 잔상","capeBack":"망토 뒷면","wingBack":"오른쪽 날개","wingFront":"왼쪽 날개","hairBack":"긴 뒷머리","legBack":"오른쪽 다리","legFront":"왼쪽 다리","body":"몸통 · 스커트","armBack":"오른팔","head":"머리 · 표정","armFront":"왼팔 · 정권","orb":"혈마법 오브","fx":"타격 충격파 · 모션 트레일"},
+      pivots: {"afterimage":[37,50],"capeBack":[37,62],"wingBack":[54,43],"wingFront":[22,46],"hairBack":[56,30],"legBack":[44,74],"legFront":[30,74],"body":[37,56],"armBack":[51,46],"head":[37,26],"armFront":[25,45],"orb":[10,26],"fx":[10,44]},
+      pad: {"left":42,"right":64,"top":6,"bottom":4},
+      legs: {"front":"legFront","back":"legBack","hipRow":73,"kneeRow":85,"footRow":101,"hipFollow":0.58},
+      glow: {"part":"orb","colors":["#400715","#8f223d","#b42e4c","#f49cca","#fdccf6"],"center":[10,26]},
+      palette: vampirePalette,
+      rows: vampireRows,
+      extendHidden: { depth: 4, outline },
+      preserveOutline: true,
+      classify(x, y) {
+        if ((x <= 17 && y >= 15 && y <= 34) || (x <= 5 && y === 35)) return 'orb';
+        if (y >= 35 && y <= 43 && x <= 19) { if (y >= 36 && y <= 39 && x >= 17) return 'wingFront'; return 'armFront'; }
+        if (y >= 44 && y <= 48 && x >= 13 && x <= 26) { if (y === 44 && x >= 24) return 'body'; return 'armFront'; }
+        if (y >= 49 && y <= 51 && x >= 15 && x <= 26) return 'armFront';
+        if (y === 52 && x >= 16 && x <= 23) return 'armFront';
+        if (y === 53 && x >= 19 && x <= 22) return 'armFront';
+        if ((y === 43 || y === 42) && x <= 22) return 'armFront';
+        if (y === 41 && x <= 20) return 'armFront';
+        if (y >= 43 && y <= 51 && x >= 47 && x <= 57) return 'armBack';
+        if (y === 52 && x >= 44 && x <= 56) return 'armBack';
+        if (y >= 53 && y <= 55 && x >= 40 && x <= 55) return 'armBack';
+        if (y === 56 && x >= 41 && x <= 52) return 'armBack';
+        if (y === 57 && x >= 42 && x <= 51) return 'armBack';
+        if (y === 58 && x >= 43 && x <= 50) return 'armBack';
+        if (y >= 32 && y <= 36 && x >= 22 && x <= 30) return 'body';
+        if (y >= 32 && y <= 36 && x >= 44 && x <= 53) return 'body';
+        if (y <= 34) { if ((y >= 29 || (y === 27 && x >= 57) || (y === 28 && x >= 56)) && x >= 54) return 'hairBack'; return 'head'; }
+        if (y === 35 && x >= 28 && x <= 43) return 'head';
+        if (y === 36 && x >= 33 && x <= 40) return 'head';
+        if (y >= 35 && y <= 41 && x >= 53) return 'hairBack';
+        if (y === 42 && x >= 58) return 'hairBack';
+        if (y === 43 && x >= 63) return 'hairBack';
+        if (x <= 22 && y >= 44 && y <= 52) return 'wingFront';
+        if (y === 53 && x <= 19) return 'wingFront';
+        if (y >= 54 && y <= 57 && x <= 18) return 'wingFront';
+        if (y >= 41 && y <= 52 && x >= 56) return 'wingBack';
+        if (y >= 53 && y <= 57 && x >= 61) return 'wingBack';
+        if (y === 73 && x >= 21 && x <= 52) return 'body';
+        if (y === 74 && ((x >= 21 && x <= 31) || (x >= 42 && x <= 52))) return 'body';
+        if (y >= 74) {
+          const ly = legSrcY(y);
+          if (x <= 36) {
+            if (ly === 74 && x >= 25) return 'legFront';
+            if (ly === 75 && x >= 26) return 'legFront';
+            if (ly >= 76 && ly <= 87 && x >= 24) return 'legFront';
+            if (ly >= 88 && x >= 19) return 'legFront';
+          } else {
+            if (ly >= 74 && ly <= 76 && x >= 37 && x <= 48) return 'legBack';
+            if (ly >= 77 && ly <= 88 && x >= 38 && x <= 50) return 'legBack';
+            if (ly >= 89 && x >= 39 && x <= 57) return 'legBack';
+          }
+          return 'capeBack';
+        }
+        if (y >= 36 && y <= 59 && x >= 23 && x <= 50) {
+          if (y >= 53 && x <= 29) {
+            if (y <= 56 && x >= 29) return 'body';
+            if (y >= 57 && x >= 28) return 'body';
+            return 'capeBack';
+          }
+          if (y >= 56 && x >= 49) return 'capeBack';
+          if (y >= 59 && x >= 45) return 'capeBack';
+          return 'body';
+        }
+        if (y >= 60 && y <= 72) {
+          const leftEdge = y <= 61 ? 28 : y === 62 ? 27 : y <= 64 ? 26 : y <= 66 ? 25 : y === 67 ? 24 : y === 68 ? 23 : y === 69 ? 21 : y === 70 ? 20 : 19;
+          const rightEdge = y === 60 ? 45 : y <= 62 ? 46 : y <= 64 ? 47 : y === 65 ? 48 : y <= 68 ? 49 : y === 69 ? 52 : y === 70 ? 53 : 54;
+          if (x >= leftEdge && x <= rightEdge) return 'body';
+          return 'capeBack';
+        }
+        return 'capeBack';
+      },
+      fill(layers, owner, w) {
+        for (let y = 52; y < 76; y++) for (let x = 18; x < 56; x++) {
+          const i = y * w + x;
+          if (owner[i] && owner[i] !== 'capeBack' && owner[i] !== 'wingFront' && owner[i] !== 'wingBack') {
+            if (y <= 73 || (x >= 25 && x <= 34) || (x >= 39 && x <= 48)) layers.capeBack[i] = y < 58 ? darkPlum : capeRed;
+          }
+        }
+        for (let y = 72; y <= 73; y++) {
+          for (let x = 26; x <= 34; x++) { const i = y * w + x; if (owner[i] === 'body') layers.legFront[i] = y === 72 ? darkPlum : skinShade; }
+          for (let x = 39; x <= 46; x++) { const i = y * w + x; if (owner[i] === 'body') layers.legBack[i] = y === 72 ? darkPlum : skinShade; }
+        }
+        for (let y = 41; y <= 57; y++) for (let x = 23; x <= 51; x++) {
+          const i = y * w + x; if (owner[i] === 'armFront' || owner[i] === 'armBack') layers.body[i] = bodyPlum;
+        }
+        for (let y = 41; y <= 53; y++) {
+          for (let x = 14; x <= 27; x++) {
+            const i = y * w + x;
+            if (owner[i] === 'armFront' || owner[i] === 'body') {
+              layers.wingFront[i] = darkPlum;
+              if (x >= 18) layers.capeBack[i] = y < 53 ? darkPlum : capeRed;
+            }
+          }
+          for (let x = 52; x <= 60; x++) { const i = y * w + x; if (owner[i] === 'armBack' || owner[i] === 'hairBack') layers.wingBack[i] = darkPlum; }
+        }
+      },
+      animations: [
+        {
+          name: 'idle', label: '대기 (Idle · 6F)', frameMs: 185,
+          note: '송곳니 표정·긴 다리·A라인 치마 기준 호흡 · 날개짓 · 망토 · 혈마법 오브 부유',
+          poses: [{"parts":{"capeBack":{"dx":0,"dy":0},"wingBack":{"dx":0,"dy":0},"wingFront":{"dx":0,"dy":0},"hairBack":{"dx":0,"dy":0},"body":{"dx":0,"dy":0},"armBack":{"dx":0,"dy":0},"head":{"dx":0,"dy":0},"armFront":{"dx":0,"dy":0},"orb":{"dx":0,"dy":0}}},{"glow":0.12,"parts":{"capeBack":{"dx":0,"dy":0},"wingBack":{"dx":0,"dy":0,"rot":2},"wingFront":{"dx":0,"dy":0,"rot":-2},"hairBack":{"dx":0,"dy":0},"body":{"dx":0,"dy":0},"armBack":{"dx":0,"dy":0},"head":{"dx":0,"dy":0},"armFront":{"dx":0,"dy":0},"orb":{"dx":0,"dy":-1}}},{"glow":0.22,"parts":{"capeBack":{"dx":0,"dy":1,"rot":1},"wingBack":{"dx":0,"dy":1,"rot":-2},"wingFront":{"dx":0,"dy":1,"rot":2},"hairBack":{"dx":0,"dy":1,"rot":1},"body":{"dx":0,"dy":1},"armBack":{"dx":0,"dy":1},"head":{"dx":0,"dy":1},"armFront":{"dx":0,"dy":1},"orb":{"dx":0,"dy":0}}},{"glow":0.3,"parts":{"capeBack":{"dx":0,"dy":1,"rot":1},"wingBack":{"dx":0,"dy":1,"rot":-3},"wingFront":{"dx":0,"dy":1,"rot":3},"hairBack":{"dx":0,"dy":1,"rot":2},"body":{"dx":0,"dy":1},"armBack":{"dx":0,"dy":1},"head":{"dx":0,"dy":1,"rot":1},"armFront":{"dx":0,"dy":1},"orb":{"dx":0,"dy":-1}}},{"glow":0.18,"parts":{"capeBack":{"dx":0,"dy":0,"rot":1},"wingBack":{"dx":0,"dy":0,"rot":-2},"wingFront":{"dx":0,"dy":0,"rot":2},"hairBack":{"dx":0,"dy":0,"rot":1},"body":{"dx":0,"dy":0},"armBack":{"dx":0,"dy":0},"head":{"dx":0,"dy":0},"armFront":{"dx":0,"dy":0},"orb":{"dx":0,"dy":-1}}},{"glow":0.08,"parts":{"capeBack":{"dx":0,"dy":0},"wingBack":{"dx":0,"dy":0,"rot":-1},"wingFront":{"dx":0,"dy":0,"rot":1},"hairBack":{"dx":0,"dy":0},"body":{"dx":0,"dy":0},"armBack":{"dx":0,"dy":0},"head":{"dx":0,"dy":0},"armFront":{"dx":0,"dy":0},"orb":{"dx":0,"dy":0}}}],
+        },
+        {
+          name: 'walk', label: '이동 (Walk · 8F)', frameMs: 110,
+          note: '보행 키포즈 시안(86×100) 10파츠 리깅 보간 — 전진 착지(Contact L) ↔ 중앙 교차(Passing) ↔ 반대 스텝(Contact R) + 팔 스윙',
+          poses: buildWalkPoses(),
+        },
+        {
+          name: 'attack', label: '공격 (마파헌치 · 7F · 캐릭터)', frameMs: 95,
+          note: '이펙트 분리 · 코일링(F1~2) → 키포즈 보간 돌진/정권(F3~5) → 제동/안착(F6~7) · 회전 1px 외곽선 보전',
+          poses: [
+            {"glow":0.7,"stride":{"front":{"foot":-2,"lift":1},"back":{"foot":1,"lift":0}},"parts":{"capeBack":{"dx":1,"dy":2},"wingBack":{"dx":1,"dy":2,"rot":-4},"wingFront":{"dx":1,"dy":2,"rot":4},"hairBack":{"dx":1,"dy":2},"body":{"dx":1,"dy":2},"armBack":{"dx":1,"dy":2},"head":{"dx":1,"dy":2},"armFront":{"dx":-1,"dy":4,"rot":-10},"orb":{"dx":4,"dy":10}}},
+            {
+              ...{"glow":0.9,"parts":{"capeBack":{"dx":6,"dy":6,"rot":-6,"sx":1.05},"wingBack":{"dx":5,"dy":6,"rot":-11},"wingFront":{"dx":5,"dy":6,"rot":11},"hairBack":{"dx":7,"dy":6,"rot":-6},"body":{"dx":5,"dy":6,"sx":1.06,"sy":0.92,"rot":-6},"armBack":{"dx":5,"dy":6},"head":{"dx":4,"dy":6,"rot":-4},"armFront":{"dx":5,"dy":6},"orb":{"dx":5,"dy":6}}},
+              customParts: {
+                orb: () => {},
+                legFront: (p) => paintArticulatedLeg(p, 31, 75, 24, 89, 27, 97, 21, 102, true),
+                legBack: (p) => paintArticulatedLeg(p, 44, 75, 49, 90, 53, 98, 60, 102, false),
+                armBack: (p) => paintBackArm(p, 45, 48, 37, 50, 33, 47),
+                armFront: (p) => paintPunchArm(p, 29, 48, 42, 52, 36, 56, -1),
+              },
+            },
+            {
+              ...{"glow":0.92,"parts":{}},
+              customParts: {
+                orb: () => {}, hairBack: () => {}, wingFront: () => {}, wingBack: () => {},
+                body: () => {}, head: () => {}, armBack: () => {}, armFront: () => {}, legFront: () => {}, legBack: () => {},
+                capeBack: (p) => paintKeyRigPose(p, {
+                  parts: {
+                    armFront: { dx: 7, dy: 1, sx: 0.85, rot: -5 }, body: { rot: -3, sx: 0.98, sy: 1.02 },
+                    capeBack: { dx: -2, dy: 3, rot: -6, sx: 0.94 }, hairBack: { dy: 2, rot: -5 }, wingBack: { rot: -5 },
+                    legFront: { dx: 4, rot: -5 }, legBack: { dx: 2 },
+                  },
+                }, -22, 11),
+              },
+            },
+            {
+              ...{"glow":0.92,"parts":{}},
+              customParts: {
+                orb: () => {}, hairBack: () => {}, wingFront: () => {}, wingBack: () => {},
+                body: () => {}, head: () => {}, armBack: () => {}, armFront: () => {}, legFront: () => {}, legBack: () => {},
+                capeBack: (p) => paintKeyRigPose(p, {
+                  parts: {
+                    armFront: { dx: -2, sx: 1.04 }, capeBack: { dx: 2, rot: 2, sx: 1.05 },
+                    hairBack: { dx: 2, rot: 3 }, wingBack: { rot: 2 },
+                  },
+                }, -28, 11),
+              },
+            },
+            {
+              ...{"glow":0.85,"parts":{}},
+              customParts: {
+                orb: () => {}, hairBack: () => {}, wingFront: () => {}, wingBack: () => {},
+                body: () => {}, head: () => {}, armBack: () => {}, armFront: () => {}, legFront: () => {}, legBack: () => {},
+                capeBack: (p) => paintKeyRigPose(p, {
+                  parts: {
+                    body: { sx: 0.98, sy: 1.02, rot: 2 }, armFront: { dx: 1 },
+                    capeBack: { dx: 3, dy: -1, rot: 4, sx: 1.05 }, hairBack: { dx: 2, rot: 5 }, wingBack: { rot: 3 },
+                  },
+                }, -27, 11),
+              },
+            },
+            {
+              ...{"glow":0.45,"parts":{}},
+              customParts: {
+                orb: () => {}, hairBack: () => {}, wingFront: () => {}, wingBack: () => {},
+                body: () => {}, head: () => {}, armBack: () => {}, armFront: () => {}, legFront: () => {}, legBack: () => {},
+                capeBack: (p) => paintKeyRigPose(p, {
+                  parts: {
+                    body: { dx: 3, dy: -1, rot: 8, sx: 0.98, sy: 1.02 }, head: { dx: 2, dy: -2, rot: 4 },
+                    armFront: { dx: 8, dy: 2, rot: -10, sx: 0.85 }, armBack: { dx: 2, dy: -1, rot: 6 },
+                    legFront: { dx: 7, rot: -10 }, legBack: { dx: -3, rot: 6 },
+                    capeBack: { dx: -1, dy: 4, rot: -10, sx: 0.92 }, hairBack: { dy: 3, rot: -8 }, wingBack: { rot: -8 },
+                  },
+                }, -14, 11),
+              },
+            },
+            {"glow":0.15,"stride":{"front":{"foot":-1},"back":{"foot":0}},"parts":{"capeBack":{"dx":-1,"dy":0,"rot":2},"wingBack":{"dx":-1,"dy":0},"wingFront":{"dx":-1,"dy":0},"hairBack":{"dx":-1,"dy":0,"rot":2},"body":{"dx":-1,"dy":0},"armBack":{"dx":-1,"dy":0},"head":{"dx":-1,"dy":0,"rot":1},"armFront":{"dx":-2,"dy":0,"rot":1},"orb":{"dx":-2,"dy":-1}}},
+          ],
+        },
+      ],
+    };
+
+    const HIDE_ALL_CHAR = {
+      capeBack: () => {}, wingBack: () => {}, wingFront: () => {}, hairBack: () => {},
+      legBack: () => {}, legFront: () => {}, body: () => {}, armBack: () => {}, head: () => {}, armFront: () => {}, orb: () => {},
+    };
+    const attackFxPoses = [
+      { parts: {}, customParts: { ...HIDE_ALL_CHAR, fx: (p) => paintMappaImpact(p, 19, 43, 'charge') } },
+      { parts: {}, customParts: { ...HIDE_ALL_CHAR, fx: (p) => paintMappaImpact(p, 31, 56, 'charge') } },
+      {
+        parts: {},
+        customParts: {
+          ...HIDE_ALL_CHAR,
+          afterimage: (p) => {
+            paintKeyRigPose(p, { parts: { armFront: { dx: 6, sx: 0.88, rot: -4 }, capeBack: { dx: -2, dy: 3, rot: -6, sx: 0.92 } } }, -6, 11, '#68182e', '#400715');
+            paintKeyRigPose(p, { parts: { armFront: { dx: 5, sx: 0.9, rot: -3 } } }, -14, 11, '#b42e4c', '#8f223d');
+            paintReferenceAura(p, -10, 48, 114, 'dash', true);
+          },
+          fx: (p) => paintReferenceAura(p, -10, 48, 114, 'dash', false),
+        },
+      },
+      {
+        parts: {},
+        customParts: {
+          ...HIDE_ALL_CHAR,
+          afterimage: (p) => {
+            paintKeyRigPose(p, { parts: { armFront: { dx: 2 } } }, -10, 11, '#4b132c', '#400715');
+            paintKeyRigPose(p, { parts: {} }, -19, 11, '#a42442', '#68182e');
+            paintReferenceAura(p, -24, 49, 120, 'peak', true);
+          },
+          fx: (p) => paintReferenceAura(p, -24, 49, 120, 'peak', false),
+        },
+      },
+      {
+        parts: {},
+        customParts: {
+          ...HIDE_ALL_CHAR,
+          afterimage: (p) => {
+            paintKeyRigPose(p, { parts: { capeBack: { dx: 3, dy: -1, rot: 4 } } }, -16, 11, '#68182e', '#400715');
+            paintReferenceAura(p, -23, 49, 118, 'expand', true);
+          },
+          fx: (p) => paintReferenceAura(p, -23, 49, 118, 'expand', false),
+        },
+      },
+      { parts: {}, customParts: { ...HIDE_ALL_CHAR, fx: (p) => paintMappaImpact(p, -10, 48, 'fade') } },
+      { parts: {}, customParts: { ...HIDE_ALL_CHAR } },
+    ];
+
+    const mainRig = compileRig(def);
+    const { w, h, frameW: fw, frameH: fh, owner } = mainRig;
+    const renderPose = (pose, highlight = null) => mainRig.render(pose, highlight);
+
+    function drawToCanvas(cv, pixels, scale, flip) {
+      cv.width = fw * scale; cv.height = fh * scale;
+      const ctx = cv.getContext('2d');
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
+        const c = pixels[y * fw + x]; if (!c) continue;
+        ctx.fillStyle = c;
+        ctx.fillRect((flip ? fw - 1 - x : x) * scale, y * scale, scale, scale);
+      }
+    }
+
+    // 순수 JS GIF89a 애니메이션 인코더 (투명 배경 + 정확한 프레임 지연시간 지원)
+    function parseColorHex(c) {
+      if (!c) return null;
+      if (c.startsWith('rgb(')) {
+        const m = c.match(/\d+/g);
+        return '#' + m.slice(0, 3).map((v) => Number(v).toString(16).padStart(2, '0')).join('');
+      }
+      return c.slice(0, 7).toLowerCase();
+    }
+
+    function encodeGifDataUrl(frames, scale, flip, frameMs) {
+      const W = fw * scale, H = fh * scale;
+      const pal = ['#000000'];
+      const palMap = new Map();
+      const frameIndices = frames.map((px) => {
+        const idxBuf = new Uint8Array(W * H);
+        for (let y = 0; y < fh; y++) {
+          for (let x = 0; x < fw; x++) {
+            const c = parseColorHex(px[y * fw + x]);
+            if (!c) continue;
+            let idx = palMap.get(c);
+            if (idx === undefined) {
+              if (pal.length < 256) {
+                idx = pal.length; pal.push(c); palMap.set(c, idx);
+              } else {
+                idx = 1;
+              }
+            }
+            const dxBase = (flip ? fw - 1 - x : x) * scale;
+            const dyBase = y * scale;
+            for (let sy = 0; sy < scale; sy++) {
+              for (let sx = 0; sx < scale; sx++) idxBuf[(dyBase + sy) * W + (dxBase + sx)] = idx;
+            }
+          }
+        }
+        return idxBuf;
+      });
+
+      const out = [];
+      const pushStr = (s) => { for (let i = 0; i < s.length; i++) out.push(s.charCodeAt(i)); };
+      const pushU16 = (v) => { out.push(v & 255, (v >> 8) & 255); };
+      pushStr('GIF89a');
+      pushU16(W); pushU16(H);
+      out.push(0xF7, 0x00, 0x00); // 256-entry GCT
+      for (let i = 0; i < 256; i++) {
+        const hex = pal[i] || '#000000';
+        const n = parseInt(hex.slice(1), 16);
+        out.push((n >> 16) & 255, (n >> 8) & 255, n & 255);
+      }
+      // NETSCAPE2.0 무한 반복
+      out.push(0x21, 0xFF, 0x0B); pushStr('NETSCAPE2.0'); out.push(0x03, 0x01, 0x00, 0x00, 0x00);
+
+      const delayCs = Math.max(2, Math.round(frameMs / 10));
+      for (const idxBuf of frameIndices) {
+        // Graphic Control Extension (disposal = 2 background restore, transparent index 0)
+        out.push(0x21, 0xF9, 0x04, 0x09);
+        pushU16(delayCs);
+        out.push(0x00, 0x00);
+        // Image Descriptor
+        out.push(0x2C); pushU16(0); pushU16(0); pushU16(W); pushU16(H); out.push(0x00);
+        // Uncompressed 9-bit LZW blocks (clearCode=256 every 240 pixels so decoder table never overflows 511)
+        out.push(0x08); // minCodeSize = 8
+        const lzwBytes = [];
+        let bitBuf = 0, bitCnt = 0;
+        const emit9 = (code) => {
+          bitBuf |= (code & 0x1FF) << bitCnt;
+          bitCnt += 9;
+          while (bitCnt >= 8) { lzwBytes.push(bitBuf & 255); bitBuf >>= 8; bitCnt -= 8; }
+        };
+        emit9(256);
+        for (let i = 0; i < idxBuf.length; i++) {
+          if (i > 0 && i % 240 === 0) emit9(256);
+          emit9(idxBuf[i]);
+        }
+        emit9(257);
+        if (bitCnt > 0) lzwBytes.push(bitBuf & 255);
+        for (let off = 0; off < lzwBytes.length; off += 255) {
+          const end = Math.min(off + 255, lzwBytes.length);
+          out.push(end - off);
+          for (let j = off; j < end; j++) out.push(lzwBytes[j]);
+        }
+        out.push(0x00);
+      }
+      out.push(0x3B);
+      let bin = '';
+      for (let i = 0; i < out.length; i++) bin += String.fromCharCode(out[i]);
+      return 'data:image/gif;base64,' + btoa(bin);
+    }
+
+    let curBg = 'bg-checker', flipRight = true, slow = false, paused = false, gifMode = false, combineFx = false, hiPart = null;
+    const players = [];
+    const grid = document.getElementById('anim-grid');
+    const strips = document.getElementById('strips');
+    const fxFrames = attackFxPoses.map((p) => renderPose(p));
+    const compositePair = (charPx, fxPx) => charPx.map((c, i) => {
+      if (!fxPx || !fxPx[i]) return c;
+      // 잔상/배경빔보다 캐릭터가 우선하고(또는 fx 앞 레이어 우선) 간단 합성 미리보기
+      return c || fxPx[i];
+    });
+    def.animations.forEach((anim) => {
+      const charFrames = anim.poses.map((p) => renderPose(p));
+      const comboFrames = anim.name === 'attack' ? charFrames.map((px, fi) => {
+        const fxPx = fxFrames[fi];
+        // V-콘 광선은 캐릭터 앞, 잔상/후광은 캐릭터 뒤처럼 보이도록: fx 픽셀 중 밝은 백/분홍 광선(nose 주변)은 위, 어두운 잔상은 아래
+        return px.map((c, i) => {
+          const fc = fxPx[i];
+          if (!fc) return c;
+          if (!c) return fc;
+          return (fc === '#ffffff' || fc === '#fff5fc' || fc === '#f49cca' || fc === '#dc618a') ? fc : c;
+        });
+      }) : charFrames;
+      const frames = charFrames;
+      const card = document.createElement('article');
+      card.className = 'card';
+      const stage = document.createElement('div');
+      stage.className = `stage-box ${curBg}`;
+      const cv = document.createElement('canvas');
+      const img = document.createElement('img');
+      img.className = 'pixel-gif';
+      img.alt = anim.label;
+      img.style.display = 'none';
+      stage.append(cv, img);
+      const body = document.createElement('div');
+      body.className = 'card-body';
+      const top = document.createElement('div');
+      top.className = 'card-top';
+      top.innerHTML = `<span>${anim.label}</span><span class="pill">${frames.length}F · ${anim.frameMs}ms</span>`;
+      const note = document.createElement('p');
+      note.className = 'card-note';
+      note.textContent = anim.note;
+      const foot = document.createElement('div');
+      foot.className = 'card-foot';
+      const flbl = document.createElement('span');
+      flbl.textContent = `프레임 1/${frames.length}`;
+      const dlBtn = document.createElement('button');
+      dlBtn.type = 'button';
+      dlBtn.textContent = 'GIF 저장';
+      foot.append(flbl, dlBtn);
+      body.append(top, note, foot);
+      card.append(stage, body);
+      grid.append(card);
+
+      const p = { anim, cv, img, charFrames, comboFrames, frames, frameMs: anim.frameMs, idx: 0, elapsed: 0, flbl, gifUrl: null, gifKey: '' };
+      const ensureGif = () => {
+        const key = `${flipRight ? 'R' : 'L'}-${slow ? 'S' : 'N'}-${combineFx ? 'FX' : 'CH'}`;
+        if (p.gifKey !== key) {
+          p.gifUrl = encodeGifDataUrl(p.frames, 2, flipRight, Math.round(p.frameMs / (slow ? 0.35 : 1)));
+          p.gifKey = key;
+          p.img.src = p.gifUrl;
+        }
+        return p.gifUrl;
+      };
+      dlBtn.onclick = () => {
+        const a = document.createElement('a');
+        a.href = ensureGif();
+        a.download = `vampire_${anim.name}.gif`;
+        a.click();
+      };
+      p.ensureGif = ensureGif;
+
+      drawToCanvas(cv, frames[0], 2, flipRight);
+      players.push(p);
+
+      const stripWrap = document.createElement('div');
+      const stripLbl = document.createElement('div');
+      stripLbl.className = 'strip-lbl';
+      stripLbl.textContent = `${anim.label} (${frames.length}프레임 · 2배 확대)`;
+      const stripCv = document.createElement('canvas');
+      stripCv.width = fw * frames.length * 2; stripCv.height = fh * 2;
+      stripCv.className = 'bg-checker';
+      stripCv.style.borderRadius = '8px';
+      const sctx = stripCv.getContext('2d');
+      frames.forEach((px, fi) => {
+        for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
+          const c = px[y * fw + x]; if (!c) continue;
+          sctx.fillStyle = c; sctx.fillRect((fi * fw + (fw - 1 - x)) * 2, y * 2, 2, 2);
+        }
+      });
+      stripWrap.append(stripLbl, stripCv);
+      strips.append(stripWrap);
+    });
+
+    // 분리된 공격 이펙트(FX) 전용 스트립
+    {
+      const stripWrap = document.createElement('div');
+      const stripLbl = document.createElement('div');
+      stripLbl.className = 'strip-lbl';
+      stripLbl.textContent = '공격 이펙트 레이어 (분리된 Mappa FX · 7프레임 · 2배 확대)';
+      const stripCv = document.createElement('canvas');
+      stripCv.width = fw * fxFrames.length * 2; stripCv.height = fh * 2;
+      stripCv.className = 'bg-checker';
+      stripCv.style.borderRadius = '8px';
+      const sctx = stripCv.getContext('2d');
+      fxFrames.forEach((px, fi) => {
+        for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
+          const c = px[y * fw + x]; if (!c) continue;
+          sctx.fillStyle = c; sctx.fillRect((fi * fw + (fw - 1 - x)) * 2, y * 2, 2, 2);
+        }
+      });
+      stripWrap.append(stripLbl, stripCv);
+      strips.append(stripWrap);
+    }
+
+    const restPx = renderPose({ parts: {} });
+    function drawPartMap() {
+      drawToCanvas(document.getElementById('cv-rest'), restPx, 2, false);
+      const mcv = document.getElementById('cv-map');
+      drawToCanvas(mcv, renderPose({ parts: {} }, hiPart), 2, false);
+      const ctx = mcv.getContext('2d');
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const ow = owner[y * w + x]; if (!ow || (hiPart && ow !== hiPart)) continue;
+        ctx.fillStyle = PART_COLORS[def.order.indexOf(ow)] + '88';
+        ctx.fillRect((x + def.pad.left) * 2, (y + def.pad.top) * 2, 2, 2);
+      }
+    }
+    const legend = document.getElementById('part-legend');
+    def.order.forEach((part, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'part-btn';
+      b.innerHTML = `<span class="swatch" style="background:${PART_COLORS[i]}"></span>${def.labels[part]}`;
+      b.onclick = () => {
+        hiPart = hiPart === part ? null : part;
+        legend.querySelectorAll('button').forEach((btn, idx) => btn.classList.toggle('ring', def.order[idx] === hiPart));
+        drawPartMap();
+      };
+      legend.append(b);
+    });
+    drawPartMap();
+
+    function syncDisplayMode() {
+      players.forEach((p) => {
+        if (gifMode) {
+          p.ensureGif();
+          p.cv.style.display = 'none';
+          p.img.style.display = 'block';
+          p.flbl.textContent = `GIF 루프 · ${p.frames.length}F`;
+        } else {
+          p.img.style.display = 'none';
+          p.cv.style.display = 'block';
+          drawToCanvas(p.cv, p.frames[p.idx], 2, flipRight);
+          p.flbl.textContent = `프레임 ${p.idx + 1}/${p.frames.length}`;
+        }
+      });
+    }
+
+    function syncBg() {
+      document.querySelectorAll('#bg-btns [data-bg]').forEach((b) => b.classList.toggle('is-active', b.dataset.bg === curBg));
+    }
+    document.querySelectorAll('#bg-btns [data-bg]').forEach((b) => {
+      b.onclick = () => {
+        curBg = b.dataset.bg; syncBg();
+        document.querySelectorAll('.stage-box').forEach((st) => { st.className = `stage-box ${curBg}`; });
+      };
+    });
+    syncBg();
+
+    document.getElementById('btn-flip').onclick = (e) => {
+      flipRight = !flipRight;
+      e.currentTarget.textContent = flipRight ? '방향: 오른쪽 (게임)' : '방향: 왼쪽 (시안)';
+      syncDisplayMode();
+    };
+    document.getElementById('btn-slow').onclick = (e) => {
+      slow = !slow;
+      e.currentTarget.textContent = slow ? '속도: 0.35×' : '속도: 1×';
+      e.currentTarget.classList.toggle('is-active', slow);
+      if (gifMode) syncDisplayMode();
+    };
+    document.getElementById('btn-pause').onclick = (e) => {
+      paused = !paused;
+      e.currentTarget.textContent = paused ? '재생' : '일시정지';
+      e.currentTarget.classList.toggle('is-active', paused);
+    };
+    document.getElementById('btn-step').onclick = () => {
+      gifMode = false;
+      document.getElementById('btn-gif-mode').classList.remove('is-active');
+      document.getElementById('btn-gif-mode').textContent = '표시: 실시간 캔버스 (GIF 전환 가능)';
+      paused = true;
+      const pb = document.getElementById('btn-pause');
+      pb.textContent = '재생'; pb.classList.add('is-active');
+      players.forEach((p) => { p.idx = (p.idx + 1) % p.frames.length; });
+      syncDisplayMode();
+    };
+    document.getElementById('btn-fx').onclick = (e) => {
+      combineFx = !combineFx;
+      e.currentTarget.classList.toggle('is-active', combineFx);
+      e.currentTarget.textContent = combineFx ? '공격 이펙트: 합성 미리보기' : '공격 이펙트: 분리 (캐릭터만)';
+      players.forEach((p) => { p.frames = combineFx ? p.comboFrames : p.charFrames; p.gifKey = ''; });
+      syncDisplayMode();
+    };
+    document.getElementById('btn-gif-mode').onclick = (e) => {
+      gifMode = !gifMode;
+      e.currentTarget.classList.toggle('is-active', gifMode);
+      e.currentTarget.textContent = gifMode ? '표시: GIF 이미지 (실시간 캔버스 전환)' : '표시: 실시간 캔버스 (GIF 전환 가능)';
+      syncDisplayMode();
+    };
+
+    let last = performance.now();
+    function tick(now) {
+      const dt = (now - last) * (slow ? 0.35 : 1);
+      last = now;
+      if (!paused && !gifMode) {
+        for (const p of players) {
+          p.elapsed += dt;
+          if (p.elapsed >= p.frameMs) {
+            while (p.elapsed >= p.frameMs) { p.elapsed -= p.frameMs; p.idx = (p.idx + 1) % p.frames.length; }
+            drawToCanvas(p.cv, p.frames[p.idx], 2, flipRight);
+            p.flbl.textContent = `프레임 ${p.idx + 1}/${p.frames.length}`;
+          }
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
