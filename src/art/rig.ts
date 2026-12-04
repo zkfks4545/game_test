@@ -79,6 +79,10 @@ export interface RigDef<P extends string> {
    * 프레임을 구울 때 메운 픽셀이 빈 공간에 드러나면 outline 색으로 테두리를 긋는다.
    */
   extendHidden?: { depth: number; outline: string }
+  /** 회전·스케일 보간 시 1px 외곽선이 4x4 다수결에서 지워지거나 끊기지 않도록 보호·마감한다 */
+  preserveOutline?: boolean
+  /** 프레임을 다 그린 뒤 마지막에 픽셀을 보강한다 (하이라이트 미리보기에는 적용하지 않음) */
+  postProcess?: (out: Layer, pose: Pose<P>, w: number, h: number) => void
 }
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
@@ -195,10 +199,13 @@ export class Rig<P extends string> {
     const out: Layer = new Array(frameW * frameH).fill(null)
     /** 최종 픽셀이 메운 픽셀에서 왔는지 (테두리 다시 긋기용) */
     const fromFill = new Uint8Array(frameW * frameH)
+    const skipSeal = new Uint8Array(frameW * frameH)
+    const line = def.extendHidden?.outline
     const interior = pose.filledOutline
     const interiorColors: Layer | undefined = interior && new Array(frameW * frameH).fill(null)
     for (const name of def.order) {
       const bright = !highlight || highlight === name
+      const isFx = name === def.glow?.part || name === 'fx' || name === 'afterimage'
       const customDraw = pose.customParts?.[name]
       if (customDraw) {
         customDraw((sx, sy, c) => {
@@ -207,6 +214,7 @@ export class Rig<P extends string> {
           if (X < 0 || Y < 0 || X >= frameW || Y >= frameH) return
           out[Y * frameW + X] = bright ? c : dim(c)
           fromFill[Y * frameW + X] = 0
+          if (isFx) skipSeal[Y * frameW + X] = 1
         })
         continue
       }
@@ -246,7 +254,7 @@ export class Rig<P extends string> {
           if (rot === 0) {
             c = sampleAt(X, Y)
           } else {
-            // 회전 시 4x4 하위 샘플 다수결: 가는 선이 끊기지 않게 한다.
+            // 회전 시 4x4 하위 샘플 다수결: 가는 1px 외곽선이 내부 색에 묻히지 않게 보호한다.
             const counts = new Map<string, number>()
             let hits = 0
             for (let j = 0; j < SUB; j++) {
@@ -258,7 +266,9 @@ export class Rig<P extends string> {
               }
             }
             c = null
-            if (hits >= SUB * SUB * 0.3) {
+            if (def.preserveOutline && line && hits < SUB * SUB * 0.85 && (counts.get(line) ?? 0) >= 3) {
+              c = line
+            } else if (hits >= SUB * SUB * 0.3) {
               let best = 0
               for (const [color, n] of counts) if (n > best) { best = n; c = color }
             }
@@ -272,6 +282,7 @@ export class Rig<P extends string> {
           const sourceIndex = sourceIndexAt(X, Y)
           out[i] = c
           fromFill[i] = !solidColor && fillMark[sourceIndex] === 1 ? 1 : 0
+          skipSeal[i] = isFx || solidColor ? 1 : 0
           if (interiorColors) {
             const replacement = interior?.colors.has(color) && interior.replacements[name]?.[sourceIndex]
             interiorColors[i] = replacement ? (bright ? replacement : dim(replacement)) : null
@@ -280,19 +291,52 @@ export class Rig<P extends string> {
       }
     }
     // 메운 픽셀이 빈 공간에 드러난 가장자리는 외곽선으로 마감한다 (잘린 단면이 보이지 않게)
-    if (def.extendHidden) {
-      const line = def.extendHidden.outline
+    if (line) {
       const edge: number[] = []
       for (let Y = 0; Y < frameH; Y++) {
         for (let X = 0; X < frameW; X++) {
           const i = Y * frameW + X
           if (!fromFill[i] || !out[i]) continue
           if ((X > 0 && !out[i - 1]) || (X < frameW - 1 && !out[i + 1]) || (Y > 0 && !out[i - frameW]) || (Y < frameH - 1 && !out[i + frameW])) edge.push(i)
-        else if (interiorColors?.[i]) out[i] = interiorColors[i]
+          else if (interiorColors?.[i]) out[i] = interiorColors[i]
         }
       }
       for (const i of edge) out[i] = line
     }
+    // 회전/스케일 변형이 포함된 프레임은 끊긴 외곽 1px 빈틈을 메우고 고립된 외곽선 점(잡티)을 정리한다
+    const hasTransform = (Object.values(pose.parts) as (PartPose | undefined)[]).some((t) => t && ((t.rot ?? 0) !== 0 || (t.sx ?? 1) !== 1 || (t.sy ?? 1) !== 1))
+    if (def.preserveOutline && line && hasTransform && !highlight) {
+      const darkSet = new Set([line.toLowerCase(), '#12040b', '#2c1529', '#320c1d', '#400715'])
+      const seal: number[] = []
+      for (let Y = 1; Y < frameH - 1; Y++) {
+        for (let X = 1; X < frameW - 1; X++) {
+          const i = Y * frameW + X
+          const c = out[i]
+          if (!c || skipSeal[i] || darkSet.has(c.toLowerCase())) continue
+          for (const ni of [i - 1, i + 1, i - frameW, i + frameW]) {
+            if (!out[ni]) seal.push(ni)
+          }
+        }
+      }
+      for (const ni of seal) out[ni] = line
+      // 비외곽 인접이 하나도 없는 고립 외곽선 점 제거
+      for (let Y = 1; Y < frameH - 1; Y++) {
+        for (let X = 1; X < frameW - 1; X++) {
+          const i = Y * frameW + X
+          if (out[i] !== line) continue
+          let touchesFill = false
+          for (let oy = -1; oy <= 1 && !touchesFill; oy++) {
+            for (let ox = -1; ox <= 1; ox++) {
+              const nc = out[(Y + oy) * frameW + (X + ox)]
+              if (nc && nc !== line) { touchesFill = true; break }
+            }
+          }
+          if (!touchesFill) out[i] = null
+        }
+      }
+    }
+    // 캐릭터별 마무리 픽셀 보강 (예: 특정 애니메이션의 외곽선 메우기)
+    if (def.postProcess && !highlight) def.postProcess(out, pose, frameW, frameH)
     // 발광 최고조: 빛 주변 반짝임
     if (def.glow && (pose.glow ?? 0) >= 1) {
       const [cx, cy] = this.pointAt(def.glow.part, def.glow.center, pose)
@@ -345,8 +389,8 @@ export class Rig<P extends string> {
   /** 게임용 시트: 대기 + 걷기 + 공격 프레임을 이어 붙이고 오른쪽을 보도록 뒤집는다. */
   buildSheet(): Sheet {
     const idle = this.animation('idle')
-    const walk = this.animation('walk')
-    const attack = this.animation('attack')
+    const walk = this.animation('walk') ?? idle
+    const attack = this.animation('attack') ?? idle
     const poses = [...idle.poses, ...walk.poses, ...attack.poses]
     const canvas = document.createElement('canvas')
     canvas.width = this.frameW * poses.length
