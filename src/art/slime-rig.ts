@@ -27,7 +27,7 @@ export const slimeDef: RigDef<SlimePart> = {
   labels: { body: '몸', face: '눈·하이라이트' },
   pivots: { body: [11.5, 17], face: [11.5, 17] },
   classify(x, y) {
-    if (y >= 6 && y <= 9 && (x === 8 || x === 9 || x === 14 || x === 15)) return 'face'
+    if (y >= 6 && y <= 9 && (x === 6 || x === 7 || x === 12 || x === 13)) return 'face' // 눈: 전진 방향(시안 왼쪽, 게임에선 좌우 반전)으로 2px 옮김
     if (y === 4 && x === 8) return 'face'
     return 'body'
   },

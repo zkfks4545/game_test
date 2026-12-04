@@ -64,7 +64,7 @@ export interface LineState {
 
 export type BattleEvent =
   | { kind: 'spawn'; unit: Unit }
-  | { kind: 'attack'; attacker: Unit; fromX: number; toX: number; targetLane: number | null; projectile: Projectile; travelMs: number }
+  | { kind: 'attack'; attacker: Unit; target: Unit | 'base'; fromX: number; toX: number; targetLane: number | null; projectile: Projectile; travelMs: number }
   | { kind: 'impact'; attackerType: UnitId; side: Side; x: number; targetLane: number | null; projectile: Projectile; splash: number; damage: number; crit: boolean; victims: number[]; hitBase: boolean }
   | { kind: 'death'; unit: Unit }
   | { kind: 'baseHit'; side: Side }
@@ -73,6 +73,7 @@ interface PendingHit {
   at: number
   attackerSide: Side
   attackerType: UnitId
+  attacker: Unit
   targetId: number | 'base'
   targetLane: number | null
   x: number
@@ -82,6 +83,25 @@ interface PendingHit {
 
 const direction = { monster: 1, human: -1 } as const
 const opponent = { monster: 'human', human: 'monster' } as const
+
+function edgeRadius(unit: Unit, toward: number) {
+  return toward === direction[unit.side] ? unitStats[unit.type].frontRadius ?? unit.radius : unit.radius
+}
+
+function forwardGap(attacker: Unit, targetX: number, target?: Unit) {
+  const dir = direction[attacker.side]
+  const attackEdge = unitStats[attacker.type].attackFrontRadius ?? edgeRadius(attacker, dir)
+  return dir * (targetX - attacker.x) - attackEdge - (target ? edgeRadius(target, -dir) : 0)
+}
+
+function engagementGap(attacker: Unit, target: Unit) {
+  const gap = forwardGap(attacker, target.x, target)
+  if (attacker.type !== 'swordsman' || target.type !== 'gargoyle') return gap
+
+  // A swordsman closes to the gargoyle's claw reach before starting the exchange.
+  const clawGap = forwardGap(target, attacker.x, attacker) - unitStats.gargoyle.range
+  return Math.max(gap, clawGap + unitStats.swordsman.range)
+}
 
 export class Battle {
   status: BattleStatus = 'fighting'
@@ -209,8 +229,8 @@ export class Battle {
       const dir = direction[unit.side]
       const enemy = this.findEnemy(unit)
       const base = this.bases[opponent[unit.side]]
-      const enemyGap = enemy ? dir * (enemy.x - unit.x) - unit.radius - enemy.radius : Infinity
-      const baseGap = dir * (base.x - unit.x) - unit.radius
+      const enemyGap = enemy ? engagementGap(unit, enemy) : Infinity
+      const baseGap = forwardGap(unit, base.x)
       const targetIsBase = baseGap <= enemyGap
       const gap = targetIsBase ? baseGap : enemyGap
 
@@ -250,18 +270,19 @@ export class Battle {
     const ranged = stats.projectile !== 'melee'
     // 근접 공격은 휘두르는 모션 뒤에 맞는다.
     const crit = this.rollCrit(unit)
-    const travelMs = ranged ? Math.max(80, (gap + unit.radius) / world.projectileSpeed * 1000) : 150
+    const travelMs = ranged ? Math.max(80, (gap + unit.radius) / world.projectileSpeed * 1000) : unit.type === 'vampire' ? 175 : 150
     this.pending.push({
       at: this.elapsedMs + travelMs,
       attackerSide: unit.side,
       attackerType: unit.type,
+      attacker: unit,
       targetId: target === 'base' ? 'base' : target.id,
       targetLane,
       x: toX,
       stats,
       crit,
     })
-    this.events.push({ kind: 'attack', attacker: unit, fromX: unit.x, toX, targetLane, projectile: stats.projectile, travelMs })
+    this.events.push({ kind: 'attack', attacker: unit, target, fromX: unit.x, toX, targetLane, projectile: stats.projectile, travelMs })
   }
 
 /**
@@ -296,11 +317,17 @@ export class Battle {
       const victims: Unit[] = []
       if (splash > 0) {
         for (const unit of this.units) {
-          if (unit.side === enemySide && unit.health > 0 && Math.abs(unit.x - x) <= splash + unit.radius) victims.push(unit)
+          if (unit.side === enemySide && unit.health > 0 && Math.abs(unit.x - x) <= splash + edgeRadius(unit, Math.sign(x - unit.x))) victims.push(unit)
         }
       } else if (hit.targetId !== 'base') {
         const target = this.units.find((unit) => unit.id === hit.targetId && unit.health > 0)
-        if (target) victims.push(target)
+        if (target) {
+          const recheck = hit.stats.projectile === 'melee' &&
+            (hit.stats.frontRadius !== undefined || unitStats[target.type].frontRadius !== undefined)
+          if (!recheck || engagementGap(hit.attacker, target) <= hit.stats.range + 1) {
+            victims.push(target)
+          }
+        }
       }
       for (const victim of victims) {
         victim.health -= damage
@@ -309,11 +336,16 @@ export class Battle {
       }
 
       const base = this.bases[enemySide]
-      const hitsBase = base.health > 0 && (hit.targetId === 'base' || (splash > 0 && Math.abs(base.x - x) <= splash))
+      const baseInRange = hit.stats.frontRadius === undefined || forwardGap(hit.attacker, base.x) <= hit.stats.range + 1
+      const hitsBase = base.health > 0 && ((hit.targetId === 'base' && baseInRange) || (splash > 0 && Math.abs(base.x - x) <= splash))
       if (hitsBase) {
         base.health = Math.max(0, base.health - damage)
         base.hitAt = this.elapsedMs
         this.events.push({ kind: 'baseHit', side: enemySide })
+      }
+      if (hit.attackerType === 'gargoyle' && victims.length > 0) {
+        const dir = direction[hit.attackerSide]
+        x -= dir * edgeRadius(victims[0], -dir)
       }
       this.events.push({
         kind: 'impact', attackerType: hit.attackerType, side: hit.attackerSide, x, targetLane: hit.targetLane,

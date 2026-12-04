@@ -2,11 +2,15 @@
 import type * as Phaser from 'phaser'
 import { makeCanvas, sheetFrom } from './pixel.ts'
 import type { Sheet } from './pixel.ts'
+import gargoyleCardUrl from '../assets/gargoyle-card.png'
+import gargoyleFlightUrl from '../assets/gargoyle-flight.png'
 import {
   buildUnitSheets, drawEffects,
   paintBattleBackground,
 } from './sprites.ts'
 import { drawHumanBaseArt, drawMonsterBaseArt } from './bases.ts'
+import { buildGargoyleSheet } from './gargoyle-rig.ts'
+import { vampireRig } from './vampire-rig.ts'
 import { buildMenuButtonUrls } from './title-art.ts'
 import { units, world } from '../game/data.ts'
 import type { UnitId } from '../game/data.ts'
@@ -29,21 +33,32 @@ export function getArt() {
 export const unitKey = (id: UnitId) => `unit-${id}`
 
 /** 프레임 가운데 위쪽(얼굴·상반신)을 28x28로 잘라낸다. */
-function portrait(sheet: Sheet, gameSize = 28) {
+function portrait(sheet: Sheet, crop?: [x: number, y: number, size: number]) {
   // 고해상도 시트(scale 0.5)는 같은 영역을 2배 촘촘한 도트로 잘라 디테일을 살린다
-  const size = Math.round(gameSize / (sheet.scale ?? 1))
+  const size = crop?.[2] ?? Math.round(28 / (sheet.scale ?? 1))
   const { canvas, ctx } = makeCanvas(size, size)
-  const sx = Math.round((sheet.frameW - size) / 2)
+  const sx = crop?.[0] ?? Math.round((sheet.frameW - size) / 2)
   // 큰 용병(서큐버스 등)은 아래에서 재면 몸통이 잡히니 위쪽 얼굴 높이에서 자른다
-  const sy = sheet.frameH > 60 ? Math.round(sheet.frameH * 0.22) : Math.max(0, sheet.frameH - size - 14)
+  const sy = crop?.[1] ?? (sheet.frameH > 60 ? Math.round(sheet.frameH * 0.22) : Math.max(0, sheet.frameH - size - 14))
   ctx.drawImage(sheet.canvas, sx, sy, size, size, 0, 0, size, size)
   return canvas.toDataURL()
 }
 
-export function initArt(): Art {
+const mercPortraitCrops: Partial<Record<UnitId, [x: number, y: number, size: number]>> = {
+  vampire: [80, 15, 42],
+  witch: [10, 10, 26],
+  succubus: [41, 32, 44],
+}
+
+export async function initArt(): Promise<Art> {
+  const flight = new Image()
+  flight.src = gargoyleFlightUrl
+  await flight.decode()
   const unitSheets = buildUnitSheets()
+  unitSheets.vampire = vampireRig.buildSheet()
+  unitSheets.gargoyle = buildGargoyleSheet(flight)
   const portraits = {} as Record<UnitId, string>
-  for (const id of Object.keys(units) as UnitId[]) portraits[id] = portrait(unitSheets[id])
+  for (const id of Object.keys(units) as UnitId[]) portraits[id] = id === 'gargoyle' ? gargoyleCardUrl : portrait(unitSheets[id], mercPortraitCrops[id])
 
   const canvases: Record<string, HTMLCanvasElement> = {
     'bg-battle': paintBattleBackground(world.width, world.height, world.groundY),

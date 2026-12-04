@@ -1,0 +1,467 @@
+﻿<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WE ARE LEGION — 뱀파이어 시안 전·후 비교</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root { --background:#14101a; --foreground:#f2edf8; --card:#1d1726; --border:#322842; --muted-foreground:#a899bd; --primary:#d84b7a; --primary-foreground:#ffffff; }
+    canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+    .bg-checker {
+      background-color: #2c243a;
+      background-image:
+        linear-gradient(45deg, #3a304c 25%, transparent 25%),
+        linear-gradient(-45deg, #3a304c 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #3a304c 75%),
+        linear-gradient(-45deg, transparent 75%, #3a304c 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+    .bg-night { background: linear-gradient(180deg, #1b112e 0%, #3b224f 74%, #261b29 74%, #1d1420 100%); }
+    .bg-light { background: #fafbfc; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-6">
+  <div class="max-w-5xl mx-auto space-y-6">
+    <header class="pb-4 border-b border-[var(--border)] flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-bold">뱀파이어 시안 비교 (기존 원본 vs 송곳니 · 다리 1px 보정)</h1>
+        <p class="text-xs text-[var(--muted-foreground)] mt-1">
+          원본 생김새·의상·색조는 유지하고, 입 벌림 + 흰 송곳니(15px) 및 양다리 1px 안쪽 이동만 반영한 시안 비교
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2 text-xs font-mono">
+        <span class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)]">격자 74×98</span>
+        <span class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)]">상반신/의상 변경 0px</span>
+      </div>
+    </header>
+
+    <section class="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs">
+      <div class="flex items-center gap-1.5" id="bg-btns">
+        <span class="text-[var(--muted-foreground)] mr-0.5">배경</span>
+        <button type="button" data-bg="bg-light" class="px-2.5 py-1 rounded-md border border-[var(--border)]">밝음</button>
+        <button type="button" data-bg="bg-checker" class="px-2.5 py-1 rounded-md border border-[var(--border)]">체커</button>
+        <button type="button" data-bg="bg-night" class="px-2.5 py-1 rounded-md border border-[var(--border)]">밤</button>
+      </div>
+      <span class="h-5 w-px bg-[var(--border)] mx-1"></span>
+      <button type="button" id="btn-flip" class="px-2.5 py-1 rounded-md border border-[var(--border)]">방향: 왼쪽 (시안)</button>
+      <button type="button" id="btn-diff" class="px-2.5 py-1 rounded-md border border-[var(--border)]">변경 픽셀 표시: 꺼짐</button>
+      <span class="h-5 w-px bg-[var(--border)] mx-1"></span>
+      <div class="flex items-center gap-1.5" id="scale-btns">
+        <span class="text-[var(--muted-foreground)] mr-0.5">배율</span>
+        <button type="button" data-scale="1" class="px-2 py-1 rounded-md border border-[var(--border)]">1×</button>
+        <button type="button" data-scale="2" class="px-2 py-1 rounded-md border border-[var(--border)]">2×</button>
+        <button type="button" data-scale="4" class="px-2 py-1 rounded-md border border-[var(--border)]">4×</button>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <article class="rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--card)]">
+        <div class="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between">
+          <span class="font-semibold text-sm">기존 시안 (Before)</span>
+          <span class="text-xs font-mono text-[var(--muted-foreground)]">다문 미소 · 다리 간격 7px</span>
+        </div>
+        <div class="stage-box bg-checker flex items-center justify-center min-h-[340px] p-4">
+          <canvas id="cv-old"></canvas>
+        </div>
+      </article>
+
+      <article class="rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--card)]">
+        <div class="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between">
+          <span class="font-semibold text-sm">수정 시안 (After)</span>
+          <span class="text-xs font-mono text-[var(--muted-foreground)]">열린 송곳니 · 다리 1px 안쪽(간격 5px)</span>
+        </div>
+        <div class="stage-box bg-checker flex items-center justify-center min-h-[340px] p-4">
+          <canvas id="cv-new"></canvas>
+        </div>
+      </article>
+    </section>
+
+    <section class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-semibold">겹쳐서 바로 비교 (슬라이더 와이프 / 깜빡임 토글)</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">동일 위치에서 픽셀 변화량(송곳니·다리 폭)을 한눈에 확인할 수 있습니다.</p>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <button type="button" id="btn-blink" class="px-2.5 py-1 rounded-md border border-[var(--border)]">전·후 깜빡임 비교</button>
+          <input id="wipe" type="range" min="0" max="100" value="50" class="w-40 accent-[var(--primary)]" />
+          <span id="wipe-lbl" class="font-mono w-20 text-right">50% 분할</span>
+        </div>
+      </div>
+      <div class="stage-box bg-checker rounded-lg flex items-center justify-center p-4 min-h-[340px]">
+        <canvas id="cv-overlay"></canvas>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <article class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold">얼굴 확대 비교 (입 · 송곳니)</h2>
+          <span class="text-xs font-mono text-[var(--muted-foreground)]">Before → After (10×)</span>
+        </div>
+        <div class="stage-box bg-checker rounded-lg p-4 flex items-center justify-center gap-4">
+          <canvas id="cv-face-old"></canvas>
+          <span class="text-white/70 font-mono text-sm">→</span>
+          <canvas id="cv-face-new"></canvas>
+        </div>
+      </article>
+
+      <article class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold">하반신 확대 비교 (양다리 1px 안쪽 이동)</h2>
+          <span class="text-xs font-mono text-[var(--muted-foreground)]">Before → After (7×)</span>
+        </div>
+        <div class="stage-box bg-checker rounded-lg p-4 flex items-center justify-center gap-4">
+          <canvas id="cv-leg-old"></canvas>
+          <span class="text-white/70 font-mono text-sm">→</span>
+          <canvas id="cv-leg-new"></canvas>
+        </div>
+      </article>
+    </section>
+  </div>
+
+  <script>
+    const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~';
+    const PAL = [
+      '#1c0c14', '#ffffff', '#400715', '#cf567b', '#581c38', '#42223d', '#8f223d', '#68182e', '#e2d5f2', '#2c1529', '#4b132c', '#b42e4c', '#c0add4', '#371e31', '#f0e7fb', '#ebb85b', '#8f4464', '#12040b', '#572f50', '#512529', '#ca9355', '#320c1d', '#270805', '#b87f35', '#7c2943', '#5f3d48', '#8d588b', '#a57ba9', '#742333', '#f4ebd0', '#be884c', '#801331', '#a42442', '#7b4353', '#5f3138', '#fdccf6', '#d49b69', '#b594b7', '#6d3c6c', '#caacbd', '#6d4d5a', '#9f8ab8', '#cfc0a0', '#ead9c9', '#a16b44', '#e9a7b5', '#bf9dc6', '#ac3d55', '#b43a65', '#b7a695', '#78516a', '#845849', '#fabae4', '#724c7a', '#7d695c', '#8f3b44', '#740718', '#e06e97', '#c67948', '#d889bb', '#dc618a', '#e6b3ce', '#c44865', '#eb7dab', '#bf9575', '#f49cca', '#a89783', '#956996', '#92592a', '#937d6a', '#a9534a', '#ce5b93', '#dea37a', '#a40a31', '#bc4d77', '#ed94be', '#774339', '#a28d78'
+    ];
+    const ROWS_OLD = [
+      '..........................................................................',
+      '...................................aaaaaaaaaa.............................',
+      '...............................aaaaaaaaaaaaaaaaa..........................',
+      '.............................aaaeeeeeeeeeeeeejjaaaar......................',
+      '............................aaaeeeeeeeeeeejjeejjaaaaa.....................',
+      '...........................aaeeeeeeeeeeeeeejjejvkeeeaa....................',
+      '.........................aaeeeeeeeeeejjjeeeejjkeekkeeea...................',
+      '........................aaeqeeeeeeeekkeeaaejjjeeeeeeeeeaa.................',
+      '.......................aaeqeeeeeeeekeeeeeaajjkjjeeeeeeqea.................',
+      '.......................aeqeeeeeeeeeeeeeeajajeeeekeeeeeeqea................',
+      '......................aaeeqqeeeeeeeeeeeeaajeeeeeeeeeeeeqqea...............',
+      '......................aeeqqqqeqeeeeeeeeaaaaeeeeeekeeeeqqqqaa..............',
+      '.....................aaeqqqqeqqqeeeqqeaiiiaeeeeeeqkeeqeeqqva..............',
+      '....................aaeeqqqeeqqqeeqqqkriiireeeqqeqqvqqeeeqeaa.............',
+      '....................aeeeeekeqqqqeeqeeriiiiiaeeqqqeqkeqeeeeeea.............',
+      '...................aaeeeejkeeeeeeeeeeaiiiiiaeeeeqeeejqeeeeeeaa............',
+      '...............C...aaeeejjkeeeeeaaeeeaiiiiiiaeeeeeeekeeeekejaa............',
+      '..............oF...aaeeejjkeeeefaaeeeaiiiiiiaaeeeejeekeeejjnaa............',
+      '...y..........ydg..aaeejjkeeeeeaPaeeaiiissss1aaeeejeeejeejjjaa............',
+      '........cccv...h...aaeejkeeeeaanLaeeaiseesiiiiaeeeejeejjjjjjaa............',
+      '.......cccccc......aeejkeeeeaaBBnveaaiseiiiiiiiaaeejjnjaaaaaaa............',
+      '.....cccFFhCccc...aaeeaeeeeaBBBBveeriiiiiYaaaaaaaaenjariiiiiaa............',
+      '....ccF%FWFFhhcc..aeeeaeeeaaaaaaveaiiiiUaaaaaaaaaaeariiiiiiaaa............',
+      '....ch80g@lGFhCc..aeeaeeeaaaaaaajaiiiiiaaaeeNNNaaeeriiiiAiiaa.............',
+      '...ccFGGWJ5gGFhcv.aeeaeeaajaNNkaaaiiiiaakkvkNNNaaeeiiiAAUiaaa.............',
+      '...chFGW7JJ-lFFhc.aeaaeajjeabbhahiiiiii9hhvFbbbaaeaiAAAiiiaa..............',
+      '...ch!50JJJJ08Vhc.ataeejjkeabbGcVJiiiiiillclbbbaeeaAAAiiiana..............',
+      '...chFlW7JJ@llhhc.aaaeejjjeabbGGlJiiiiiillllbbaaeeaAAiiiaaea..............',
+      '...vchFGW05GGhhcv.aaaeejjjkeaboVViiiiiii93VobAaeeeaiiiiaaeea..............',
+      '....chhFG[llhhhc...aaeeejjkeaTTTiiiiiiiiiiiTTTTeeeaiiMaaeeea..............',
+      '....cchCh!hhhhcv....aaeeejjvaiiiiiiiiiioMiiiiiaeevaaaajjeeeaa.............',
+      '..C..vcchhhhccv......aaaaaaaaiiiiiMiiiMMiiiarraarrwaaajjeeeeaa............',
+      '..y....cccccv...C.....awggggvaiiiiiMMMMiiiiruuuuuuuu$ankkeeeeaa...........',
+      '.y+C....cccv.........aaEuggggwaiiiiiiiiLiiiwufffffffajjekjeeeeaa..........',
+      '..C...................aawu)ggkkaiiiiiiiiiiawKfffffnajjjeejneeeeaa.........',
+      '............aaa..aaaa..avawu3ChhaaiiiiiiB1wufffffjajjjjjeaaaaeeeaa........',
+      '............aiiaaaaaa..aekaaruhhhkaaaA11Aawufffjaajkjjjjeaaaaaeeea........',
+      '.....aaaaa..aiiaakka...aeejaaw6hhherrLLLLwuffjaaaaajjjjjeeakkaaaeaa.......',
+      '....aBiMiirraaiiaaka..aaeeajjjruhewuuwULwufjjajsfsfajjjjkeaknnaaaaa.......',
+      '....raBJAiMAAUiiiaka.aaetajffjjwkw6%4Erwajjjajffssffajjjjeakjjefaaa.......',
+      '.....raBAiiAiiiiiaaaaaefrffffjwEr{6=4EZKzfffjjsffffssajjjjakjjkjfaa.......',
+      '.......rLAii&iLLiBjaaaejafffjwur^DZ4V(DwKEffjssffsnnsajjjaakjjejneaa......',
+      '........raiiiiiiiYDajaanaffjwujxamimmmmimaxfasffsssjnajjaakkjjeekkfaa.....',
+      '.........aaUiiiiLODzanaaaafa]rxamiioiioiimauansnnssaaaaaanjeekeeekkfaa....',
+      '..........aaaaBiORDzzwnnajaatefamiiooooiimafajfsvjajjajjjkeeejehheknaaa...',
+      '.........aanaXOOODzzIuaafjjafejfaQiimmiiQaffjajnjajeefrjeehggkkhgyeknaa...',
+      '.........annaXXzRHzzIEeanejajejjfaQDDDDQafjjjaaaaneeeejaegggyekgggyknna...',
+      '........aakkaX2RffztKkeeaeejajSkkaaappaaajjjjakkaajeeeeayggggykggggyknaa..',
+      '........aakea2DfIttujeeejefjaajShkeexxeejjjjakkkkajaanetayggggkgggggenaa..',
+      '.......aakkyyraaaEEvkeeeeejakajSuevhEkSjjjjrkkkkkraeeeeeaaaggykggggggknaa.',
+      '.......aakkyyyenaaajnneetjwkkajEkvfvvhEffjjakkkawuukeeeeaaawyykggggggknaa.',
+      '.......aakgCaaafaknaaannnakkkajuCCvyChEffjjakaaffzIKketnaanaaykgyaaagynaa.',
+      '.......aakyar..aanaaaaaaakkkarjuCunvuhEffjaaaaQDzzztujfaaaajaakgaaaaaynaa.',
+      '.......aanaa....afabbangggghhavuChfyhhEtaaiiiiOORzzHKrjaafaaaanaa...aynaa.',
+      '.......aaaa.....aaabafagggghhauthEvvKh*uamMBiiiUODzztuaaffaa.aaa.....anaa.',
+      '.......aaa.......a.affagggghharE_hjChuuaaaUiiiiiLYRfeuaafffa.aa......afaa.',
+      '.......aa..........afahgggghhajawukCuaajjaBiBiiiiYRztaahaffa..........aaa.',
+      '.......aa.........affahgggghhatEawKKpwpjfaiBiiBBBz2Dawhhafffr.........aaa.',
+      '..................afakhgggghhajjjjjjppxjjfaAiaaaaX2Rahhhafffa.............',
+      '.................affahhggghhajjjjjjpagapjjfaajjjngawhhhhhafffa............',
+      '.................afwhhhggghhajjjjjpahglapjjjjjahhggghhhhhafffa............',
+      '................affrhhhgghhaffsffpaghglgaxffsffahhgghhhhhafffna...........',
+      '................affwhhhgghhaffsfpalghglghapfsffahhgghghhheafffa...........',
+      '...............affahhkhghhafffspaglghglghgapsfffahhghghhhhafffa...........',
+      '...............affahhkghhaffffpahglghglghglaxffffahhhgghhhaffffa..........',
+      '..............afffahhhghhafffpagpxppxppxppxgapfffahhhgghhhaffffa..........',
+      '..............afffahhgghasffpalghglghglghglghapffsahhggghhafffffa.........',
+      '..............afffvhggghasxpaglghglghglghglghgaxpsahhggggkafffffa.........',
+      '.............afffahhgggapxaahglghglghglghglghglgaxpaggggghhaffffa.........',
+      '.............afffakhggaaaalghglghglghglghglghglghaaaagggghhaffffa.........',
+      '.............afffakhggaghglghglghglghglghglghglghglgagggghhafffffa........',
+      '............affffahggaahhhlghglghglghglghglghglghhlhaagggghafffffa........',
+      '............affffahggggaaaahhhahhhlhahlhhhahhhlhaaaaggggggeafffffa........',
+      '............affffahggggeamiaaaiaaaaa.aaaaamaaaaaimahhgggggeafffffa........',
+      '............affffahgggCaamiooiiima.......amiooiiimaahgggggeafffffa........',
+      '............affffahyeaaanamiooiima.......amiooiimaaaaakgggeafffffa........',
+      '............affffaear..anamiooiima.......amiooiimaa...aaa3eafffffa........',
+      '............affffaa.....aamiooiima.......amiooiima.......akafffffa........',
+      '............affffr.......amioomima.......ammooiima........rafffffa........',
+      '.............afffa.......amiooiima.......amiooiima.........affffa.........',
+      '.............afffa.......aPmmmmmPa.......aPmmmmmPa.........affffa.........',
+      '..............affa.......aaaaaaaaa.......aaaaaaaaaa........afffa..........',
+      '..............affa.......aezauSSr.........aS$aeesna........afffr..........',
+      '...............afa.......aIaatnna.........annuazfaa........affa...........',
+      '...............rfa.......aasatnja..........anfaaafa........affa...........',
+      '................aa.......aIaafja...........rneaIIaa........afa............',
+      '.................a.......aaIaeja...........aneaaIaa........ar.............',
+      '.........................anaeej.............antaana........a..............',
+      '........................rIeaefn.............anfrIza.......................',
+      '........................raaKttna............antKaaaa......................',
+      '.......................asfaeefna............anteaIfa......................',
+      '......................aaaaZetjna............anttZaaaa.....................',
+      '......................rttaetfafa............aattfeeta.....................',
+      '....................aaHHtttfaafa............afaetHHHfa....................',
+      '...................aeHHtttfaaafa............afafttHHHta...................',
+      '...................afftttfaa.aaa............aaaatftfffa...................',
+      '...................aaaaaaaa....................aaaaaaaa...................',
+      '..........................................................................'
+    ];
+    const ROWS_NEW = [
+      '..........................................................................',
+      '...................................aaaaaaaaaa.............................',
+      '...............................aaaaaaaaaaaaaaaaa..........................',
+      '.............................aaaeeeeeeeeeeeeejjaaaar......................',
+      '............................aaaeeeeeeeeeeejjeejjaaaaa.....................',
+      '...........................aaeeeeeeeeeeeeeejjejvkeeeaa....................',
+      '.........................aaeeeeeeeeeejjjeeeejjkeekkeeea...................',
+      '........................aaeqeeeeeeeekkeeaaejjjeeeeeeeeeaa.................',
+      '.......................aaeqeeeeeeeekeeeeeaajjkjjeeeeeeqea.................',
+      '.......................aeqeeeeeeeeeeeeeeajajeeeekeeeeeeqea................',
+      '......................aaeeqqeeeeeeeeeeeeaajeeeeeeeeeeeeqqea...............',
+      '......................aeeqqqqeqeeeeeeeeaaaaeeeeeekeeeeqqqqaa..............',
+      '.....................aaeqqqqeqqqeeeqqeaiiiaeeeeeeqkeeqeeqqva..............',
+      '....................aaeeqqqeeqqqeeqqqkriiireeeqqeqqvqqeeeqeaa.............',
+      '....................aeeeeekeqqqqeeqeeriiiiiaeeqqqeqkeqeeeeeea.............',
+      '...................aaeeeejkeeeeeeeeeeaiiiiiaeeeeqeeejqeeeeeeaa............',
+      '...............C...aaeeejjkeeeeeaaeeeaiiiiiiaeeeeeeekeeeekejaa............',
+      '..............oF...aaeeejjkeeeefaaeeeaiiiiiiaaeeeejeekeeejjnaa............',
+      '...y..........ydg..aaeejjkeeeeeaPaeeaiiissss1aaeeejeeejeejjjaa............',
+      '........cccv...h...aaeejkeeeeaanLaeeaiseesiiiiaeeeejeejjjjjjaa............',
+      '.......cccccc......aeejkeeeeaaBBnveaaiseiiiiiiiaaeejjnjaaaaaaa............',
+      '.....cccFFhCccc...aaeeaeeeeaBBBBveeriiiiiYaaaaaaaaenjariiiiiaa............',
+      '....ccF%FWFFhhcc..aeeeaeeeaaaaaaveaiiiiUaaaaaaaaaaeariiiiiiaaa............',
+      '....ch80g@lGFhCc..aeeaeeeaaaaaaajaiiiiiaaaeeNNNaaeeriiiiAiiaa.............',
+      '...ccFGGWJ5gGFhcv.aeeaeeaajaNNkaaaiiiiaakkvkNNNaaeeiiiAAUiaaa.............',
+      '...chFGW7JJ-lFFhc.aeaaeajjeabbhahiiiiii9hhvFbbbaaeaiAAAiiiaa..............',
+      '...ch!50JJJJ08Vhc.ataeejjkeabbGcVJiiiiiillclbbbaeeaAAAiiiana..............',
+      '...chFlW7JJ@llhhc.aaaeejjjeabbGGlJiiiiiillllbbaaeeaAAiiiaaea..............',
+      '...vchFGW05GGhhcv.aaaeejjjkeaboVViiiiiii93VobAaeeeaiiiiaaeea..............',
+      '....chhFG[llhhhc...aaeeejjkeaTTTiiiiiiiiiiiTTTTeeeaiiMaaeeea..............',
+      '....cchCh!hhhhcv....aaeeejjvaiiiiiiiiiiiMiiiiiaeevaaaajjeeeaa.............',
+      '..C..vcchhhhccv......aaaaaaaaiiiiiMMMMMMiiiarraarrwaaajjeeeeaa............',
+      '..y....cccccv...C.....awggggvaiiiiicccbciiiruuuuuuuu$ankkeeeeaa...........',
+      '.y+C....cccv.........aaEuggggwaiiiiddGciiiiwufffffffajjekjeeeeaa..........',
+      '..C...................aawu)ggkkaiiiimmiiiiawKfffffnajjjeejneeeeaa.........',
+      '............aaa..aaaa..avawu3ChhaaiiiiiiB1wufffffjajjjjjeaaaaeeeaa........',
+      '............aiiaaaaaa..aekaaruhhhkaaaA11Aawufffjaajkjjjjeaaaaaeeea........',
+      '.....aaaaa..aiiaakka...aeejaaw6hhherrLLLLwuffjaaaaajjjjjeeakkaaaeaa.......',
+      '....aBiMiirraaiiaaka..aaeeajjjruhhwuuwULwufjjajsfsfajjjjkeaknnaaaaa.......',
+      '....raBJAiMAAUiiiaka.aaetajffjjwkw6%4Erwajjjajffssffajjjjeakjjefaaa.......',
+      '.....raBAiiAiiiiiaaaaaefrffffjwEr{6=4EZKzfffjjsffffssajjjjakjjkjfaa.......',
+      '.......rLAii&iLLiBjaaaejafffjwur^DZ4V(DwKEffjssffsnnsajjjaakjjejneaa......',
+      '........raiiiiiiiYDajaanaffjwujxamimmmmimaxfasffsssjnajjaakkjjeekkfaa.....',
+      '.........aaUiiiiLODzanaaaafa]rxamiioiioiimauansnnssaaaaaanjeekeeekkfaa....',
+      '..........aaaaBiORDzzwnnajaathfamiiooooiimafajfsvjajjajjjkeeejehheknaaa...',
+      '.........aanaXOOODzzIuaafjjafejfaQiimmiiQaffjajnjajeefrjeehggkkhgCeknaa...',
+      '.........annaXXzRHzzIEeanejajejjfaQDDDDQafjjjaaaaneeeejaegggyekgggyknna...',
+      '........aakkaX2RffztKkeeaeejajSkkaaappaaajjjjakkaajeeeeayggggykggggyknaa..',
+      '........aakea2DfIttujeeejefjaajShkeexxeejjjjakkkkajaanetayggggkgggggenaa..',
+      '.......aakkyyraaaEEvkeeeeejakajSuevhEkSjjjjrkkkkkraeeeeeaaaggykggggggknaa.',
+      '.......aakkyyyenaaajnneetjwkkajEkvfvvhEffjjakkkawuukeeeeaaawyykggggggknaa.',
+      '.......aakgCaaafaknaaannnakkkajuCCvyChEffjjakaaffzIKketnaanaaykgyaaagynaa.',
+      '.......aakyar..aanaaaaaaakkkarjuCunvuhEffjaaaaQDzzztujfaaaajaakgaaaaaynaa.',
+      '.......aanaa....afabbangggghhavuChfyhhEtaaiiiiOORzzHKrjaafaaaanaa...aynaa.',
+      '.......aaaa.....aaabafagggghhauthEvvKh*uamMBiiiUODzztuaaffaa.aaa.....anaa.',
+      '.......aaa.......a.affagggghharE_hjChuuaaaUiiiiiLYRfeuaafffa.aa......afaa.',
+      '.......aa..........afahgggghhajawukCuaajjaBiBiiiiYRztaahaffa..........aaa.',
+      '.......aa.........affahgggghhatEawKKpwpjfaiBiiBBBz2Dawhhafffr.........aaa.',
+      '..................afakhgggghhajjjjjjppxjjfaAiaaaaX2Rahhhafffa.............',
+      '.................affahhggghhajjjjjjpagapjjfaajjjngawhhhhhafffa............',
+      '.................afwhhhggghhajjjjjpahglapjjjjjahhggghhhhhafffa............',
+      '................affrhhhgghhaffsffpaghglgaxffsffahhgghhhhhafffna...........',
+      '................affwhhhgghhaffsfpalghglghapfsffahhgghghhhhafffa...........',
+      '...............affahhkhghhafffspaglghglghgapsfffahhghghhhhafffa...........',
+      '...............affahhkghhaffffpahglghglghglaxffffahhhgghhhaffffa..........',
+      '..............afffahhhghhafffpagpxppxppxppxgapfffahhhgghhhaffffa..........',
+      '..............afffahhgghasffpalghglghglghglghapffsahhggghhafffffa.........',
+      '..............afffvhggghasxpaglghglghglghglghgaxpsahhggggkafffffa.........',
+      '.............afffahhgggapxaahglghglghglghglghglgaxpaggggghhaffffa.........',
+      '.............afffakhggaaaalghglghglghglghglghglghaaaagggghhaffffa.........',
+      '.............afffakhggaghglghglghglghglghglghglghglgagggghhafffffa........',
+      '............affffahggaahhhlghglghglghglghglghglghhlhaagggghafffffa........',
+      '............affffahggggaaaahhhahhhlhahlhhhahhhlhaaaaggggggeafffffa........',
+      '............affffahgggghgamiaaaiaaaaaaaaamaaaaaimgahhggggghafffffa........',
+      '............affffahgggCagamiooiiima.....amiooiiimgaahgggggeafffffa........',
+      '............affffahyeaaangamiooiima.....amiooiimagaaaakggghafffffa........',
+      '............affffaear..aanamiooiima.....amiooiimaaa...aaa3eafffffa........',
+      '............affffaa......aamiooiima.....amiooiima........akafffffa........',
+      '............affffr........amioomima.....ammooiima.........rafffffa........',
+      '.............afffa........amiooiima.....amiooiima..........affffa.........',
+      '.............afffa........aPmmmmmPa.....aPmmmmmPa..........affffa.........',
+      '..............affa........aaaaaaaaa.....aaaaaaaaaa.........afffa..........',
+      '..............affa........aezauSSr.......aS$aeesna.........afffr..........',
+      '...............afa........aIaatnna.......annuazfaa.........affa...........',
+      '...............rfa........aasatnja........anfaaafa.........affa...........',
+      '................aa........aIaafja.........rneaIIaa.........afa............',
+      '.................a........aaIaeja.........aneaaIaa.........ar.............',
+      '..........................anaeej...........antaana.........a..............',
+      '.........................rIeaefn...........anfrIza........................',
+      '.........................raaKttna..........antKaaaa.......................',
+      '........................asfaeefna..........anteaIfa.......................',
+      '.......................aaaaZetjna..........anttZaaaa......................',
+      '.......................rttaetfafa..........aattfeeta......................',
+      '.....................aaHHtttfaafa..........afaetHHHfa.....................',
+      '....................aeHHtttfaaafa..........afafttHHHta....................',
+      '....................afftttfaa.aaa..........aaaatftfffa....................',
+      '....................aaaaaaaa..................aaaaaaaa....................',
+      '..........................................................................'
+    ];
+
+    const W = 74, H = 98;
+    const decode = (rows) => rows.map((r) => [...r].map((ch) => (ch === '.' ? null : PAL[CHARS.indexOf(ch)])));
+    const gridOld = decode(ROWS_OLD);
+    const gridNew = decode(ROWS_NEW);
+
+    let curBg = 'bg-checker';
+    let flip = false;
+    let showDiff = false;
+    let viewScale = 4;
+    let wipePct = 50;
+    let blinkTimer = null;
+    let blinkState = 0;
+
+    const isDiff = (x, y) => gridOld[y][x] !== gridNew[y][x];
+
+    function drawRegion(cv, grid, scale, x0, y0, x1, y1, diffOverlay = false) {
+      const rw = x1 - x0 + 1, rh = y1 - y0 + 1;
+      cv.width = rw * scale; cv.height = rh * scale;
+      const ctx = cv.getContext('2d');
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const sx = flip ? (W - 1 - x) : x;
+          const col = grid[y][sx];
+          const dx = (x - x0) * scale, dy = (y - y0) * scale;
+          if (col) {
+            ctx.fillStyle = col;
+            ctx.fillRect(dx, dy, scale, scale);
+          }
+          if (diffOverlay && isDiff(sx, y)) {
+            ctx.fillStyle = 'rgba(255, 50, 145, 0.52)';
+            ctx.fillRect(dx, dy, scale, scale);
+          }
+        }
+      }
+    }
+
+    function drawWipe(cv, scale) {
+      cv.width = W * scale; cv.height = H * scale;
+      const ctx = cv.getContext('2d');
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      const splitPx = Math.round((wipePct / 100) * cv.width);
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const sx = flip ? (W - 1 - x) : x;
+          const px = x * scale, py = y * scale;
+          const useNew = blinkTimer ? (blinkState === 1) : (px >= splitPx);
+          const col = (useNew ? gridNew : gridOld)[y][sx];
+          if (col) {
+            ctx.fillStyle = col;
+            ctx.fillRect(px, py, scale, scale);
+          }
+          if (showDiff && isDiff(sx, y)) {
+            ctx.fillStyle = 'rgba(255, 50, 145, 0.55)';
+            ctx.fillRect(px, py, scale, scale);
+          }
+        }
+      }
+      if (!blinkTimer) {
+        ctx.fillStyle = '#ff4fa3';
+        ctx.fillRect(splitPx - 1, 0, 2, cv.height);
+      }
+    }
+
+    function renderAll() {
+      drawRegion(document.getElementById('cv-old'), gridOld, viewScale, 0, 0, W - 1, H - 1, showDiff);
+      drawRegion(document.getElementById('cv-new'), gridNew, viewScale, 0, 0, W - 1, H - 1, showDiff);
+      drawWipe(document.getElementById('cv-overlay'), viewScale);
+      drawRegion(document.getElementById('cv-face-old'), gridOld, 10, 25, 20, 49, 36, showDiff);
+      drawRegion(document.getElementById('cv-face-new'), gridNew, 10, 25, 20, 49, 36, showDiff);
+      drawRegion(document.getElementById('cv-leg-old'), gridOld, 7, 18, 70, 57, 97, showDiff);
+      drawRegion(document.getElementById('cv-leg-new'), gridNew, 7, 18, 70, 57, 97, showDiff);
+    }
+
+    function syncBg() {
+      document.querySelectorAll('#bg-btns [data-bg]').forEach((b) => {
+        const on = b.dataset.bg === curBg;
+        b.classList.toggle('bg-[var(--primary)]', on);
+        b.classList.toggle('text-[var(--primary-foreground)]', on);
+      });
+      document.querySelectorAll('.stage-box').forEach((el) => {
+        el.className = el.className.replace(/\bbg-\S+/g, '') + ' ' + curBg;
+      });
+    }
+    function syncScale() {
+      document.querySelectorAll('#scale-btns [data-scale]').forEach((b) => {
+        const on = Number(b.dataset.scale) === viewScale;
+        b.classList.toggle('bg-[var(--primary)]', on);
+        b.classList.toggle('text-[var(--primary-foreground)]', on);
+      });
+    }
+
+    document.querySelectorAll('#bg-btns [data-bg]').forEach((b) => {
+      b.onclick = () => { curBg = b.dataset.bg; syncBg(); };
+    });
+    document.querySelectorAll('#scale-btns [data-scale]').forEach((b) => {
+      b.onclick = () => { viewScale = Number(b.dataset.scale); syncScale(); renderAll(); };
+    });
+    document.getElementById('btn-flip').onclick = (e) => {
+      flip = !flip;
+      e.currentTarget.textContent = flip ? '방향: 오른쪽 (게임)' : '방향: 왼쪽 (시안)';
+      renderAll();
+    };
+    document.getElementById('btn-diff').onclick = (e) => {
+      showDiff = !showDiff;
+      e.currentTarget.textContent = showDiff ? '변경 픽셀 표시: 켜짐' : '변경 픽셀 표시: 꺼짐';
+      e.currentTarget.classList.toggle('bg-[var(--primary)]', showDiff);
+      e.currentTarget.classList.toggle('text-[var(--primary-foreground)]', showDiff);
+      renderAll();
+    };
+    document.getElementById('wipe').oninput = (e) => {
+      if (blinkTimer) { clearInterval(blinkTimer); blinkTimer = null; document.getElementById('btn-blink').classList.remove('bg-[var(--primary)]', 'text-[var(--primary-foreground)]'); }
+      wipePct = Number(e.target.value);
+      document.getElementById('wipe-lbl').textContent = `${wipePct}% 분할`;
+      drawWipe(document.getElementById('cv-overlay'), viewScale);
+    };
+    document.getElementById('btn-blink').onclick = (e) => {
+      if (blinkTimer) {
+        clearInterval(blinkTimer); blinkTimer = null;
+        e.currentTarget.classList.remove('bg-[var(--primary)]', 'text-[var(--primary-foreground)]');
+        document.getElementById('wipe-lbl').textContent = `${wipePct}% 분할`;
+        drawWipe(document.getElementById('cv-overlay'), viewScale);
+      } else {
+        blinkState = 0;
+        e.currentTarget.classList.add('bg-[var(--primary)]', 'text-[var(--primary-foreground)]');
+        blinkTimer = setInterval(() => {
+          blinkState = 1 - blinkState;
+          document.getElementById('wipe-lbl').textContent = blinkState ? 'AFTER' : 'BEFORE';
+          drawWipe(document.getElementById('cv-overlay'), viewScale);
+        }, 550);
+      }
+    };
+
+    syncBg(); syncScale(); renderAll();
+  </script>
+</body>
+</html>

@@ -19,7 +19,7 @@ const projectileTint: Record<Exclude<Projectile, 'melee'>, number> = {
 }
 
 interface MeleeEffect {
-  mark: 'slash' | 'thrust' | 'claw' | 'impact'
+  mark: 'slash' | 'thrust' | 'claw' | 'impact' | 'downClaw' | 'vampirePunchImpact'
   color: number
   lunge: number
   heavy?: boolean
@@ -31,9 +31,9 @@ const meleeEffect: Partial<Record<UnitId, MeleeEffect>> = {
   goblin: { mark: 'thrust', color: 0xffd995, lunge: 3 },
   golem: { mark: 'impact', color: 0xe9c19d, lunge: 3, heavy: true },
   werecat: { mark: 'claw', color: 0xffc7ea, lunge: 4 },
-  minotaur: { mark: 'slash', color: 0xffbc80, lunge: 4, heavy: true },
   harpy: { mark: 'claw', color: 0xc1f4ff, lunge: 5 },
-  dragonewt: { mark: 'slash', color: 0xff9876, lunge: 5, heavy: true },
+  gargoyle: { mark: 'downClaw', color: 0xffb3e5, lunge: 2, heavy: true },
+  vampire: { mark: 'vampirePunchImpact', color: 0xf0aecb, lunge: 2, heavy: true },
   shieldbearer: { mark: 'impact', color: 0xc6d6f6, lunge: 3, heavy: true },
 }
 type ImpactEvent = Extract<BattleEvent, { kind: 'impact' }>
@@ -48,6 +48,7 @@ interface UnitView {
   kickX: number
   kickAt: number
   hitAt: number
+  punchTarget?: Unit | 'base'
 }
 
 export class BattleScene extends Phaser.Scene {
@@ -87,11 +88,13 @@ export class BattleScene extends Phaser.Scene {
     this.time.timeScale = this.speed
 
     this.add.image(0, 0, 'bg-battle').setOrigin(0)
+    // 기지 바닥: 가고일 그림자와 본체 사이(비행 높이 13px)의 30%만큼 띄운다
     const groundY = world.groundY + 4
+    const baseY = groundY - Math.round(13 * 0.3)
     this.bases = {
-      monster: this.add.image(world.baseX.monster + 12, groundY, 'base-monster')
+      monster: this.add.image(world.baseX.monster + 12, baseY, 'base-monster')
         .setOrigin(1, 1).setScale(BASE_DRAW_SCALE).setDepth(groundY - 40),
-      human: this.add.image(world.baseX.human - 12, groundY, 'base-human')
+      human: this.add.image(world.baseX.human - 12, baseY, 'base-human')
         .setOrigin(0, 1).setScale(BASE_DRAW_SCALE).setDepth(groundY - 40),
     }
     this.bars = this.add.graphics().setDepth(10_000)
@@ -171,7 +174,13 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'attack': {
         const { projectile } = event
-        if (projectile === 'melee') break
+        if (projectile === 'melee') {
+          if (event.attacker.type === 'vampire') {
+            this.ensureView(event.attacker).punchTarget = event.target
+            if (!this.reducedMotion) this.vampireDashGhost(event.attacker)
+          }
+          break
+        }
         const a = event.attacker
         const muzzle = getArt().units[a.type].muzzle ?? [10, -22]
         const x = event.fromX + dir[a.side] * muzzle[0]
@@ -257,10 +266,25 @@ export class BattleScene extends Phaser.Scene {
         ? (meleeEffect[unit.type] ?? swordEffect).lunge * Math.sin(Math.PI * Math.min(1, attackAge / 270))
         : -2 * Math.max(0, 1 - attackAge / 140)
       const attackX = this.reducedMotion ? 0 : Math.round(dir[unit.side] * attackMotion)
-      sprite.setPosition(Math.round(unit.x) + kick + attackX, y).setDepth(y)
-
       const stunned = unit.stunUntil > elapsed
-      sprite.setFrame(this.frameFor(unit, view.anims, stunned))
+      const frame = this.frameFor(unit, view.anims, stunned)
+      let spriteX = Math.round(unit.x) + kick + attackX
+      // The opponent can close in during the windup. Keep the extended fist at the near edge of its face.
+      if (view.punchTarget && view.punchTarget !== 'base') {
+        const reach = [32, 44, 41][view.anims.strike.indexOf(frame)]
+        if (reach !== undefined) {
+          const direction = dir[unit.side]
+          const faceX = view.punchTarget.x - direction * 4
+          const reachX = reach * view.scale / 0.56
+          spriteX = direction * Math.min(direction * spriteX, Math.round(direction * faceX - reachX))
+        }
+      }
+      const flightLift = unit.type === 'gargoyle' ? 13 : 0
+      if (flightLift) this.bars.fillStyle(0x130e21, 0.62).fillEllipse(spriteX, y, 26, 5)
+      sprite.setPosition(spriteX, y - flightLift).setDepth(y)
+
+      sprite.setFrame(frame)
+      if (unit.type === 'vampire' && !this.reducedMotion) this.drawVampireCharge(unit, view, frame, elapsed)
 
       // 강한 피격: 납작하게 찌그러졌다가 튀어 돌아온다
       const hitT = (elapsed - view.hitAt) / 160
@@ -282,7 +306,7 @@ export class BattleScene extends Phaser.Scene {
       else if (stunned) sprite.setTint(0xffa8d8)
       else sprite.clearTint()
 
-      const top = y - view.height + 6
+      const top = sprite.y - view.height + 6
       if (unit.health < stats.maxHealth) {
         const w = 16
         const x = Math.round(unit.x) - w / 2
@@ -325,23 +349,48 @@ export class BattleScene extends Phaser.Scene {
   private showImpact(event: ImpactEvent) {
     const { projectile } = event
     const x = Math.round(event.x)
-    const y = this.contactY(event.targetLane)
+    const faceHit = event.attackerType === 'vampire' && event.targetLane !== null
+    const y = this.contactY(event.targetLane) - (faceHit ? 14 : 0)
     const hit = event.victims.length > 0 || event.hitBase
     const melee = projectile === 'melee'
     const style = meleeEffect[event.attackerType] ?? swordEffect
     const color = melee ? style.color : projectileTint[projectile]
 
     if (melee) {
+      if (event.attackerType === 'vampire' && !this.reducedMotion) {
+        this.vampirePunchTrail(x, y, event.side)
+        if (hit) this.impactRing(x, y, 0xd589a4, 0.95)
+      }
+      if (event.attackerType === 'gargoyle' && !this.reducedMotion) {
+        const direction = dir[event.side]
+        const trail = this.add.image(x - direction * 6, y - 9, 'fx-downClaw')
+          .setTint(0xd673d4).setFlipX(event.side === 'human')
+          .setAlpha(0.42).setScale(1.34, 1.02).setDepth(9_095)
+        this.tweens.add({
+          targets: trail, x: x + direction * 2, y: y + 7, alpha: 0, duration: 120,
+          onComplete: () => trail.destroy(),
+        })
+      }
       const mark = this.add.image(x - dir[event.side] * 3, y, `fx-${style.mark}`)
-        .setTint(color).setFlipX(event.side === 'human').setDepth(9_100)
+        .setTint(style.mark === 'vampirePunchImpact' ? 0xffffff : color)
+        .setFlipX(event.side === 'human').setDepth(9_100)
         .setAlpha(hit ? 1 : 0.45).setScale(style.heavy && !this.reducedMotion ? 1.15 : 0.85)
-      this.tweens.add({ targets: mark, alpha: 0, duration: 145, onComplete: () => mark.destroy() })
+      this.tweens.add({
+        targets: mark, alpha: 0, duration: style.mark === 'vampirePunchImpact' ? 185 : 145,
+        onComplete: () => mark.destroy(),
+      })
     } else if (!this.reducedMotion && projectile === 'orb') {
       this.orbBurst(x, y)
     } else if (!this.reducedMotion && projectile === 'charm') {
       this.charmBurst(x, y, event.splash)
     } else if (event.splash > 0) {
       this.impactRing(x, y, color, event.splash * 2 / 17)
+    }
+
+    if (event.attackerType === 'gargoyle' && hit) {
+      const marks = this.add.image(x, y + 2, 'fx-clawMarks')
+        .setFlipX(event.side === 'human').setDepth(9_150)
+      this.tweens.add({ targets: marks, alpha: 0, delay: 80, duration: 200, onComplete: () => marks.destroy() })
     }
 
     // The impact feedback is shared by every hit. The attack's VFX above identifies its source.
@@ -385,8 +434,59 @@ export class BattleScene extends Phaser.Scene {
     const real = performance.now()
     if (real - this.lastHitStopAt >= 220) {
       this.lastHitStopAt = real
-      this.hitStopUntil = real + 45
+      this.hitStopUntil = real + (event.attackerType === 'vampire' ? 55 : 45)
     }
+  }
+
+  private drawVampireCharge(unit: Unit, view: UnitView, frame: number, elapsed: number) {
+    const { windup, strike, frameMs } = view.anims
+    const charging = windup.includes(frame)
+    const strikeStep = strike.indexOf(frame)
+    if (!charging && (strikeStep < 0 || strikeStep > 1)) return
+
+    const direction = dir[unit.side]
+    const { x, y } = view.sprite
+    const hand = charging
+      ? windup[0] === frame ? [15, 34] : [7, 29]
+      : strikeStep === 0 ? [30, 31] : [43, 31]
+    const fistX = Math.round(x + direction * hand[0])
+    const fistY = Math.round(y - hand[1])
+    if (charging) {
+      const shimmer = Math.floor(elapsed / 80) % 2
+      this.bars.fillStyle(0xe48bbd, 0.8)
+        .fillRect(fistX + direction * 5, fistY - 3 - shimmer, 2, 2)
+        .fillRect(fistX - direction * 5, fistY + 3 + shimmer, 1, 1)
+    }
+
+    this.bars.fillStyle(0xad477c, 0.76).fillRect(fistX - 3, fistY - 1, 7, 3)
+    this.bars.fillStyle(0xf192c6, 0.9).fillRect(fistX - 1, fistY - 3, 3, 7)
+    this.bars.fillStyle(0xffe8f4, 0.95).fillRect(fistX - 1, fistY - 1, 3, 3)
+  }
+
+  private vampireDashGhost(unit: Unit) {
+    const direction = dir[unit.side]
+    const y = this.feetY(unit)
+    const sheet = getArt().units.vampire
+    const ghost = this.add.image(unit.x - direction * 8, y, unitKey('vampire'), sheet.anims.strike[0])
+      .setOrigin(0.5, 1).setFlipX(unit.side === 'human').setScale(sheet.scale ?? 1)
+      .setTintFill(0xb76587).setAlpha(0.3).setDepth(y - 1)
+    this.tweens.add({ targets: ghost, alpha: 0, duration: 230, onComplete: () => ghost.destroy() })
+    const wake = this.add.image(unit.x + direction * 7, y - 30, 'fx-vampireWake')
+      .setFlipX(unit.side === 'human').setDepth(y - 2).setAlpha(0.95)
+    this.tweens.add({
+      targets: wake, x: wake.x + direction * 4, alpha: 0, delay: 55, duration: 180,
+      onComplete: () => wake.destroy(),
+    })
+  }
+
+  private vampirePunchTrail(x: number, y: number, side: Side) {
+    const direction = dir[side]
+    const trail = this.add.image(x - direction * 13, y - 1, 'fx-vampirePunchTrail')
+      .setFlipX(side === 'human').setDepth(9_090).setAlpha(0.85)
+    this.tweens.add({
+      targets: trail, x: x - direction * 8, alpha: 0, duration: 95,
+      onComplete: () => trail.destroy(),
+    })
   }
 
   private impactBits(x: number, y: number, color: number, texture: string) {

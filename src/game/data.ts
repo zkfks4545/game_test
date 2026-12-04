@@ -18,6 +18,10 @@ export interface UnitStats {
   /** 초당 이동 픽셀 */
   speed: number
   radius: number
+  /** 전방의 피격 경계. 생략하면 앞뒤 모두 radius를 사용한다. */
+  frontRadius?: number
+  /** 공격 거리 계산에 사용하는 전방 경계. 생략하면 피격 경계와 같다. */
+  attackFrontRadius?: number
   projectile: Projectile
   /** 0보다 크면 착탄 지점 반경 안의 적 모두에게 피해 */
   splash?: number
@@ -68,9 +72,9 @@ export const units = {
     maxHealth: 200, damage: 22, range: 4, attackInterval: 600, speed: 27, radius: 7,
     projectile: 'melee',
   },
-  minotaur: {
-    name: '미노타우로스', side: 'monster', tier: 'merc', role: '중장갑',
-    maxHealth: 760, damage: 19, range: 5, attackInterval: 1500, speed: 12, radius: 11,
+  vampire: {
+    name: '드라큘라', side: 'monster', tier: 'merc', role: '근접 돌격',
+    maxHealth: 760, damage: 58, range: 33, attackInterval: 1350, speed: 22, radius: 10,
     projectile: 'melee',
   },
   harpy: {
@@ -88,9 +92,9 @@ export const units = {
     maxHealth: 130, damage: 7, range: 61, attackInterval: 1600, speed: 19, radius: 7,
     projectile: 'charm', splash: 16, stunMs: 1400,
   },
-  dragonewt: {
-    name: '드래곤뉴트', side: 'monster', tier: 'merc', role: '중화력',
-    maxHealth: 310, damage: 65, range: 5, attackInterval: 1700, speed: 16, radius: 8,
+  gargoyle: {
+    name: '가고일', side: 'monster', tier: 'merc', role: '중화력',
+    maxHealth: 310, damage: 65, range: 6.5, attackInterval: 1700, speed: 16, radius: 8, frontRadius: 34, attackFrontRadius: 27,
     projectile: 'melee',
   },
 
@@ -169,11 +173,11 @@ export const handSize = 3
 export const mercCards: MercCard[] = [
   // 2026-12-03: 이전 가격의 1.25배를 5 단위로 반올림 (130→165, 180→225, 70→90, 120→150, 240→300)
   { unit: 'werecat', cost: 165 },
-  { unit: 'minotaur', cost: 225 },
+  { unit: 'vampire', cost: 225 },
   { unit: 'harpy', cost: 90 },
   { unit: 'witch', cost: 225 },
   { unit: 'succubus', cost: 150 },
-  { unit: 'dragonewt', cost: 300 },
+  { unit: 'gargoyle', cost: 300 },
 ]
 
 export interface EnemyWave {
