@@ -378,11 +378,6 @@ const chibiSpecs: Partial<Record<UnitId, ChibiSpec>> = {
     cloth: '#3e2c52', clothDark: '#241838', accent: '#f2c14e', boots: '#241838',
     hairStyle: 'short', ears: 'cat', tail: { color: '#a57ad6', kind: 'cat' }, weapon: 'claws',
   },
-  minotaur: {
-    skin: '#e8c0a0', hair: '#5a3a2a', hairDark: '#3a2418', eye: '#d94f4f',
-    cloth: '#8a2f3a', clothDark: '#5a1c26', accent: '#e0b050', boots: '#3a2418',
-    hairStyle: 'long', bulk: 2, horns: { color: '#f2ead2', kind: 'bull' }, weapon: 'axe',
-  },
   harpy: {
     skin, hair: '#4fb0e0', hairDark: '#2e78a8', eye: '#2e78a8',
     cloth: '#2e5a8a', clothDark: '#1c3a5e', accent: '#f2d06a', boots: '#e0a040',
@@ -400,12 +395,6 @@ const chibiSpecs: Partial<Record<UnitId, ChibiSpec>> = {
     hairStyle: 'long', horns: { color: '#5a2f4f', kind: 'curl' },
     wings: { color: '#a03a6a', dark: '#5a1f42', kind: 'bat' },
     tail: { color: '#6a1f42', kind: 'devil' }, weapon: 'charm',
-  },
-  dragonewt: {
-    skin, hair: '#e0563a', hairDark: '#a03020', eye: '#f2c14e',
-    cloth: '#8a2a2a', clothDark: '#561818', accent: '#f0c050', boots: '#3a1414',
-    hairStyle: 'pony', bulk: 1, horns: { color: '#f0c070', kind: 'dragon' },
-    tail: { color: '#c0402a', kind: 'dragon' }, weapon: 'greatsword',
   },
   shieldbearer: {
     skin: humanSkin, hair: '#4a3a30', hairDark: '#2a1e18', eye: OUTLINE,
@@ -588,10 +577,61 @@ export function drawEffects() {
       .line(x + 8, 11, x + 7, 15, '#ebbcab')
   }
   fx.claw = claw
+  const downClaw = new Pix(24, 26)
+  const clawMarks = new Pix(18, 20)
+  for (const offset of [0, 5, 10]) {
+    downClaw.poly([[2 + offset, 2], [6 + offset, 4], [9 + offset, 11],
+      [10 + offset, 17], [8 + offset, 24], [7 + offset, 16],
+      [6 + offset, 10]], '#d972cb')
+      .line(4 + offset, 4, 8 + offset, 12, '#ffe6fa')
+      .line(8 + offset, 12, 9 + offset, 17, '#fff4ff')
+    clawMarks.line(1 + offset, 3, 4 + offset, 10, '#5d224b')
+      .line(4 + offset, 10, 5 + offset, 16, '#5d224b')
+      .line(2 + offset, 4, 5 + offset, 11, '#e794bf')
+      .line(5 + offset, 11, 6 + offset, 15, '#a94d85')
+  }
+  fx.downClaw = downClaw
+  fx.clawMarks = clawMarks
   const impact = new Pix(15, 13)
   impact.poly([[0, 6], [5, 5], [4, 1], [8, 4], [12, 0], [11, 5], [14, 6], [11, 8], [12, 12], [8, 9], [3, 12], [4, 8]], '#ffddae')
     .rect(6, 5, 4, 3, '#ffffff')
   fx.impact = impact
+  const vampirePunchTrail = new Pix(24, 13)
+  vampirePunchTrail.poly([[1, 6], [12, 4], [23, 5], [19, 7], [9, 8]], '#a34a69')
+    .line(7, 6, 20, 5, '#f0bac7')
+    .line(12, 2, 19, 1, '#cc7c98')
+    .line(4, 10, 14, 9, '#aa648b')
+    .set(2, 11, '#cf8a9d')
+  fx.vampirePunchTrail = vampirePunchTrail
+  const vampireWake = new Pix(88, 66)
+  vampireWake.poly([[0, 33], [22, 29], [36, 29], [23, 17], [44, 23], [37, 3],
+    [52, 19], [58, 0], [60, 23], [79, 9], [69, 27], [87, 25], [78, 34],
+    [87, 44], [65, 41], [75, 61], [56, 49], [48, 65], [45, 49],
+    [24, 58], [34, 43], [8, 47], [22, 37]], '#993a70')
+    .poly([[2, 33], [37, 30], [49, 29], [33, 20], [53, 26], [53, 12], [58, 28],
+      [75, 14], [67, 29], [83, 27], [73, 34], [80, 41], [61, 39],
+      [70, 55], [56, 44], [49, 60], [48, 42], [29, 53], [39, 39], [15, 44], [27, 36]], '#e87db6')
+    .poly([[9, 33], [47, 31], [58, 29], [70, 21], [64, 31], [79, 29],
+      [69, 34], [74, 39], [59, 37], [62, 45], [55, 39], [49, 50],
+      [51, 38], [35, 45], [45, 36], [20, 39]], '#ffe2f3')
+    .line(2, 24, 26, 23, '#efadd7')
+    .line(0, 50, 22, 46, '#c372ac')
+    .line(9, 56, 24, 51, '#fff0f8')
+    .line(17, 13, 31, 17, '#c372ac')
+    .line(72, 3, 67, 10, '#eea3d1')
+    .line(77, 58, 69, 50, '#f5a7d1')
+  fx.vampireWake = vampireWake
+  const punchImpact = new Pix(37, 29)
+  punchImpact.poly([[0, 14], [13, 11], [10, 4], [19, 10], [24, 1], [23, 10], [36, 8],
+    [29, 14], [35, 22], [25, 19], [27, 28], [20, 20], [12, 26], [15, 18], [4, 19]],
+    '#9d3d76')
+    .poly([[3, 14], [16, 12], [13, 8], [20, 11], [24, 5], [23, 12], [32, 10],
+      [27, 14], [32, 20], [24, 17], [25, 24], [20, 18], [14, 23], [17, 17]], '#e786b6')
+    .poly([[8, 14], [17, 13], [20, 10], [22, 12], [30, 13], [25, 15], [28, 19],
+      [22, 17], [20, 20], [18, 16]], '#fff1f9')
+    .line(2, 9, 8, 10, '#d673a2')
+    .line(4, 22, 10, 20, '#d673a2')
+  fx.vampirePunchImpact = punchImpact
   const ring = new Pix(17, 17)
   ring.ellipse(8, 8, 8, 8, '#ffffff').ellipse(8, 8, 6, 6, null)
   fx.ring = ring

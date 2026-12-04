@@ -15,7 +15,7 @@ function zoomFor() {
 }
 
 async function boot() {
-  initArt()
+  await initArt()
 
   const zoom = zoomFor()
   const game = new Phaser.Game({
