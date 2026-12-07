@@ -30,7 +30,7 @@ const meleeEffect: Partial<Record<UnitId, MeleeEffect>> = {
   slime: { mark: 'impact', color: 0x8abaff, lunge: 3 },
   goblin: { mark: 'thrust', color: 0xffd995, lunge: 3 },
   golem: { mark: 'impact', color: 0xe9c19d, lunge: 3, heavy: true },
-  werecat: { mark: 'claw', color: 0xffc7ea, lunge: 4 },
+  werecat: { mark: 'downClaw', color: 0xffb3e5, lunge: 4, heavy: true },
   harpy: { mark: 'claw', color: 0xc1f4ff, lunge: 5 },
   gargoyle: { mark: 'downClaw', color: 0xffb3e5, lunge: 2, heavy: true },
   vampire: { mark: 'vampirePunchImpact', color: 0xf0aecb, lunge: 2, heavy: true },
@@ -396,7 +396,7 @@ export class BattleScene extends Phaser.Scene {
       this.impactRing(x, y, color, event.splash * 2 / 17)
     }
 
-    if (event.attackerType === 'gargoyle' && hit) {
+    if (melee && style.mark === 'downClaw' && hit) {
       const marks = this.add.image(x, y + 2, 'fx-clawMarks')
         .setFlipX(event.side === 'human').setDepth(9_150)
       this.tweens.add({ targets: marks, alpha: 0, delay: 80, duration: 200, onComplete: () => marks.destroy() })
@@ -682,12 +682,13 @@ export class BattleScene extends Phaser.Scene {
   private frameFor(unit: Unit, anims: SheetAnims, stunned: boolean) {
     const elapsed = this.battle.elapsedMs
     const step = anims.frameMs
+    const attackStep = anims.attackMs ?? step
     const sinceAttack = elapsed - unit.attackAt
-    if (sinceAttack < anims.strike.length * step) return anims.strike[Math.floor(sinceAttack / step)]
+    if (sinceAttack < anims.strike.length * attackStep) return anims.strike[Math.floor(sinceAttack / attackStep)]
     const untilAttack = unit.nextAttackAt - elapsed
-    const windupMs = anims.windup.length * step
+    const windupMs = anims.windup.length * attackStep
     if (!unit.moving && !stunned && untilAttack > 0 && untilAttack <= windupMs) {
-      return anims.windup[anims.windup.length - Math.ceil(untilAttack / step)]
+      return anims.windup[anims.windup.length - Math.ceil(untilAttack / attackStep)]
     }
     const loop = unit.moving ? anims.walk : anims.idle
     const loopMs = unit.moving ? anims.walkMs ?? step : step

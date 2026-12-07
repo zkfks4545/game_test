@@ -205,6 +205,8 @@ export interface SheetAnims {
   frameMs: number
   /** 걷기 프레임 간격 (없으면 frameMs). 이동 속도와 발걸음을 맞출 때 쓴다. */
   walkMs?: number
+  /** 공격 준비·타격 프레임 간격 (없으면 frameMs). */
+  attackMs?: number
 }
 
 export interface Sheet {
