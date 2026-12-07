@@ -3,7 +3,7 @@
 
 export type Side = 'monster' | 'human'
 export type Tier = 'basic' | 'merc' | 'enemy'
-export type Projectile = 'melee' | 'orb' | 'arrow' | 'fire' | 'curse' | 'charm'
+export type Projectile = 'melee' | 'orb' | 'arrow' | 'fire' | 'curse' | 'charm' | 'heal'
 
 export interface UnitStats {
   name: string
@@ -116,9 +116,9 @@ export const units = {
     projectile: 'arrow',
   },
   mage: {
-    name: '마법사', side: 'human', tier: 'enemy', role: '광역',
-    maxHealth: 90, damage: 10, range: 80, attackInterval: 2000, speed: 12, radius: 7,
-    projectile: 'fire', splash: 21,
+    name: '성직자', side: 'human', tier: 'enemy', role: '회복',
+    maxHealth: 95, damage: 14, range: 76, attackInterval: 2100, speed: 12, radius: 7,
+    projectile: 'heal', splash: 20,
   },
 } satisfies Record<string, UnitStats>
 

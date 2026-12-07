@@ -12,10 +12,10 @@ import { formatTime, getGameOptions, hideResult, showResult, showScreen } from '
 
 const dir = { monster: 1, human: -1 } as const
 const projectileTexture: Record<Exclude<Projectile, 'melee'>, string> = {
-  orb: 'fx-orb', arrow: 'fx-arrow', fire: 'fx-fire', curse: 'fx-curse', charm: 'fx-charm',
+  orb: 'fx-orb', arrow: 'fx-arrow', fire: 'fx-fire', curse: 'fx-curse', charm: 'fx-charm', heal: 'fx-heal',
 }
 const projectileTint: Record<Exclude<Projectile, 'melee'>, number> = {
-  orb: 0xe0a0ff, arrow: 0xffdfad, fire: 0xff984d, curse: 0x68eba5, charm: 0xff7ab0,
+  orb: 0xe0a0ff, arrow: 0xffdfad, fire: 0xff984d, curse: 0x68eba5, charm: 0xff7ab0, heal: 0x7ae8ff,
 }
 
 interface MeleeEffect {
@@ -398,6 +398,13 @@ export class BattleScene extends Phaser.Scene {
     for (const id of event.victims) {
       const view = this.views.get(id)
       if (!view) continue
+      if (projectile === 'heal') {
+        if (!this.reducedMotion) {
+          const plus = this.add.image(view.sprite.x, view.sprite.y - view.height, 'fx-heal').setDepth(9_200).setScale(0.9)
+          this.tweens.add({ targets: plus, y: view.sprite.y - view.height - 10, alpha: 0, duration: 520, onComplete: () => plus.destroy() })
+        }
+        continue
+      }
       view.kickX = this.reducedMotion ? 0 : dir[event.side] * 3
       view.kickAt = elapsed
       view.hitAt = elapsed

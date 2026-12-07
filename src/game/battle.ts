@@ -234,6 +234,23 @@ export class Battle {
       const targetIsBase = baseGap <= enemyGap
       const gap = targetIsBase ? baseGap : enemyGap
 
+      if (stats.projectile === 'heal') {
+        const ally = this.findInjuredAlly(unit)
+        const allyGap = ally ? Math.max(0, Math.abs(ally.x - unit.x) - unit.radius - ally.radius) : Infinity
+        if (ally && allyGap <= stats.range) {
+          if (this.elapsedMs >= unit.nextAttackAt) this.attack(unit, stats, ally, allyGap)
+          continue
+        }
+        const safeGap = Math.min(gap, allyGap)
+        if (safeGap <= stats.range) continue
+        const distance = Math.min(stats.speed * dt / 1000, safeGap - stats.range)
+        if (distance > 0) {
+          unit.moving = true
+          moves.push({ unit, x: unit.x + dir * distance })
+        }
+        continue
+      }
+
       if (gap <= stats.range) {
         if (this.elapsedMs >= unit.nextAttackAt) this.attack(unit, stats, targetIsBase ? 'base' : enemy!, gap)
         continue
@@ -315,6 +332,21 @@ export class Battle {
       const crit = hit.crit
       const damage = hit.stats.damage * (crit ? combat.critMultiplier : 1)
       const victims: Unit[] = []
+      if (hit.stats.projectile === 'heal') {
+        for (const unit of this.units) {
+          const maxHp = unitStats[unit.type].maxHealth
+          if (unit.side === hit.attackerSide && unit.health > 0 && unit.health < maxHp && Math.abs(unit.x - x) <= Math.max(12, splash) + unit.radius) {
+            unit.health = Math.min(maxHp, unit.health + damage)
+            victims.push(unit)
+          }
+        }
+        this.events.push({
+          kind: 'impact', attackerType: hit.attackerType, side: hit.attackerSide, x, targetLane: hit.targetLane,
+          projectile: hit.stats.projectile, splash,
+          damage, crit, victims: victims.map((v) => v.id), hitBase: false,
+        })
+        continue
+      }
       if (splash > 0) {
         for (const unit of this.units) {
           if (unit.side === enemySide && unit.health > 0 && Math.abs(unit.x - x) <= splash + edgeRadius(unit, Math.sign(x - unit.x))) victims.push(unit)
@@ -353,6 +385,21 @@ export class Battle {
         damage, crit, victims: victims.map((v) => v.id), hitBase: hitsBase,
       })
     }
+  }
+
+  private findInjuredAlly(unit: Unit): Unit | undefined {
+    let best: Unit | undefined
+    let bestRatio = 1
+    for (const other of this.units) {
+      const maxHp = unitStats[other.type].maxHealth
+      if (other.side !== unit.side || other.id === unit.id || other.health <= 0 || other.health >= maxHp) continue
+      const ratio = other.health / maxHp
+      if (ratio < bestRatio) {
+        bestRatio = ratio
+        best = other
+      }
+    }
+    return best
   }
 
   private findEnemy(unit: Unit): Unit | undefined {

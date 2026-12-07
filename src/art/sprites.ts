@@ -538,6 +538,9 @@ export function drawEffects() {
   const heart = new Pix(7, 6)
   heart.rect(1, 1, 2, 2, '#ff6fa8').rect(4, 1, 2, 2, '#ff6fa8').rect(1, 2, 5, 2, '#ff6fa8').rect(2, 4, 3, 1, '#ff6fa8').set(3, 5, '#ff6fa8').set(1, 1, '#ffd0e4')
   fx.charm = heart
+  const heal = new Pix(7, 7)
+  heal.ellipse(3, 3, 3, 3, '#5294e0').ellipse(3, 3, 2, 2, '#9ce0ff').line(3, 1, 3, 5, '#fff8d0').line(1, 3, 5, 3, '#fff8d0').set(3, 3, '#ffffff')
+  fx.heal = heal
   // 서큐버스 매혹 하트 (고해상도로 그려 0.5배로 쓴다): 외곽선 + 진분홍 몸체 + 밝은 안쪽 + 흰 반짝임
   const inHeart = (x: number, y: number, cx: number, cy: number, s: number) => {
     const u = (x - cx) / s
