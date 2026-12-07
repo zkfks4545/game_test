@@ -4,8 +4,9 @@ import { dirname, resolve } from 'node:path'
 
 const required = {
   parts: '분할 파트맵',
-  underpaint: '가려진 부분을 채워 그린 독립 파츠',
-  keyPoses: '기준 원화와 동작별 키포즈 대조',
+  underpaint: '메우기 전후 독립 파츠 비교',
+  baseline: '기준 자세 재합성',
+  keyPoses: '원본 배율 동작 키포즈 재합성',
 }
 
 function hasEvidence(folder, file) {
@@ -44,13 +45,23 @@ function run(args) {
     if (!hasEvidence(folder, entry?.evidence)) issues.push(name + ' 결과 파일을 찾을 수 없습니다.')
   }
 
+  const baseline = record?.baseline
+  if (typeof baseline?.expectExact !== 'boolean') {
+    issues.push('기준 자세에서 정확한 픽셀 일치를 요구하는지 expectExact에 표시해야 합니다.')
+  } else if (baseline.expectExact && baseline.pixelDiff !== 0) {
+    issues.push('기준 자세가 원화와 일치해야 하는 작업은 측정한 픽셀 차이 0을 기록해야 합니다.')
+  }
+  if (!hasEvidence(folder, record?.keyPoses?.battleEvidence)) {
+    issues.push('전투 배율 동작 키포즈 결과 파일을 찾을 수 없습니다.')
+  }
+
   if (issues.length) {
     console.error('스프라이트 검수 미완료')
     for (const issue of issues) console.error('- ' + issue)
     return 1
   }
 
-  console.log('분할·채워그리기·키포즈 검수 통과. 다음 단계를 실행합니다.')
+  console.log('분할·메워 그리기·기준 자세·키포즈 검수 통과. 다음 단계를 실행합니다.')
   const result = spawnSync(command, commandArgs, { stdio: 'inherit' })
   if (result.error) console.error(result.error.message)
   if (result.signal) console.error('다음 단계가 ' + result.signal + ' 신호로 종료됐습니다.')
