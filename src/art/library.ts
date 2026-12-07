@@ -11,6 +11,7 @@ import {
 import { drawHumanBaseArt, drawMonsterBaseArt } from './bases.ts'
 import { buildGargoyleSheet } from './gargoyle-rig.ts'
 import { vampireRig } from './vampire-rig.ts'
+import { witchRig } from './witch-rig.ts'
 import { buildMenuButtonUrls } from './title-art.ts'
 import { units, world } from '../game/data.ts'
 import type { UnitId } from '../game/data.ts'
@@ -46,7 +47,7 @@ function portrait(sheet: Sheet, crop?: [x: number, y: number, size: number]) {
 
 const mercPortraitCrops: Partial<Record<UnitId, [x: number, y: number, size: number]>> = {
   vampire: [80, 15, 42],
-  witch: [10, 10, 26],
+  witch: [36, 19, 44],
   succubus: [41, 32, 44],
 }
 
@@ -56,6 +57,7 @@ export async function initArt(): Promise<Art> {
   await flight.decode()
   const unitSheets = buildUnitSheets()
   unitSheets.vampire = vampireRig.buildSheet()
+  unitSheets.witch = witchRig.buildSheet()
   unitSheets.gargoyle = buildGargoyleSheet(flight)
   const portraits = {} as Record<UnitId, string>
   for (const id of Object.keys(units) as UnitId[]) portraits[id] = id === 'gargoyle' ? gargoyleCardUrl : portrait(unitSheets[id], mercPortraitCrops[id])
