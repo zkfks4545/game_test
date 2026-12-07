@@ -12,6 +12,7 @@ import { drawHumanBaseArt, drawMonsterBaseArt } from './bases.ts'
 import { buildGargoyleSheet } from './gargoyle-rig.ts'
 import { vampireRig } from './vampire-rig.ts'
 import { witchRig } from './witch-rig.ts'
+import { buildWitchCodexSheet } from './witch-codex-sheet.ts'
 import { buildMenuButtonUrls } from './title-art.ts'
 import { units, world } from '../game/data.ts'
 import type { UnitId } from '../game/data.ts'
@@ -58,9 +59,12 @@ export async function initArt(): Promise<Art> {
   const unitSheets = buildUnitSheets()
   unitSheets.vampire = vampireRig.buildSheet()
   unitSheets.witch = witchRig.buildSheet()
+  // Codex 마녀(대기·던지기는 Codex 프레임, 걷기는 리그)는 별도 버전. 주소에 ?witch=codex 를 붙였을 때만 쓴다
+  const witchCodex = typeof location !== 'undefined' && new URLSearchParams(location.search).get('witch') === 'codex'
+  if (witchCodex) unitSheets.witch = await buildWitchCodexSheet()
   unitSheets.gargoyle = buildGargoyleSheet(flight)
   const portraits = {} as Record<UnitId, string>
-  for (const id of Object.keys(units) as UnitId[]) portraits[id] = id === 'gargoyle' ? gargoyleCardUrl : portrait(unitSheets[id], mercPortraitCrops[id])
+  for (const id of Object.keys(units) as UnitId[]) portraits[id] = id === 'gargoyle' ? gargoyleCardUrl : portrait(unitSheets[id], id === 'witch' && witchCodex ? [31, 25, 36] : mercPortraitCrops[id])
 
   const canvases: Record<string, HTMLCanvasElement> = {
     'bg-battle': paintBattleBackground(world.width, world.height, world.groundY),
