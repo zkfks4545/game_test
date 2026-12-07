@@ -90,7 +90,8 @@ export const units = {
   succubus: {
     name: '서큐버스', side: 'monster', tier: 'merc', role: '제어',
     maxHealth: 130, damage: 7, range: 61, attackInterval: 1600, speed: 19, radius: 7,
-    projectile: 'charm', splash: 16, stunMs: 1400,
+    // 2026-12-07: 광역 매혹 유지, 매혹 시간 1400 → 400ms (너무 강해서). 로그라이트 강화로 점진적으로 늘린다
+    projectile: 'charm', splash: 16, stunMs: 400,
   },
   gargoyle: {
     name: '가고일', side: 'monster', tier: 'merc', role: '중화력',
