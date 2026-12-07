@@ -332,12 +332,19 @@ export class BattleScene extends Phaser.Scene {
       this.tweens.add({ targets: flash, alpha: 0, scale: 0.5, duration: 125, onComplete: () => flash.destroy() })
     }
     let lastTrail = -Infinity
+    const potion = projectile === 'curse'
+    const arcHeight = potion ? 12 : 0
     this.tweens.add({
       targets: shot, x: toX, y: toY, duration,
-      onUpdate: () => {
+      onUpdate: (tween) => {
+        if (potion) {
+          const p = tween.progress
+          shot.y = Phaser.Math.Linear(y, toY, p) - Math.sin(p * Math.PI) * arcHeight
+          shot.setRotation(p * Math.PI * 2.5)
+        }
         if (this.reducedMotion || this.time.now - lastTrail < 36) return
         lastTrail = this.time.now
-        const trail = this.add.image(Math.round(shot.x), Math.round(shot.y), arrow ? 'fx-px' : texture)
+        const trail = this.add.image(Math.round(shot.x), Math.round(shot.y), arrow ? 'fx-px' : potion ? 'fx-spark' : texture)
           .setDepth(8_980).setTint(color).setAlpha(0.7)
         if (arrow) trail.setScale(5, 1).setRotation(angle)
         this.tweens.add({ targets: trail, alpha: 0, duration: arrow ? 115 : 185, onComplete: () => trail.destroy() })
@@ -383,6 +390,8 @@ export class BattleScene extends Phaser.Scene {
       this.orbBurst(x, y)
     } else if (!this.reducedMotion && projectile === 'charm') {
       this.charmBurst(x, y, event.splash)
+    } else if (!this.reducedMotion && projectile === 'curse') {
+      this.curseBurst(x, y, event.splash)
     } else if (event.splash > 0) {
       this.impactRing(x, y, color, event.splash * 2 / 17)
     }
@@ -594,6 +603,38 @@ export class BattleScene extends Phaser.Scene {
       this.tweens.add({
         targets: bit, x: x + Math.cos(angle) * dist, y: y + Math.sin(angle) * dist - 3, alpha: 0,
         duration: Phaser.Math.Between(280, 420), ease: 'Quad.Out', onComplete: () => bit.destroy(),
+      })
+    }
+  }
+
+  /** 마녀 독물약 착탄: 에메랄드 스플래시 링 + 잔류 독웅덩이/기포 연출 */
+  private curseBurst(x: number, y: number, splash: number) {
+    this.impactRing(x, y, projectileTint.curse, Math.max(1, splash * 2 / 17))
+    const puddle = this.add.ellipse(x, y + 6, Math.max(18, splash * 1.4), 7, 0x3fbf86, 0.48)
+      .setStrokeStyle(1, 0x7ef0b0, 0.75)
+      .setDepth(8_900)
+    this.tweens.add({
+      targets: puddle,
+      scaleX: 1.12,
+      alpha: 0,
+      delay: 320,
+      duration: 520,
+      onComplete: () => puddle.destroy(),
+    })
+    for (let i = 0; i < 7; i++) {
+      const ox = Phaser.Math.Between(-Math.round(splash * 0.55), Math.round(splash * 0.55))
+      const oy = Phaser.Math.Between(-2, 6)
+      const bubble = this.add.image(x + ox, y + oy, i % 2 ? 'fx-spark' : 'fx-px')
+        .setDepth(9_160)
+        .setTint(i % 2 ? 0xc9ffe2 : 0x68eba5)
+        .setScale(i % 2 ? 0.9 : 2)
+      this.tweens.add({
+        targets: bubble,
+        y: y + oy - Phaser.Math.Between(8, 16),
+        alpha: 0,
+        delay: i * 45,
+        duration: Phaser.Math.Between(300, 480),
+        onComplete: () => bubble.destroy(),
       })
     }
   }

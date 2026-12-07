@@ -532,8 +532,13 @@ export function drawEffects() {
   const fire = new Pix(6, 6)
   fire.ellipse(3, 3, 2.2, 2.2, '#ff7a2a').ellipse(3, 3, 1, 1, '#ffe08a')
   fx.fire = fire
-  const curse = new Pix(6, 6)
-  curse.ellipse(3, 3, 2.2, 2.2, '#3fbf86').ellipse(3, 3, 1, 1, '#d8ffe8')
+  const curse = new Pix(8, 9)
+  curse
+    .rect(3, 0, 2, 1, '#6e4634').rect(2, 1, 4, 1, '#1b0e20').set(3, 1, '#a6c8b8').set(4, 1, '#a6c8b8')
+    .ellipse(3.5, 5, 3.2, 3.2, '#1b0e20')
+    .ellipse(3.5, 5, 2.3, 2.3, '#1f845c')
+    .ellipse(3.5, 5.3, 1.8, 1.8, '#3fbf86')
+    .set(2, 4, '#7ef0b0').set(3, 4, '#c9ffe2')
   fx.curse = curse
   const heart = new Pix(7, 6)
   heart.rect(1, 1, 2, 2, '#ff6fa8').rect(4, 1, 2, 2, '#ff6fa8').rect(1, 2, 5, 2, '#ff6fa8').rect(2, 4, 3, 1, '#ff6fa8').set(3, 5, '#ff6fa8').set(1, 1, '#ffd0e4')
