@@ -5,12 +5,14 @@ import slimeUrl from './assets/slime-concept.webp'
 import succubusUrl from './assets/succubus-side-concept.webp'
 import vampireUrl from './assets/vampire-concept.png'
 import humanWarriorUrl from './assets/human-warrior-idle.png'
+import werecatUrl from './assets/werecat-stance-source.png'
 import { succubusRig } from './art/succubus-rig.ts'
 import { impRig } from './art/imp-rig.ts'
 import { goblinRig } from './art/goblin-rig.ts'
 import { slimeRig } from './art/slime-rig.ts'
 import { vampireRig } from './art/vampire-rig.ts'
 import { humanWarriorRig } from './art/human-warrior-rig.ts'
+import { werecatRig } from './art/werecat-rig.ts'
 import { pixelsToCanvas } from './art/rig.ts'
 import type { Rig } from './art/rig.ts'
 
@@ -21,6 +23,7 @@ const characters = [
   { rig: succubusRig as Rig<string>, concept: succubusUrl },
   { rig: vampireRig as Rig<string>, concept: vampireUrl },
   { rig: humanWarriorRig as Rig<string>, concept: humanWarriorUrl },
+  { rig: werecatRig as Rig<string>, concept: werecatUrl },
 ]
 const PART_COLORS = ['#7a5cff', '#ff8a3a', '#4fb0e0', '#9cc45e', '#5fdf9a', '#e05a4a', '#f2c14e', '#ff5fd0', '#9af0ff', '#ff5f87', '#c7ff5f', '#ffa86a', '#6ad1ff', '#ff82c4']
 const SCALE = 6

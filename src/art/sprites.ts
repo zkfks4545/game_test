@@ -10,6 +10,7 @@ import type { Sheet } from './pixel.ts'
 import type { UnitId } from '../game/data.ts'
 import { buildImpSheet } from './imp-rig.ts'
 import { goblinRig } from './goblin-rig.ts'
+import { werecatRig } from './werecat-rig.ts'
 import { slimeRig } from './slime-rig.ts'
 import { succubusRig } from './succubus-rig.ts'
 import { humanWarriorRig } from './human-warrior-rig.ts'
@@ -373,11 +374,6 @@ const chibiSpecs: Partial<Record<UnitId, ChibiSpec>> = {
     cloth: '#a35d3a', clothDark: '#6e3a22', accent: '#e2c46a', boots: '#4e3018',
     hairStyle: 'pony', ears: 'elf', weapon: 'dagger',
   },
-  werecat: {
-    skin, hair: '#a57ad6', hairDark: '#6e4a9e', eye: '#f2c14e',
-    cloth: '#3e2c52', clothDark: '#241838', accent: '#f2c14e', boots: '#241838',
-    hairStyle: 'short', ears: 'cat', tail: { color: '#a57ad6', kind: 'cat' }, weapon: 'claws',
-  },
   harpy: {
     skin, hair: '#4fb0e0', hairDark: '#2e78a8', eye: '#2e78a8',
     cloth: '#2e5a8a', clothDark: '#1c3a5e', accent: '#f2d06a', boots: '#e0a040',
@@ -430,6 +426,9 @@ export function buildUnitSheets(): Record<UnitId, Sheet> {
   // 서큐버스: 반측면 시안을 고해상도(90x133)로 복원해 0.5배로 그린다 (succubus-rig.ts)
   sheets.succubus = succubusRig.buildSheet()
   sheets.swordsman = humanWarriorRig.buildSheet()
+  const werecat = werecatRig.buildSheet()
+  werecat.anims.attackMs = werecatRig.animation('attack').frameMs
+  sheets.werecat = werecat
   return sheets
 }
 
