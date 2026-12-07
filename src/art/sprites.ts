@@ -10,6 +10,7 @@ import type { Sheet } from './pixel.ts'
 import type { UnitId } from '../game/data.ts'
 import { buildImpSheet } from './imp-rig.ts'
 import { goblinRig } from './goblin-rig.ts'
+import { werecatRig } from './werecat-rig.ts'
 import { slimeRig } from './slime-rig.ts'
 import { succubusRig } from './succubus-rig.ts'
 import { humanWarriorRig } from './human-warrior-rig.ts'
@@ -373,11 +374,6 @@ const chibiSpecs: Partial<Record<UnitId, ChibiSpec>> = {
     cloth: '#a35d3a', clothDark: '#6e3a22', accent: '#e2c46a', boots: '#4e3018',
     hairStyle: 'pony', ears: 'elf', weapon: 'dagger',
   },
-  werecat: {
-    skin, hair: '#a57ad6', hairDark: '#6e4a9e', eye: '#f2c14e',
-    cloth: '#3e2c52', clothDark: '#241838', accent: '#f2c14e', boots: '#241838',
-    hairStyle: 'short', ears: 'cat', tail: { color: '#a57ad6', kind: 'cat' }, weapon: 'claws',
-  },
   harpy: {
     skin, hair: '#4fb0e0', hairDark: '#2e78a8', eye: '#2e78a8',
     cloth: '#2e5a8a', clothDark: '#1c3a5e', accent: '#f2d06a', boots: '#e0a040',
@@ -430,6 +426,9 @@ export function buildUnitSheets(): Record<UnitId, Sheet> {
   // 서큐버스: 반측면 시안을 고해상도(90x133)로 복원해 0.5배로 그린다 (succubus-rig.ts)
   sheets.succubus = succubusRig.buildSheet()
   sheets.swordsman = humanWarriorRig.buildSheet()
+  const werecat = werecatRig.buildSheet()
+  werecat.anims.attackMs = werecatRig.animation('attack').frameMs
+  sheets.werecat = werecat
   return sheets
 }
 
@@ -532,12 +531,20 @@ export function drawEffects() {
   const fire = new Pix(6, 6)
   fire.ellipse(3, 3, 2.2, 2.2, '#ff7a2a').ellipse(3, 3, 1, 1, '#ffe08a')
   fx.fire = fire
-  const curse = new Pix(6, 6)
-  curse.ellipse(3, 3, 2.2, 2.2, '#3fbf86').ellipse(3, 3, 1, 1, '#d8ffe8')
+  const curse = new Pix(8, 9)
+  curse
+    .rect(3, 0, 2, 1, '#6e4634').rect(2, 1, 4, 1, '#1b0e20').set(3, 1, '#a6c8b8').set(4, 1, '#a6c8b8')
+    .ellipse(3.5, 5, 3.2, 3.2, '#1b0e20')
+    .ellipse(3.5, 5, 2.3, 2.3, '#1f845c')
+    .ellipse(3.5, 5.3, 1.8, 1.8, '#3fbf86')
+    .set(2, 4, '#7ef0b0').set(3, 4, '#c9ffe2')
   fx.curse = curse
   const heart = new Pix(7, 6)
   heart.rect(1, 1, 2, 2, '#ff6fa8').rect(4, 1, 2, 2, '#ff6fa8').rect(1, 2, 5, 2, '#ff6fa8').rect(2, 4, 3, 1, '#ff6fa8').set(3, 5, '#ff6fa8').set(1, 1, '#ffd0e4')
   fx.charm = heart
+  const heal = new Pix(7, 7)
+  heal.ellipse(3, 3, 3, 3, '#5294e0').ellipse(3, 3, 2, 2, '#9ce0ff').line(3, 1, 3, 5, '#fff8d0').line(1, 3, 5, 3, '#fff8d0').set(3, 3, '#ffffff')
+  fx.heal = heal
   // 서큐버스 매혹 하트 (고해상도로 그려 0.5배로 쓴다): 외곽선 + 진분홍 몸체 + 밝은 안쪽 + 흰 반짝임
   const inHeart = (x: number, y: number, cx: number, cy: number, s: number) => {
     const u = (x - cx) / s

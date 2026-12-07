@@ -12,10 +12,10 @@ import { formatTime, getGameOptions, hideResult, showResult, showScreen } from '
 
 const dir = { monster: 1, human: -1 } as const
 const projectileTexture: Record<Exclude<Projectile, 'melee'>, string> = {
-  orb: 'fx-orb', arrow: 'fx-arrow', fire: 'fx-fire', curse: 'fx-curse', charm: 'fx-charm',
+  orb: 'fx-orb', arrow: 'fx-arrow', fire: 'fx-fire', curse: 'fx-curse', charm: 'fx-charm', heal: 'fx-heal',
 }
 const projectileTint: Record<Exclude<Projectile, 'melee'>, number> = {
-  orb: 0xe0a0ff, arrow: 0xffdfad, fire: 0xff984d, curse: 0x68eba5, charm: 0xff7ab0,
+  orb: 0xe0a0ff, arrow: 0xffdfad, fire: 0xff984d, curse: 0x68eba5, charm: 0xff7ab0, heal: 0x7ae8ff,
 }
 
 interface MeleeEffect {
@@ -30,7 +30,7 @@ const meleeEffect: Partial<Record<UnitId, MeleeEffect>> = {
   slime: { mark: 'impact', color: 0x8abaff, lunge: 3 },
   goblin: { mark: 'thrust', color: 0xffd995, lunge: 3 },
   golem: { mark: 'impact', color: 0xe9c19d, lunge: 3, heavy: true },
-  werecat: { mark: 'claw', color: 0xffc7ea, lunge: 4 },
+  werecat: { mark: 'downClaw', color: 0xffb3e5, lunge: 4, heavy: true },
   harpy: { mark: 'claw', color: 0xc1f4ff, lunge: 5 },
   gargoyle: { mark: 'downClaw', color: 0xffb3e5, lunge: 2, heavy: true },
   vampire: { mark: 'vampirePunchImpact', color: 0xf0aecb, lunge: 2, heavy: true },
@@ -332,12 +332,19 @@ export class BattleScene extends Phaser.Scene {
       this.tweens.add({ targets: flash, alpha: 0, scale: 0.5, duration: 125, onComplete: () => flash.destroy() })
     }
     let lastTrail = -Infinity
+    const potion = projectile === 'curse'
+    const arcHeight = potion ? 12 : 0
     this.tweens.add({
       targets: shot, x: toX, y: toY, duration,
-      onUpdate: () => {
+      onUpdate: (tween) => {
+        if (potion) {
+          const p = tween.progress
+          shot.y = Phaser.Math.Linear(y, toY, p) - Math.sin(p * Math.PI) * arcHeight
+          shot.setRotation(p * Math.PI * 2.5)
+        }
         if (this.reducedMotion || this.time.now - lastTrail < 36) return
         lastTrail = this.time.now
-        const trail = this.add.image(Math.round(shot.x), Math.round(shot.y), arrow ? 'fx-px' : texture)
+        const trail = this.add.image(Math.round(shot.x), Math.round(shot.y), arrow ? 'fx-px' : potion ? 'fx-spark' : texture)
           .setDepth(8_980).setTint(color).setAlpha(0.7)
         if (arrow) trail.setScale(5, 1).setRotation(angle)
         this.tweens.add({ targets: trail, alpha: 0, duration: arrow ? 115 : 185, onComplete: () => trail.destroy() })
@@ -383,11 +390,13 @@ export class BattleScene extends Phaser.Scene {
       this.orbBurst(x, y)
     } else if (!this.reducedMotion && projectile === 'charm') {
       this.charmBurst(x, y, event.splash)
+    } else if (!this.reducedMotion && projectile === 'curse') {
+      this.curseBurst(x, y, event.splash)
     } else if (event.splash > 0) {
       this.impactRing(x, y, color, event.splash * 2 / 17)
     }
 
-    if (event.attackerType === 'gargoyle' && hit) {
+    if (melee && style.mark === 'downClaw' && hit) {
       const marks = this.add.image(x, y + 2, 'fx-clawMarks')
         .setFlipX(event.side === 'human').setDepth(9_150)
       this.tweens.add({ targets: marks, alpha: 0, delay: 80, duration: 200, onComplete: () => marks.destroy() })
@@ -398,6 +407,13 @@ export class BattleScene extends Phaser.Scene {
     for (const id of event.victims) {
       const view = this.views.get(id)
       if (!view) continue
+      if (projectile === 'heal') {
+        if (!this.reducedMotion) {
+          const plus = this.add.image(view.sprite.x, view.sprite.y - view.height, 'fx-heal').setDepth(9_200).setScale(0.9)
+          this.tweens.add({ targets: plus, y: view.sprite.y - view.height - 10, alpha: 0, duration: 520, onComplete: () => plus.destroy() })
+        }
+        continue
+      }
       view.kickX = this.reducedMotion ? 0 : dir[event.side] * 3
       view.kickAt = elapsed
       view.hitAt = elapsed
@@ -591,6 +607,38 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  /** 마녀 독물약 착탄: 에메랄드 스플래시 링 + 잔류 독웅덩이/기포 연출 */
+  private curseBurst(x: number, y: number, splash: number) {
+    this.impactRing(x, y, projectileTint.curse, Math.max(1, splash * 2 / 17))
+    const puddle = this.add.ellipse(x, y + 6, Math.max(18, splash * 1.4), 7, 0x3fbf86, 0.48)
+      .setStrokeStyle(1, 0x7ef0b0, 0.75)
+      .setDepth(8_900)
+    this.tweens.add({
+      targets: puddle,
+      scaleX: 1.12,
+      alpha: 0,
+      delay: 320,
+      duration: 520,
+      onComplete: () => puddle.destroy(),
+    })
+    for (let i = 0; i < 7; i++) {
+      const ox = Phaser.Math.Between(-Math.round(splash * 0.55), Math.round(splash * 0.55))
+      const oy = Phaser.Math.Between(-2, 6)
+      const bubble = this.add.image(x + ox, y + oy, i % 2 ? 'fx-spark' : 'fx-px')
+        .setDepth(9_160)
+        .setTint(i % 2 ? 0xc9ffe2 : 0x68eba5)
+        .setScale(i % 2 ? 0.9 : 2)
+      this.tweens.add({
+        targets: bubble,
+        y: y + oy - Phaser.Math.Between(8, 16),
+        alpha: 0,
+        delay: i * 45,
+        duration: Phaser.Math.Between(300, 480),
+        onComplete: () => bubble.destroy(),
+      })
+    }
+  }
+
   /** 데미지 숫자. 치명타는 빨간색으로 더 크게 튀어나온다 */
   private damageNumber(x: number, y: number, value: number, crit = false) {
     const text = String(Math.round(value))
@@ -634,12 +682,13 @@ export class BattleScene extends Phaser.Scene {
   private frameFor(unit: Unit, anims: SheetAnims, stunned: boolean) {
     const elapsed = this.battle.elapsedMs
     const step = anims.frameMs
+    const attackStep = anims.attackMs ?? step
     const sinceAttack = elapsed - unit.attackAt
-    if (sinceAttack < anims.strike.length * step) return anims.strike[Math.floor(sinceAttack / step)]
+    if (sinceAttack < anims.strike.length * attackStep) return anims.strike[Math.floor(sinceAttack / attackStep)]
     const untilAttack = unit.nextAttackAt - elapsed
-    const windupMs = anims.windup.length * step
+    const windupMs = anims.windup.length * attackStep
     if (!unit.moving && !stunned && untilAttack > 0 && untilAttack <= windupMs) {
-      return anims.windup[anims.windup.length - Math.ceil(untilAttack / step)]
+      return anims.windup[anims.windup.length - Math.ceil(untilAttack / attackStep)]
     }
     const loop = unit.moving ? anims.walk : anims.idle
     const loopMs = unit.moving ? anims.walkMs ?? step : step

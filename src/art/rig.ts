@@ -25,6 +25,8 @@ export interface PartPose {
 export interface LegStride {
   foot: number
   lift?: number
+  /** 골반(허벅지 윗줄) 이동량. 생략하면 foot * legs.hipFollow. 몸통을 앞으로 내미는 공격에서 골반을 몸통에 맞출 때 쓴다 */
+  hip?: number
 }
 
 export interface Pose<P extends string = string> {
@@ -37,6 +39,8 @@ export interface Pose<P extends string = string> {
   customParts?: Partial<Record<P, (paint: (x: number, y: number, color: string) => void) => void>>
   /** 복사된 외곽선이 실루엣 안쪽에 드러날 때 적용할 색 */
   filledOutline?: { colors: ReadonlySet<string>; replacements: Partial<Record<P, Layer>> }
+  /** 이 포즈에서만 RigDef.preserveOutline 을 덮어쓴다 (예: 대기에서는 외곽선 보강을 끔) */
+  preserveOutline?: boolean
 }
 
 export interface Animation<P extends string = string> {
@@ -81,6 +85,8 @@ export interface RigDef<P extends string> {
   extendHidden?: { depth: number; outline: string }
   /** 회전·스케일 보간 시 1px 외곽선이 4x4 다수결에서 지워지거나 끊기지 않도록 보호·마감한다 */
   preserveOutline?: boolean
+  /** 회전 샘플링에서 실루엣 가장자리의 1픽셀 외곽선만 지킨다 (preserveOutline 의 앞부분). 빈칸을 외곽선으로 메우는 마감은 하지 않아 선 굵기가 회전 없는 프레임과 같다 */
+  protectOutlineEdges?: boolean
   /** 프레임을 다 그린 뒤 마지막에 픽셀을 보강한다 (하이라이트 미리보기에는 적용하지 않음) */
   postProcess?: (out: Layer, pose: Pose<P>, w: number, h: number) => void
 }
@@ -201,6 +207,7 @@ export class Rig<P extends string> {
     const fromFill = new Uint8Array(frameW * frameH)
     const skipSeal = new Uint8Array(frameW * frameH)
     const line = def.extendHidden?.outline
+    const keepOutline = pose.preserveOutline ?? def.preserveOutline
     const interior = pose.filledOutline
     const interiorColors: Layer | undefined = interior && new Array(frameW * frameH).fill(null)
     for (const name of def.order) {
@@ -266,7 +273,7 @@ export class Rig<P extends string> {
               }
             }
             c = null
-            if (def.preserveOutline && line && hits < SUB * SUB * 0.85 && (counts.get(line) ?? 0) >= 3) {
+            if ((keepOutline || def.protectOutlineEdges) && line && hits < SUB * SUB * 0.85 && (counts.get(line) ?? 0) >= 3) {
               c = line
             } else if (hits >= SUB * SUB * 0.3) {
               let best = 0
@@ -305,7 +312,7 @@ export class Rig<P extends string> {
     }
     // 회전/스케일 변형이 포함된 프레임은 끊긴 외곽 1px 빈틈을 메우고 고립된 외곽선 점(잡티)을 정리한다
     const hasTransform = (Object.values(pose.parts) as (PartPose | undefined)[]).some((t) => t && ((t.rot ?? 0) !== 0 || (t.sx ?? 1) !== 1 || (t.sy ?? 1) !== 1))
-    if (def.preserveOutline && line && hasTransform && !highlight) {
+    if (keepOutline && line && hasTransform && !highlight) {
       const darkSet = new Set([line.toLowerCase(), '#12040b', '#2c1529', '#320c1d', '#400715'])
       const seal: number[] = []
       for (let Y = 1; Y < frameH - 1; Y++) {
@@ -355,7 +362,7 @@ export class Rig<P extends string> {
     // 위 줄부터 그려서 들어 올린 무릎 아래가 허벅지 위에 겹치게 한다
     for (let sy = 0; sy < h; sy++) {
       const t = Math.max(0, Math.min(1, (sy - legs.hipRow) / (legs.footRow - legs.hipRow)))
-      const hip = stride.foot * legs.hipFollow
+      const hip = stride.hip ?? stride.foot * legs.hipFollow
       const dx = Math.round(hip + (stride.foot - hip) * t)
       const dy = sy >= legs.kneeRow ? -(stride.lift ?? 0) : 0
       for (let sx = 0; sx < w; sx++) {

@@ -3,7 +3,7 @@
 
 export type Side = 'monster' | 'human'
 export type Tier = 'basic' | 'merc' | 'enemy'
-export type Projectile = 'melee' | 'orb' | 'arrow' | 'fire' | 'curse' | 'charm'
+export type Projectile = 'melee' | 'orb' | 'arrow' | 'fire' | 'curse' | 'charm' | 'heal'
 
 export interface UnitStats {
   name: string
@@ -90,7 +90,8 @@ export const units = {
   succubus: {
     name: '서큐버스', side: 'monster', tier: 'merc', role: '제어',
     maxHealth: 130, damage: 7, range: 61, attackInterval: 1600, speed: 19, radius: 7,
-    projectile: 'charm', splash: 16, stunMs: 1400,
+    // 2026-12-07: 광역 매혹 유지, 매혹 시간 1400 → 400ms (너무 강해서). 로그라이트 강화로 점진적으로 늘린다
+    projectile: 'charm', splash: 16, stunMs: 400,
   },
   gargoyle: {
     name: '가고일', side: 'monster', tier: 'merc', role: '중화력',
@@ -115,9 +116,9 @@ export const units = {
     projectile: 'arrow',
   },
   mage: {
-    name: '마법사', side: 'human', tier: 'enemy', role: '광역',
-    maxHealth: 90, damage: 10, range: 80, attackInterval: 2000, speed: 12, radius: 7,
-    projectile: 'fire', splash: 21,
+    name: '성직자', side: 'human', tier: 'enemy', role: '회복',
+    maxHealth: 95, damage: 14, range: 76, attackInterval: 2100, speed: 12, radius: 7,
+    projectile: 'heal', splash: 20,
   },
 } satisfies Record<string, UnitStats>
 
