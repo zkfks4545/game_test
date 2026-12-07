@@ -1,0 +1,64 @@
+import path from 'node:path'
+import { clericRig } from '../src/art/cleric-rig.ts'
+import { clericRows, clericPalette } from '../src/art/cleric-source.ts'
+import { writePng, hexRgb } from '../scripts/pixel-io.mjs'
+
+const outDir = path.resolve(process.cwd(), '_preview')
+const fw = clericRig.frameW
+const fh = clericRig.frameH
+const anims = ['idle', 'walk', 'attack']
+const cols = 6
+const sc = 2
+const W = cols * fw * sc
+const H = anims.length * fh * sc
+const buf = Buffer.alloc(W * H * 4)
+
+for (let y = 0; y < H; y++) {
+  for (let x = 0; x < W; x++) {
+    const border = x % (fw * sc) === 0 || y % (fh * sc) === 0
+    const p = (y * W + x) * 4
+    buf[p] = border ? 62 : 24
+    buf[p + 1] = border ? 54 : 18
+    buf[p + 2] = border ? 88 : 38
+    buf[p + 3] = 255
+  }
+}
+
+const ox = clericRig.def.pad.left
+const oy = clericRig.def.pad.top
+let f0Diff = 0
+
+anims.forEach((anim, r) => {
+  const poses = clericRig.animation(anim).poses
+  for (let c = 0; c < poses.length; c++) {
+    const frame = clericRig.render(poses[c])
+    for (let y = 0; y < fh; y++) {
+      for (let x = 0; x < fw; x++) {
+        const hex = frame[y * fw + x]
+        if (anim === 'idle' && c === 0) {
+          const sx = x - ox
+          const sy = y - oy
+          let srcHex = null
+          if (sx >= 0 && sx < clericRig.w && sy >= 0 && sy < clericRig.h) {
+            const ch = clericRows[sy][sx]
+            if (ch !== '.') srcHex = clericPalette[ch.charCodeAt(0) - 97] ?? null
+          }
+          if ((hex ?? null) !== srcHex) f0Diff++
+        }
+        if (!hex) continue
+        const [rv, gv, bv] = hexRgb(hex)
+        for (let dy = 0; dy < sc; dy++) {
+          for (let dx = 0; dx < sc; dx++) {
+            const px = (c * fw + x) * sc + dx
+            const py = (r * fh + y) * sc + dy
+            const p = (py * W + px) * 4
+            buf[p] = rv; buf[p + 1] = gv; buf[p + 2] = bv; buf[p + 3] = 255
+          }
+        }
+      }
+    }
+  }
+})
+
+writePng(path.join(outDir, 'cleric_sheet.png'), W, H, buf)
+console.log(`Wrote _preview/cleric_sheet.png (Idle F0 diff: ${f0Diff})`)
