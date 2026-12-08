@@ -36,6 +36,15 @@
 
 소스는 [가고일 전투 원본](../src/assets/gargoyle-flight.png), [가고일 리그](../src/art/gargoyle-rig.ts), [전투 접촉과 FX](../src/scenes/battle-scene.ts)를 본다.
 
+### 드라큘라(뱀파이어) · 다중 키포즈 + 파츠리깅 보간 + 0-diff 검증
+
+- **다중 키포즈 원화 도트화**: 기본 대기 시안([뱀파이어 원본](../src/art/vampire-source.ts), **74×104**), 보행 키포즈([보행 원본](../src/art/vampire-walk-source.ts)), 공격(마파헌치) 키포즈([마파헌치 원본](../src/art/vampire-mappa-source.ts), **151×92**)를 각각 도트화해 공용 팔레트로 맞췄다.
+- **세분화 파츠 분할 및 관절 보완**: `capeBack`, `wingBack`, `wingFront`, `hairBack`, `legBack`, `legFront`, `body`, `armBack`, `head`, `armFront`, `orb` 등으로 분할하고, 움직임 중 드러나는 면과 관절은 `fill`, `extendHidden`, 외곽선 보존 픽셀 헬퍼(`paintOutlined`, `drawCapsule`)로 이어 그려 메웠다.
+- **키포즈 간 파츠리깅 보간**: `idle(6F)`는 기본 리그, `walk(8F)`는 보행 키포즈 리그, `attack(7F)`은 `customParts` + `paintKeyRigPose`로 대기 포즈와 마파헌치 키포즈 사이를 파츠별 이동·회전·스케일 보간으로 연결했다.
+- **0-diff 회귀 & 시각 검수**: [검증 스크립트](../scripts/verify-vampire-rig.mjs)로 `Idle F1`이 기준 시안과 **0 diff**인지 자동 검사하고, `_preview/`에 스프라이트 시트 PNG·GIF·HTML 뷰어를 내보내 눈으로 최종 확인했다.
+
+소스는 [뱀파이어 원본](../src/art/vampire-source.ts), [뱀파이어 리그](../src/art/vampire-rig.ts), [뱀파이어 검증 스크립트](../scripts/verify-vampire-rig.mjs)를 본다.
+
 ## 파츠 분할과 메워 그리기 표준
 
 ### 1. 움직이는 단위와 기준점을 정한다
