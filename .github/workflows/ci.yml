@@ -1,0 +1,29 @@
+# PR 과 main 에 대해 타입 검사·빌드·파일 정리 규칙을 검사한다.
+# GitHub 브랜치 보호 규칙에서 이 검사("check")를 병합 필수 조건으로 지정한다 (AGENTS.md "저장소 보호 설정").
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Type check and build
+        run: pnpm build
+      - name: File layout rules
+        run: node scripts/check-layout.mjs

@@ -1,7 +1,7 @@
 # WE ARE LEGION — 웹 프로토타입
 
 몬스터 군단을 지휘하는 횡스크롤 전략 디펜스의 MVP 프로토타입.
-기획서는 `game info.txt`, 이번 범위는 `docs/prototype-brief.md`.
+기획서는 `docs/game info.txt`, 이번 범위는 `docs/prototype-brief.md`.
 
 ## 실행
 
@@ -44,7 +44,7 @@ pnpm dev
 
 밸런스 시뮬레이션: `node scripts/sim-check.ts` (Node 22.18 이상)
 
-파츠 리그 미리보기(임프·고블린·슬라임): 개발 서버에서 `http://localhost:5173/rig.html`
+파츠 리그 미리보기(임프·고블린·슬라임): 개발 서버에서 `http://localhost:5173/tools/rig.html`
 
 내부 해상도는 640x360이며 창 크기에 맞춰 가능하면 정수 배율로 확대한다.
 유닛 도트 밀도는 임프 시안(키 약 38도트)을 기준으로 맞췄다.

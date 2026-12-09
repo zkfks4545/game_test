@@ -1,6 +1,6 @@
 # 프로토타입 작업 브리프 (v1, 2026-12-02)
 
-다음 구현 세션이 이 문서와 `game info.txt`만 읽고 바로 시작할 수 있게 정리한 문서다.
+다음 구현 세션이 이 문서와 `docs/game info.txt`만 읽고 바로 시작할 수 있게 정리한 문서다.
 아래 "가정"은 2026-12-02 사용자가 "이대로 진행"으로 확정했다.
 
 ## 목표 (Why)
@@ -55,7 +55,7 @@
 
 ## 참고 자료
 
-- `game info.txt` — 전체 기획서
+- `docs/game info.txt` — 전체 기획서
 - `assets/reference/` — 사용자가 채팅으로 준 임시 메인화면·캐릭터 시안을 저장할 위치.
   채팅 이미지는 파일로 저장되지 않았으므로 사용자가 직접 넣어야 한다.
 - 현재 코드 — `src/battle-data.ts`, `src/battle.ts`, `src/battle-view.ts`, `src/main.ts`

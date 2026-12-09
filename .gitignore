@@ -1,2 +1,5 @@
 node_modules/
 dist/
+
+# 프로젝트 스킬 링크 (node scripts/setup-agents.mjs 로 생성, 원본은 .agents/skills)
+.claude/skills
