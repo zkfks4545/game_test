@@ -123,7 +123,7 @@ const attackOwners = cleanFragments<ArcherAttackKeyPart>(
     if (y >= 41 && y <= 43 && x >= 49 && x <= 53) return 'arrow'
     return ATTACK_PART_BY_CODE[archerAttackPartRows[y]?.[x] ?? 'B'] ?? 'body'
   },
-  ['bowArm', 'arrow'],
+  ['bowArm', 'arrow', 'drawArm', 'quiver', 'ponytail'],
 )
 
 // ── 1. 사격 키포즈 Rig (83x90) ────────────────────────────────────────────────────────────
@@ -159,6 +159,32 @@ const attackKeyDef: RigDef<ArcherAttackKeyPart> = {
   },
   classify(x, y) {
     return attackOwners[y]?.[x] ?? 'body'
+  },
+  fill(layers, owner, w) {
+    const skinShadow = archerPalette[18]
+    const skinMid = archerPalette[17]
+    const bowWood = archerPalette[19]
+    const cloakMid = archerPalette[6]
+    const cloakDark = archerPalette[7]
+    // 1) 활 그립·앞손 뒤쪽 (화살이 날아가도 활대와 손가락이 비지 않게)
+    for (let y = 39; y <= 43; y++) {
+      for (let x = 13; x <= 22; x++) {
+        const i = y * w + x
+        if (owner[i] === 'arrow' && !layers.bowArm[i]) {
+          layers.bowArm[i] = x <= 18 ? bowWood : skinMid
+        }
+      }
+    }
+    // 2) 시위 당기는 팔(drawArm)·화살 뒤쪽의 목·망토·상의 채움
+    for (let y = 38; y <= 50; y++) {
+      for (let x = 48; x <= 62; x++) {
+        const i = y * w + x
+        if ((owner[i] === 'drawArm' || owner[i] === 'arrow') && !layers.body[i]) {
+          if (y <= 40 && x <= 57) layers.body[i] = skinShadow
+          else layers.body[i] = y <= 44 ? cloakMid : cloakDark
+        }
+      }
+    }
   },
   // 가려진 부분: 각 파츠의 색·결을 가려진 쪽으로 이어 그린다 (2026-12-07, 이전 단색 채우기 대체)
   extendHidden: { depth: 5, outline },

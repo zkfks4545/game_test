@@ -46,11 +46,11 @@ function both(lines: Strategy, cards: Strategy): Strategy {
 const strategies: Record<string, Strategy> = {
   '아무것도 안 함 (슬라임 기본만)': () => {},
   '라인만 (슬라임+고블린)': buildLines('goblin'),
-  '라인만 (슬라임+골렘)': buildLines('golem'),
+  '라인만 (슬라임+미믹)': buildLines('mimic'),
   '라인만 (슬라임+임프)': buildLines('imp'),
   '용병만 (슬라임 기본+용병)': playCards(),
   '라인(슬라임+고블린) → 용병': both(buildLines('goblin'), playCards()),
-  '라인(슬라임+골렘) → 용병': both(buildLines('golem'), playCards()),
+  '라인(슬라임+미믹) → 용병': both(buildLines('mimic'), playCards()),
   '라인(슬라임+임프) → 용병': both(buildLines('imp'), playCards()),
 }
 

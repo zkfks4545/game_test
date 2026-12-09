@@ -155,12 +155,12 @@ const idleMap = segmentSprite(
     // 1. Ponytail + ribbon (top-right hair mass behind head)
     {
       part: 'H',
-      seeds: [[44, 6], [49, 15], [53, 24], [48, 33]],
+      seeds: [[44, 6], [49, 15], [53, 24], [48, 33], [56, 28], [58, 34]],
       pred: (x, y, ci) => {
         if (ci <= 0) return false
         if (y > 40 || x < 38) return false
         if (y >= 12 && x <= 39) return false // stop before head crown
-        return isHair(ci) || isRibbon(ci) || isLeather(ci) || ci === 18
+        return isHair(ci) || isRibbon(ci) || isLeather(ci) || isThigh(ci) || ci === 18
       },
     },
     // 2. Head (face + bangs + neck, above cloak clasp y<=38)
@@ -188,16 +188,15 @@ const idleMap = segmentSprite(
     // 4. Bow + Bowstring + Front Bow Arm (left side x<=24, y=22..87)
     {
       part: 'w',
-      seeds: [[5, 25], [3, 45], [9, 53], [15, 52], [17, 75], [13, 33], [17, 41]],
+      seeds: [[5, 25], [3, 45], [9, 53], [15, 52], [12, 68], [16, 76], [19, 82], [13, 33], [17, 41]],
       use8: true,
       pred: (x, y, ci, map) => {
         if (ci <= 0 || map[y][x] !== '.') return false
         if (y < 22 || y > 87) return false
         if (x > 24) return false
         if (x >= 16 && y <= 49 && isCloak(ci)) return false // shoulder capelet belongs to body
-        if (y >= 55 && x >= 19) return false // skirt/cloak
-        if (y >= 62 && x === 18 && isCloak(ci)) return false
-        if (y >= 72 && x >= 18 && isThigh(ci)) return false // front thigh
+        if (y >= 55 && x >= 21 && !(y >= 78 && y <= 84 && x === 21 && !isCloak(ci) && !isThigh(ci))) return false
+        if (y >= 58 && x >= 16 && x <= 20 && (isCloak(ci) || isThigh(ci) || isSkin(ci))) return false
         return true
       },
     },
@@ -222,7 +221,7 @@ const idleMap = segmentSprite(
         if (y < 68 || x > 30 || x < 16) return false
         if (isCloak(ci)) return false
         if (y <= 70 && x >= 27) return false // skirt hem center
-        if (y <= 82 && x <= 19) return false // bow tip & skirt hem on left
+        if (y <= 85 && x <= 20) return false // bow tip & skirt hem on left
         if (y <= 80 && x >= 28) return false // cape between legs
         return true
       },
@@ -279,13 +278,13 @@ const attackMap = segmentSprite(
     // 2. Ponytail + ribbon (x=56..92, y=8..44)
     {
       part: 'H',
-      seeds: [[64, 12], [72, 18], [78, 25], [85, 32], [68, 28]],
+      seeds: [[60, 12], [68, 14], [76, 20], [83, 27], [86, 34], [69, 28]],
       pred: (x, y, ci, map) => {
         if (ci <= 0 || map[y][x] !== '.') return false
         if (x < 56 || y > 44) return false
-        if (x <= 62 && y >= 17) return false // head back
-        if (y >= 36 && x <= 72 && isCream(ci)) return false // drawArm puffy sleeve
-        return isHair(ci) || isRibbon(ci) || isLeather(ci)
+        if (x <= 63 && y >= 17) return false // head back
+        if (y >= 36 && x <= 74 && (isCream(ci) || isSkin(ci))) return false // drawArm puffy sleeve
+        return isHair(ci) || isRibbon(ci) || isLeather(ci) || isThigh(ci) || isSkin(ci)
       },
     },
     // 3. Head (y=14..39, x=36..62)
@@ -315,47 +314,49 @@ const attackMap = segmentSprite(
         return true
       },
     },
-    // 5. Draw Arm (pulling hand & puffy sleeve at y=35..51, x=51..75)
+    // 5. Draw Arm (pulling hand, forearm & puffy sleeve at y=39..47, x=51..75)
     {
       part: 'a',
-      seeds: [[56, 42], [63, 43], [69, 43], [68, 39]],
+      seeds: [[54, 42], [62, 43], [67, 43], [72, 43], [71, 45]],
       pred: (x, y, ci, map) => {
         if (ci <= 0 || map[y][x] !== '.') return false
-        if (x < 51 || x > 75 || y < 35 || y > 51) return false
-        if (y <= 37 && x <= 62 && isHair(ci)) return false
-        if (y <= 37 && x >= 70 && isHair(ci)) return false
+        if (x < 51 || x > 75 || y < 38 || y > 48) return false
+        if (y <= 39 && x >= 60) return false
         return true
       },
     },
-    // 6. Quiver (lower-right x=75..92, y=44..64)
+    // 6. Quiver (lower-right x=72..92, y=45..64)
     {
       part: 'q',
-      seeds: [[85, 50], [80, 56], [86, 47]],
+      seeds: [[82, 49], [87, 51], [80, 58], [76, 60]],
       pred: (x, y, ci, map) => {
         if (ci <= 0 || map[y][x] !== '.') return false
-        if (x < 75 || y < 44 || y > 64) return false
+        if (x < 72 || y < 45 || y > 64) return false
+        if (x <= 75 && y <= 55) return false // drawArm sleeve/shoulder
         return true
       },
     },
-    // 7. legFront (wide left leg x=21..45, y=73..100)
+    // 7. legFront (wide left leg x=21..46, y=73..100 — including bare thigh y=74..76)
     {
       part: 'f',
-      seeds: [[36, 78], [33, 88], [28, 97]],
+      seeds: [[40, 75], [36, 78], [33, 88], [28, 97]],
       pred: (x, y, ci, map) => {
         if (ci <= 0 || map[y][x] !== '.') return false
-        if (y < 73 || x > 45 || x < 21) return false
+        if (y < 73 || x > 46 || x < 21) return false
         if (y <= 76 && isCloak(ci)) return false
+        if (y <= 76 && x <= 37) return false // skirt on left
         return true
       },
     },
-    // 8. legBack (wide right leg x=64..88, y=73..100)
+    // 8. legBack (wide right leg x=62..88, y=73..100 — including bare thigh y=74..76)
     {
       part: 'b',
-      seeds: [[71, 78], [76, 88], [81, 97]],
+      seeds: [[65, 76], [71, 78], [76, 88], [81, 97]],
       pred: (x, y, ci, map) => {
         if (ci <= 0 || map[y][x] !== '.') return false
-        if (y < 73 || x < 64 || x > 88) return false
+        if (y < 73 || x < 62 || x > 88) return false
         if (y <= 76 && isCloak(ci)) return false
+        if (y <= 76 && x >= 74) return false // cape on right
         return true
       },
     },

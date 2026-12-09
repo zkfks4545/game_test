@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="data:,">
+    <title>유닛 애니메이션 모음</title>
+    <style>
+      :root { color-scheme: dark; font-family: "Malgun Gothic", system-ui, sans-serif; }
+      body { margin: 0; padding: 24px 32px 48px; background: #1a1024; color: #f3e6f0; }
+      h1 { margin: 0 0 4px; font-size: 22px; }
+      .lead { margin: 0 0 16px; color: #b9a3b8; font-size: 14px; line-height: 1.6; }
+      .controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 8px; font-size: 13px; }
+      .controls fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 6px; align-items: center; }
+      .controls legend { float: left; margin-right: 6px; color: #b9a3b8; }
+      .controls button {
+        font: inherit; padding: 5px 12px; color: #f3e6f0; cursor: pointer;
+        background: #2a1838; border: 1px solid #4a2c5a;
+      }
+      .controls button[aria-pressed="true"] { background: #4a1f36; border-color: #e8b64c; }
+      h2 { margin: 28px 0 10px; font-size: 16px; color: #e8b64c; }
+      .lineup { overflow-x: auto; background: #2a1838; border: 1px solid #4a2c5a; }
+      .lineup canvas { display: block; }
+      .grid { display: flex; flex-direction: column; gap: 14px; }
+      .unit { display: grid; grid-template-columns: 150px 1fr; gap: 14px; align-items: end;
+        background: #22152e; border: 1px solid #3a2448; padding: 10px 12px; }
+      .unit h3 { margin: 0 0 4px; font-size: 15px; }
+      .unit .meta { font-size: 12px; color: #b9a3b8; line-height: 1.6; }
+      .anims { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+      figure { margin: 0; display: grid; gap: 4px; justify-items: center; }
+      figcaption { font-size: 12px; color: #b9a3b8; text-align: center; }
+      canvas { image-rendering: pixelated; }
+      .stage { background: #2a1838; border: 1px solid #4a2c5a; }
+      .stage.checker { background: repeating-conic-gradient(#2a1838 0 25%, #321e42 0 50%) 0 0 / 12px 12px; }
+      .unit > div { min-width: 0; }
+      .strip { max-width: 100%; overflow-x: auto; justify-items: start; }
+      .strip canvas { display: block; }
+      .error { color: #ff8a8a; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <h1>유닛 애니메이션 모음</h1>
+    <p class="lead">
+      게임이 실제로 쓰는 유닛 시트(<code>initArt</code>)를 그대로 불러와, 전투와 같은 규칙으로 재생한다.
+      대기는 프레임 간격, 걷기는 걷기 간격, 공격은 준비 → 타격 순서(공격 간격이 따로 있으면 그 값)로 돈다.
+      인간 유닛은 전투처럼 왼쪽을 본다. 배율 "전투 화면"은 실제 전투에 찍히는 크기(게임 좌표의 2배)다.
+    </p>
+    <div class="controls">
+      <fieldset id="zoom"><legend>배율</legend></fieldset>
+      <fieldset id="bg"><legend>배경</legend></fieldset>
+      <fieldset id="speed"><legend>속도</legend></fieldset>
+      <fieldset id="witch"><legend>마녀</legend></fieldset>
+    </div>
+
+    <h2>1. 전투 크기 나란히 보기 (대기)</h2>
+    <div class="lineup"><canvas id="lineup"></canvas></div>
+
+    <h2>2. 유닛별 대기 · 걷기 · 공격</h2>
+    <div id="units" class="grid"></div>
+    <p id="error" class="error"></p>
+
+    <script type="module" src="/src/units-preview.ts"></script>
+  </body>
+</html>
