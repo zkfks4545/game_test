@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prologue Intro Preview</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b0710;color:#f3e9ff;font-family:"Malgun Gothic",sans-serif;overflow:hidden}
+  #stage{position:absolute;inset:0;margin:auto;aspect-ratio:16/9;max-width:100vw;max-height:100vh;background:#000;overflow:hidden;cursor:pointer}
+  .shot{position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity .8s ease}
+  .shot.on{opacity:1}
+  .shot img{position:absolute;left:0;top:0;transform-origin:0 0;image-rendering:pixelated;will-change:transform}
+  #caption{position:absolute;left:5%;right:5%;bottom:5%;padding:1.2em 1.6em;background:rgba(18,8,28,.82);border:2px solid #c9a46a;
+    font-size:clamp(14px,2.1vw,26px);line-height:1.7;white-space:pre-line;min-height:3.4em;opacity:0;transition:opacity .4s}
+  #caption.on{opacity:1}
+  #card{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:clamp(28px,5vw,64px);font-weight:bold;
+    color:#ffd8ff;text-shadow:0 0 18px #d43cff,0 0 4px #000;opacity:0;transition:opacity 1s;pointer-events:none}
+  #card.on{opacity:1}
+  #veil{position:absolute;left:0;right:0;top:0;height:48%;background:linear-gradient(#1a0d22 55%,transparent);opacity:0;transition:opacity 1s}
+  #veil.on{opacity:1}
+  #logo{position:absolute;left:38.5%;top:3%;width:36%;opacity:0;transition:opacity 1.2s;image-rendering:pixelated}
+  #logo.on{opacity:1}
+  #title{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity 1.5s}
+  #title.on{opacity:1}
+  #hint{position:absolute;right:1.2%;top:1.5%;font-size:12px;opacity:.55}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="shots"></div>
+  <div id="card"></div>
+  <img id="title" src="../src/assets/title-screen.jpg" alt="">
+  <div id="veil"></div>
+  <img id="logo" src="../src/assets/title-logo.png" alt="WE ARE LEGION">
+  <div id="caption"></div>
+  <div id="hint">클릭: 다음 · Esc: 스킵</div>
+</div>
+<script>
+const SB = '../src/assets/prologue/prologue-storyboard.webp'; // 1672x941
+const CC = '../src/assets/prologue/curse-concept.webp';       // 1672x941
+// rect = [x, y, w, h] in source px, shown whole (letterboxed); each shot moves from a to b.
+// 콘티 패널은 그림 안에 대사가 있으므로 캡션 없이 패널 전체를 보여준다.
+const zoom = (r,f=.05) => [r[0]+r[2]*f/2, r[1]+r[3]*f/2, r[2]*(1-f), r[3]*(1-f)];
+const P1=[8,5,550,238], P2=[566,5,575,238], P3=[1148,5,517,238];
+const P7=[8,607,562,328], P8=[576,607,584,328], P9=[1168,607,497,328];
+const SHOTS = [
+  {src:SB, a:P1, b:zoom(P1), hold:5500},
+  {src:SB, a:P2, b:zoom(P2), hold:6000},
+  {src:SB, a:P3, b:zoom(P3), hold:6500},
+  // --- 가운데 와이드 구간: 콘티 대신 컨셉샷 (그림에 대사가 없으므로 캡션 사용) ---
+  {src:CC, a:[0,0,889,500],     b:[100,60,782,440],  text:'기나긴 전쟁 끝에, 인간의 군세는 마침내 마왕성의 문턱에 다다랐다.'},
+  {src:CC, a:[748,0,924,520],   b:[925,60,747,420],  text:'궁지에 몰린 마왕은 최후의 발악으로 거대한 저주를 풀어놓았다.'},
+  {src:CC, a:[70,40,1529,860],  b:[0,0,1672,941],    card:'— 여성화의 저주.', hold:3200},
+  {src:CC, a:[0,470,836,470],   b:[836,470,836,470], text:'저주는 적과 아군을 가리지 않았다.\n인간도, 몬스터도, 그리고 마왕 자신마저도.'},
+  // --- 하단: 콘티 ---
+  {src:SB, a:P7, b:zoom(P7), hold:8000},
+  {src:SB, a:P8, b:zoom(P8), hold:8000},
+  // 마지막 패널은 대사("우리는 군단이다 / WE ARE LEGION")까지 그대로 보여준 뒤, 로고를 덧붙이며 타이틀로 잇는다
+  {src:SB, a:P9, b:zoom(P9,.02), hold:5000, final:true},
+];
+const IW = 1672;
+const $ = id => document.getElementById(id);
+const stage=$('stage'), shotsEl=$('shots'), cap=$('caption'), card=$('card');
+let idx=-1, cur=null, typing=null, timer=null, done=false;
+
+function makeShot(s){
+  const d=document.createElement('div'); d.className='shot';
+  const img=new Image(); img.src=s.src; d.appendChild(img); shotsEl.appendChild(d);
+  return {el:d, img, s, t0:performance.now(), dur:0};
+}
+function frame(now){
+  if(cur){
+    const W=stage.clientWidth, H=stage.clientHeight;
+    const p=Math.min(1,(now-cur.t0)/cur.dur), e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+    const [x,y,w,h]=cur.s.a.map((v,i)=>v+(cur.s.b[i]-v)*e);
+    const k=Math.min(W/w,H/h), ox=(W-w*k)/2, oy=(H-h*k)/2;
+    cur.img.style.width=IW+'px';
+    // clip to the rect so neighbouring panels never show in the letterbox
+    cur.el.style.clipPath=`inset(${oy}px ${ox}px)`;
+    cur.img.style.transform=`translate(${ox}px,${oy}px) scale(${k}) translate(${-x}px,${-y}px)`;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+function type(text, cb){
+  clearInterval(typing); let i=0; cap.textContent=''; cap.classList.add('on');
+  typing=setInterval(()=>{ cap.textContent=text.slice(0,++i); if(i>=text.length){clearInterval(typing);typing=null;cb&&cb();} },45);
+}
+function next(){
+  clearTimeout(timer);
+  if(done) return;
+  idx++;
+  if(idx>=SHOTS.length){ return toTitle(); }
+  const s=SHOTS[idx], prev=cur;
+  cur=makeShot(s);
+  const read = s.text ? s.text.length*45+2600 : (s.hold||3000);
+  cur.dur = read+1200;
+  requestAnimationFrame(()=>cur.el.classList.add('on'));
+  if(prev) setTimeout(()=>prev.el.remove(),900);
+  card.classList.toggle('on',!!s.card); if(s.card) card.textContent=s.card;
+  if(s.text) type(s.text); else cap.classList.remove('on');
+  timer=setTimeout(next, read);
+}
+function toTitle(){
+  if(done) return; done=true;
+  clearTimeout(timer); clearInterval(typing);
+  cap.classList.remove('on'); card.classList.remove('on');
+  // 마지막 패널 위에 로고를 먼저 덧붙이고, 그 아래로 타이틀 화면이 떠오르게 한다 (로고 위치는 타이틀과 동일)
+  $('logo').classList.add('on');
+  $('title').classList.add('on');
+  setTimeout(()=>$('logo').classList.remove('on'),3200);
+  $('hint').textContent='타이틀 도달 (R: 다시보기)';
+}
+stage.addEventListener('click',()=>{
+  if(typing){ clearInterval(typing); typing=null; cap.textContent=SHOTS[idx].text; clearTimeout(timer); timer=setTimeout(next,2200); }
+  else next();
+});
+addEventListener('keydown',e=>{
+  if(e.key==='Escape') toTitle();
+  else if(e.key==='r'||e.key==='R') location.reload();
+  else if(e.key===' '||e.key==='Enter') stage.click();
+});
+next();
+</script>
+</body>
+</html>
