@@ -1,6 +1,6 @@
 ---
 name: using-superpowers
-description: Use when starting any conversation - establishes how to find and use skills, requiring skill invocation before ANY response. Intent discovery always goes to interview-me first; superpowers process skills apply after the interview flow.
+description: Use when starting any conversation - establishes how to find and use skills, requiring skill invocation before ANY response. In this project, AGENTS.md rules come first: use interview-me only when intent is unclear, and pick only the skills a task needs (no fixed sequence).
 ---
 
 > Local adaptation: routing changed so interview-me runs before any
@@ -22,9 +22,9 @@ This is not negotiable. You cannot rationalize your way out of this.
 
 **Invoke relevant or requested skills BEFORE any response or action** — including clarifying questions, exploring the codebase, or checking files. If it turns out wrong for the situation, you don't have to use it.
 
-**Intent first:** if the request is missing Why/Who/Success/Constraint in a way that changes direction, invoke `interview-me` before any other skill. During the interview, invoke no spec-kit or superpowers skill.
+**Project rules first:** AGENTS.md overrides this skill. If the request is missing Why/Who/Success/Constraint in a way that changes direction, invoke `interview-me` first. Otherwise do not ask again.
 
-**No brainstorming:** requirements are defined by interview-me and saved in `SPEC.md`. Skip brainstorming entirely; once SPEC.md is settled or the user approved starting implementation, go straight to spec-kit and then writing-plans.
+**No brainstorming, no fixed pipeline:** brainstorming is disabled in this project. Use spec-kit only for new systems or complex, dependency-heavy changes; use superpowers skills (writing-plans, test-driven-development, systematic-debugging, requesting-code-review, verification-before-completion) only where the task needs them. Small, clear tasks need none of them.
 
 Then announce "Using [skill] to [purpose]" and follow the skill exactly. If it has a checklist, create a todo per item.
 
@@ -32,7 +32,7 @@ Then announce "Using [skill] to [purpose]" and follow the skill exactly. If it h
 
 When multiple skills apply, process skills come first — they set the approach, then implementation skills (frontend-design, etc.) carry it out. systematic-debugging is Superpowers' most common process skills, but the rule holds for any of them.
 
-- "Let's build X" with unclear intent → interview-me first. Once `SPEC.md` is settled → speckit-specify/plan/tasks → writing-plans → test-driven-development → requesting-code-review → verification-before-completion.
+- "Let's build X" with unclear intent → interview-me first. Once intent is clear → only the skills the task needs (see AGENTS.md "스킬 활용 원칙").
 - "Fix this bug" → superpowers:systematic-debugging first, then domain skills.
 
 ## Red Flags
