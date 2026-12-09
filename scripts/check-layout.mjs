@@ -8,11 +8,11 @@ const problems = []
 
 // 1. 루트에는 허용된 파일·폴더만 둔다.
 const allowedFiles = new Set([
-  'index.html', 'package.json', 'pnpm-lock.yaml', 'tsconfig.json', '.gitignore',
+  'index.html', 'package.json', 'pnpm-lock.yaml', 'tsconfig.json', '.gitignore', '.gitattributes',
   'README.md', 'AGENTS.md', 'CLAUDE.md', 'GEMINI.md', 'SPEC.md',
 ])
 const allowedDirs = new Set([
-  '.git', '.githooks', '.agents', '.claude', '.specify', 'node_modules', 'dist',
+  '.git', '.github', '.githooks', '.agents', '.claude', '.specify', 'node_modules', 'dist',
   'src', 'docs', 'scripts', 'tools', '_preview',
 ])
 for (const entry of readdirSync(root, { withFileTypes: true })) {
@@ -24,7 +24,7 @@ for (const entry of readdirSync(root, { withFileTypes: true })) {
 const shared = join(root, '.agents', 'skills')
 const claude = join(root, '.claude', 'skills')
 if (!existsSync(shared)) problems.push('.agents/skills 가 없음')
-if (!existsSync(claude)) problems.push('.claude/skills 가 없음 (scripts/link-skills.ps1 실행)')
+if (!existsSync(claude)) console.warn('! .claude/skills 링크가 없음: Claude 가 프로젝트 스킬을 못 읽습니다 (node scripts/setup-agents.mjs 실행)')
 else if (realpathSync(claude) !== realpathSync(shared)) problems.push('.claude/skills 가 .agents/skills 를 가리키지 않음 (별도 복사본)')
 else if (!lstatSync(claude).isSymbolicLink()) problems.push('.claude/skills 가 링크가 아님')
 

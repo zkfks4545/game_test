@@ -1,7 +1,17 @@
 #!/bin/sh
-# 모든 에이전트(Codex · Claude Code · Antigravity)와 사람이 커밋할 때 커밋 방침을 다시 보여 준다.
-# 방침 본문은 AGENTS.md 의 "## 커밋 방침" 섹션 한 곳에만 있다.
+# 모든 에이전트(Codex · Claude Code · Antigravity)와 사람의 커밋에 적용된다.
+# 1) main 브랜치에서의 직접 커밋을 막는다.
+# 2) 커밋 방침을 다시 보여 준다. 방침 본문은 AGENTS.md 의 "## 커밋 방침" 섹션 한 곳에만 있다.
 root=$(git rev-parse --show-toplevel)
+
+branch=$(git symbolic-ref --short -q HEAD)
+if [ "$branch" = "main" ]; then
+  echo "✖ main 브랜치에는 직접 커밋할 수 없습니다." >&2
+  echo "  작업 브랜치를 만드세요: node scripts/git-work.mjs start <브랜치 이름>" >&2
+  echo "  (AGENTS.md \"Git 협업 규칙\" 참고)" >&2
+  exit 1
+fi
+
 echo "──── 커밋 방침 (AGENTS.md) ────" >&2
 sed -n '/^## 커밋 방침/,/^## /p' "$root/AGENTS.md" | sed '/^## [^커]/d' >&2
 echo "──────────────────────────────" >&2
