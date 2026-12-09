@@ -52,16 +52,18 @@
 - 검증 실패 상태의 병합, Git 훅·CI 우회(`--no-verify` 등)
 - 저장소 보호 규칙의 완화·해제
 
-### 저장소 보호 설정 (GitHub, 저장소 관리자가 적용)
+### 저장소 보호 설정 (GitHub ruleset "main protection", 적용됨)
 
-Git 훅은 `--no-verify`로 우회될 수 있으므로 서버 쪽 보호를 함께 쓴다. 팀 전체에 영향을 주므로 저장소 관리자가 기존 협업 방식을 확인한 뒤 적용한다.
-GitHub 저장소 Settings → Rules → Rulesets(또는 Branches → Branch protection rules)에서 `main`에 다음을 적용한다.
+Git 훅은 `--no-verify`로 우회될 수 있으므로 서버 쪽 보호를 함께 쓴다. 2026-12-10부터 GitHub 저장소 Settings → Rules → Rulesets의 "main protection"이 `main`(기본 브랜치)에 적용되어 있다.
 
-- Require a pull request before merging, Required approvals 1
-- Dismiss stale approvals, Require conversation resolution before merging
-- Require status checks to pass: `check`(`.github/workflows/ci.yml`), Require branches to be up to date
-- Block force pushes, Restrict deletions
-- Bypass list는 비워 두거나 최소로 유지한다
+- PR을 거쳐야만 `main`에 병합된다. 직접 push는 서버에서 거부된다.
+- 승인 수는 0이다. 협업자가 저장소 소유자 한 명뿐이고 GitHub는 자기 PR을 스스로 승인할 수 없어서, 승인을 요구하면 모든 PR이 병합 불가가 된다. 협업자가 늘면 승인 1명으로 올린다.
+- CI 검사 `check`(`.github/workflows/ci.yml`)가 통과해야 하고, 브랜치에 최신 `main`이 반영돼 있어야 한다.
+- 해결되지 않은 리뷰 대화가 있으면 병합되지 않는다. 새 push가 오면 이전 승인은 무효가 된다.
+- 병합 방식은 merge commit만 허용한다(카테고리별 커밋 기록 보존).
+- `main`의 force push와 삭제를 막는다.
+- 우회 목록(bypass)은 비워 둔다. 관리자도 우회하지 않는다.
+- 이 규칙을 완화하거나 해제하는 것은 "승인 없이 하지 않는 작업"에 해당한다.
 
 ## 스킬 활용 원칙
 
