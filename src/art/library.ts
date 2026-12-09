@@ -16,6 +16,7 @@ import { buildWitchCodexSheet } from './witch-codex-sheet.ts'
 import { shieldbearerRig } from './shieldbearer-rig.ts'
 import { archerRig } from './archer-rig.ts'
 import { clericRig } from './cleric-rig.ts'
+import { buildDemonQueenSheet, buildMimicSheet } from './frame-sheets.ts'
 import { buildMenuButtonUrls } from './title-art.ts'
 import { units, world } from '../game/data.ts'
 import type { UnitId } from '../game/data.ts'
@@ -56,6 +57,8 @@ const mercPortraitCrops: Partial<Record<UnitId, [x: number, y: number, size: num
   shieldbearer: [38, 12, 38],
   archer: [38, 13, 43], // 2026-12-07 재복원 격자(64x107)로 환산 (이전 [33, 12, 38])
   mage: [24, 14, 38],
+  mimic: [17, 6, 32],
+  demonQueen: [52, 6, 50],
 }
 
 export async function initArt(): Promise<Art> {
@@ -71,6 +74,8 @@ export async function initArt(): Promise<Art> {
   unitSheets.shieldbearer = shieldbearerRig.buildSheet()
   unitSheets.archer = archerRig.buildSheet()
   unitSheets.mage = clericRig.buildSheet()
+  unitSheets.mimic = await buildMimicSheet()
+  unitSheets.demonQueen = await buildDemonQueenSheet()
   unitSheets.gargoyle = buildGargoyleSheet(flight)
   const portraits = {} as Record<UnitId, string>
   for (const id of Object.keys(units) as UnitId[]) portraits[id] = id === 'gargoyle' ? gargoyleCardUrl : portrait(unitSheets[id], id === 'witch' && witchCodex ? [31, 25, 36] : mercPortraitCrops[id])

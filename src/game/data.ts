@@ -55,8 +55,9 @@ export const units = {
     maxHealth: 75, damage: 9, range: 4, attackInterval: 1200, speed: 21, radius: 7,
     projectile: 'melee',
   },
-  golem: {
-    name: '골렘', side: 'monster', tier: 'basic', role: '탱커',
+  // 2026-12-09: 골렘 → 미믹으로 교체. 수치는 골렘 것을 그대로 쓴 임시값
+  mimic: {
+    name: '미믹', side: 'monster', tier: 'basic', role: '탱커',
     maxHealth: 210, damage: 13, range: 4, attackInterval: 1500, speed: 13, radius: 9,
     projectile: 'melee',
   },
@@ -77,10 +78,12 @@ export const units = {
     maxHealth: 760, damage: 58, range: 33, attackInterval: 1350, speed: 22, radius: 10,
     projectile: 'melee',
   },
-  harpy: {
-    name: '하피', side: 'monster', tier: 'merc', role: '돌격',
-    maxHealth: 120, damage: 15, range: 4, attackInterval: 700, speed: 56, radius: 7,
-    projectile: 'melee',
+  // 2026-12-09: 하피 → 마왕으로 교체. 마력 구체를 쏘는 시전 동작(약 1초)에 맞춰 원거리로 바꾼 임시값.
+  // 체력은 하피 그대로, 공격 간격은 동작 길이에 맞춰 1600ms, 피해는 하피 초당 피해(약 21)에 맞춘 34
+  demonQueen: {
+    name: '마왕', side: 'monster', tier: 'merc', role: '원거리 마력',
+    maxHealth: 120, damage: 34, range: 70, attackInterval: 1600, speed: 20, radius: 8,
+    projectile: 'orb',
   },
   witch: {
     name: '마녀', side: 'monster', tier: 'merc', role: '광역',
@@ -160,7 +163,7 @@ export interface ProductionLine {
 export const productionLines: ProductionLine[] = [
   { unit: 'slime', cost: 0, intervalMs: 1500 },
   { unit: 'goblin', cost: 100, intervalMs: 3000 },
-  { unit: 'golem', cost: 150, intervalMs: 4700 },
+  { unit: 'mimic', cost: 150, intervalMs: 4700 },
   { unit: 'imp', cost: 125, intervalMs: 3000 },
 ]
 
@@ -175,7 +178,7 @@ export const mercCards: MercCard[] = [
   // 2026-12-03: 이전 가격의 1.25배를 5 단위로 반올림 (130→165, 180→225, 70→90, 120→150, 240→300)
   { unit: 'werecat', cost: 165 },
   { unit: 'vampire', cost: 225 },
-  { unit: 'harpy', cost: 90 },
+  { unit: 'demonQueen', cost: 90 },
   { unit: 'witch', cost: 225 },
   { unit: 'succubus', cost: 150 },
   { unit: 'gargoyle', cost: 300 },

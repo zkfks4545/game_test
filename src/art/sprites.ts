@@ -374,12 +374,6 @@ const chibiSpecs: Partial<Record<UnitId, ChibiSpec>> = {
     cloth: '#a35d3a', clothDark: '#6e3a22', accent: '#e2c46a', boots: '#4e3018',
     hairStyle: 'pony', ears: 'elf', weapon: 'dagger',
   },
-  harpy: {
-    skin, hair: '#4fb0e0', hairDark: '#2e78a8', eye: '#2e78a8',
-    cloth: '#2e5a8a', clothDark: '#1c3a5e', accent: '#f2d06a', boots: '#e0a040',
-    hairStyle: 'twin', wings: { color: '#7fd0f0', dark: '#3a88b8', kind: 'feather' },
-    birdLegs: '#e0a040', weapon: 'none',
-  },
   witch: {
     skin, hair: '#dcd6ee', hairDark: '#a49cc4', eye: '#b066ff',
     cloth: '#3e2a62', clothDark: '#24163e', accent: '#e0b050', boots: '#24163e',
@@ -414,7 +408,7 @@ const chibiSpecs: Partial<Record<UnitId, ChibiSpec>> = {
 export function buildUnitSheets(): Record<UnitId, Sheet> {
   const sheets = {} as Record<UnitId, Sheet>
   sheets.slime = sheetFrom([0, 1, 2, 3].map(drawSlime))
-  sheets.golem = sheetFrom([0, 1, 2, 3].map(drawGolem))
+  // 미믹(골렘 자리)·마왕(하피 자리)은 프레임 시트라 비동기로 불러온다 (frame-sheets.ts, library.ts initArt)
   // 임프: 시안을 파츠로 분해한 리그에서 굽는다 (imp-rig.ts)
   sheets.imp = buildImpSheet()
   for (const [id, spec] of Object.entries(chibiSpecs) as [UnitId, ChibiSpec][]) {
