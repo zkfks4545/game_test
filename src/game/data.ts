@@ -194,85 +194,63 @@ export interface EnemyWave {
   /** 이 시간 이후로는 생산하지 않는다. 생략하면 전투 끝까지. */
   untilMs?: number
 }
-
+/**
+ * 스테이지가 곧 난이도다: 1스테이지 쉬움 → 2스테이지 중간 → 3스테이지 어려움.
+ * 난이도는 유닛 스펙(체력·공격력)이나 기지 체력이 아니라, 인간 진영의 유닛 풀(나오는 종류)과 생산량(줄 수)으로만 조절한다.
+ * 같은 종류의 줄은 스테이지가 달라도 생산 간격이 같고, 기지 체력도 모두 같다.
+ */
 export interface Stage {
   name: string
+  /** 화면에 보여 줄 난이도 이름 */
+  difficulty: '쉬움' | '중간' | '어려움'
   baseHealth: Record<Side, number>
   waves: EnemyWave[]
 }
 
+/** 1스테이지 (쉬움): 유닛 풀 검사·방패병·궁수, 4줄. 성직자 없음, 총공세는 궁수 한 줄 */
 export const stage1: Stage = {
   name: '국경 초소',
+  difficulty: '쉬움',
   baseHealth: { monster: 1000, human: 6500 },
   waves: [
     { unit: 'swordsman', startMs: 4_000, intervalMs: 3_600 },
     { unit: 'shieldbearer', startMs: 18_000, intervalMs: 10_400 },
     { unit: 'archer', startMs: 30_000, intervalMs: 7_200 },
-    { unit: 'swordsman', startMs: 50_000, intervalMs: 4_800 },
-    { unit: 'mage', startMs: 65_000, intervalMs: 12_800 },
-    // 1분 50초부터 총공세 (2026-12-03: 시점 앞당기고 물량 1.25배)
-    { unit: 'shieldbearer', startMs: 110_000, intervalMs: 8_000 },
     { unit: 'archer', startMs: 110_000, intervalMs: 5_600 },
   ],
 }
 
-/** 2스테이지: 1스테이지보다 적이 일찍, 촘촘하게 나오고 성직자가 빨리 합류한다. 기지 체력 6500 → 8000 */
+/** 2스테이지 (중간): 2026-12-11까지의 기본 편성. 유닛 풀에 성직자 추가, 7줄 */
+const normalWaves: EnemyWave[] = [
+  { unit: 'swordsman', startMs: 4_000, intervalMs: 3_600 },
+  { unit: 'shieldbearer', startMs: 18_000, intervalMs: 10_400 },
+  { unit: 'archer', startMs: 30_000, intervalMs: 7_200 },
+  { unit: 'swordsman', startMs: 50_000, intervalMs: 4_800 },
+  { unit: 'mage', startMs: 65_000, intervalMs: 12_800 },
+  // 1분 50초부터 총공세 (2026-12-03: 시점 앞당기고 물량 1.25배)
+  { unit: 'shieldbearer', startMs: 110_000, intervalMs: 8_000 },
+  { unit: 'archer', startMs: 110_000, intervalMs: 5_600 },
+]
+
 export const stage2: Stage = {
   name: '수비대 요새',
-  baseHealth: { monster: 1000, human: 8000 },
-  waves: [
-    { unit: 'swordsman', startMs: 3_000, intervalMs: 3_200 },
-    { unit: 'shieldbearer', startMs: 12_000, intervalMs: 9_000 },
-    { unit: 'archer', startMs: 20_000, intervalMs: 6_400 },
-    { unit: 'mage', startMs: 40_000, intervalMs: 11_000 },
-    { unit: 'swordsman', startMs: 45_000, intervalMs: 4_200 },
-    // 1분 35초부터 총공세
-    { unit: 'shieldbearer', startMs: 95_000, intervalMs: 7_000 },
-    { unit: 'archer', startMs: 95_000, intervalMs: 5_000 },
-  ],
+  difficulty: '중간',
+  baseHealth: { monster: 1000, human: 6500 },
+  waves: normalWaves,
 }
 
-/** 3스테이지(마지막): 궁수·성직자 줄이 하나씩 더 붙고 총공세가 1분 20초부터. 기지 체력 10000 */
+/** 3스테이지 (어려움): 중간 편성에 줄을 더한다. 성직자 40초·궁수 60초 추가 줄, 총공세에 검사 줄. 10줄 */
 export const stage3: Stage = {
   name: '왕도 성벽',
-  baseHealth: { monster: 1000, human: 10000 },
+  difficulty: '어려움',
+  baseHealth: { monster: 1000, human: 6500 },
   waves: [
-    { unit: 'swordsman', startMs: 3_000, intervalMs: 2_900 },
-    { unit: 'shieldbearer', startMs: 9_000, intervalMs: 8_000 },
-    { unit: 'archer', startMs: 15_000, intervalMs: 5_800 },
-    { unit: 'mage', startMs: 30_000, intervalMs: 9_500 },
-    { unit: 'archer', startMs: 40_000, intervalMs: 7_000 },
-    { unit: 'swordsman', startMs: 40_000, intervalMs: 3_800 },
-    // 1분 20초부터 총공세, 1분 40초에 성직자 증원
-    { unit: 'shieldbearer', startMs: 80_000, intervalMs: 6_200 },
-    { unit: 'archer', startMs: 80_000, intervalMs: 4_600 },
-    { unit: 'mage', startMs: 100_000, intervalMs: 9_000 },
+    ...normalWaves,
+    { unit: 'mage', startMs: 40_000, intervalMs: 12_800 },
+    { unit: 'archer', startMs: 60_000, intervalMs: 7_200 },
+    { unit: 'swordsman', startMs: 110_000, intervalMs: 4_800 },
   ],
 }
 
 /** 순서대로 깨는 스테이지. 이기면 다음 스테이지로, 마지막을 깨면 전체 클리어 */
 export const stages: Stage[] = [stage1, stage2, stage3]
-
-export type DifficultyId = 'easy' | 'normal' | 'hard'
-
-/** 인간 진영에 거는 배율. 중간(normal)은 모두 1배로, 2026-12-11 기준 밸런스 그대로다. */
-export interface Difficulty {
-  name: string
-  /** 인간 유닛 체력 배율 */
-  enemyHealth: number
-  /** 인간 유닛 공격 피해 배율 (성직자 회복은 제외) */
-  enemyDamage: number
-  /** 인간 유닛 생산 간격 배율. 1보다 작으면 더 자주 나온다 */
-  enemySpawnInterval: number
-  /** 인간 기지 체력 배율 */
-  humanBaseHealth: number
-}
-
-export const difficulties: Record<DifficultyId, Difficulty> = {
-  easy: { name: '쉬움', enemyHealth: 0.8, enemyDamage: 0.8, enemySpawnInterval: 1.2, humanBaseHealth: 0.85 },
-  normal: { name: '중간', enemyHealth: 1, enemyDamage: 1, enemySpawnInterval: 1, humanBaseHealth: 1 },
-  hard: { name: '어려움', enemyHealth: 1.25, enemyDamage: 1.2, enemySpawnInterval: 0.85, humanBaseHealth: 1.15 },
-}
-
-export const difficultyOrder: DifficultyId[] = ['easy', 'normal', 'hard']
-export const defaultDifficulty: DifficultyId = 'normal'

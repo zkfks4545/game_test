@@ -4,8 +4,6 @@ import titleCelHumansUrl from '../assets/title-cel-human-formation.png'
 import titleCelMonstersUrl from '../assets/title-cel-monsters-restored.png'
 import titleFrameUrl from '../assets/title-layer-frame.png'
 import titleLogoUrl from '../assets/title-logo.png'
-import { defaultDifficulty, difficulties, difficultyOrder } from '../game/data.ts'
-import type { DifficultyId } from '../game/data.ts'
 
 type ScreenId = 'title' | 'battle' | 'result'
 type MenuAct = 'start' | 'load' | 'options' | 'exit'
@@ -13,8 +11,6 @@ type MenuAct = 'start' | 'load' | 'options' | 'exit'
 export interface GameOptions {
   defaultSpeed: 1 | 2
   reducedMotion: boolean
-  /** 마지막으로 고른 난이도. 새 전투를 시작할 때 기본 선택이 된다 */
-  difficulty: DifficultyId
 }
 
 export interface BattleRecord {
@@ -38,11 +34,10 @@ export function getGameOptions(): GameOptions {
       return {
         defaultSpeed: parsed.defaultSpeed === 2 ? 2 : 1,
         reducedMotion: Boolean(parsed.reducedMotion),
-        difficulty: parsed.difficulty && parsed.difficulty in difficulties ? parsed.difficulty : defaultDifficulty,
       }
     }
   } catch { /* ignore storage errors */ }
-  return { defaultSpeed: 1, reducedMotion: false, difficulty: defaultDifficulty }
+  return { defaultSpeed: 1, reducedMotion: false }
 }
 
 function saveGameOptions(opts: GameOptions) {
@@ -121,8 +116,8 @@ export function setKeyHandler(handler: ((event: KeyboardEvent) => void) | undefi
 }
 
 interface TitleHandlers {
-  /** 난이도를 고른 뒤 1스테이지부터 시작한다 */
-  onStart: (difficulty: DifficultyId) => void
+  /** 1스테이지(쉬움)부터 시작한다 */
+  onStart: () => void
   menuButtons?: { primary: string; primaryHover: string; secondary: string }
 }
 
@@ -144,7 +139,7 @@ export function showScreen(id: ScreenId, handlers?: TitleHandlers) {
   }
 }
 
-function bindTitleMenu(startWith: (difficulty: DifficultyId) => void) {
+function bindTitleMenu(onStart: () => void) {
   const buttons = Array.from(roots.title.querySelectorAll<HTMLButtonElement>('.menu button[data-act]'))
   const modal = roots.title.querySelector<HTMLElement>('#title-modal')!
   const modalTitle = modal.querySelector<HTMLElement>('.modal-title')!
@@ -194,25 +189,6 @@ function bindTitleMenu(startWith: (difficulty: DifficultyId) => void) {
     return btn
   }
 
-  // 새 전투: 난이도를 고르면 1스테이지부터 시작한다. 마지막 선택(기본 중간)에 포커스를 둔다
-  const onStart = () => {
-    const opts = getGameOptions()
-    modalTitle.textContent = '난이도 선택'
-    modalBody.replaceChildren()
-    const note = document.createElement('p')
-    note.className = 'modal-note'
-    note.textContent = '3개 스테이지를 차례로 돌파한다. 난이도는 인간 진영의 체력·공격력·병력 출현 빈도·기지 체력에 적용된다.'
-    modalBody.append(note)
-    const choose = (id: DifficultyId) => {
-      saveGameOptions({ ...getGameOptions(), difficulty: id })
-      modal.hidden = true
-      startWith(id)
-    }
-    const choices = difficultyOrder.map((id) => makeModalBtn(difficulties[id].name, () => choose(id), id === opts.difficulty))
-    modalActions.replaceChildren(...choices, makeModalBtn('취소 (Esc)', closeModal))
-    modal.hidden = false
-    focusSoon(choices[difficultyOrder.indexOf(opts.difficulty)])
-  }
 
   const openLoadModal = () => {
     const records = getBattleRecords()
