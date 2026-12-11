@@ -567,9 +567,11 @@ export function drawEffects() {
   slash.poly([[2, 1], [11, 2], [16, 5], [18, 9], [16, 13], [10, 16], [4, 17], [10, 13], [13, 9], [11, 6]], '#eec4a1')
     .line(3, 1, 13, 5, '#fff4db').line(13, 5, 16, 9, '#ffffff').line(16, 9, 12, 14, '#ffffff')
   fx.slash = slash
-  const thrust = new Pix(24, 9)
-  thrust.poly([[0, 3], [17, 2], [23, 4], [17, 6], [4, 5]], '#ffd396')
-    .line(6, 4, 22, 4, '#ffffff').line(0, 7, 12, 6, '#fff0b8')
+  const thrust = new Pix(34, 13)
+  thrust.poly([[1, 5], [20, 2], [28, 3], [33, 6], [28, 9], [17, 10], [4, 8]], '#c87547')
+    .poly([[4, 6], [22, 4], [29, 4], [32, 6], [28, 8], [18, 8]], '#ffd396')
+    .poly([[11, 6], [27, 5], [31, 6], [27, 7], [18, 7]], '#fff7df')
+    .line(2, 2, 13, 1, '#e9a36b').line(6, 11, 18, 11, '#ffd396')
   fx.thrust = thrust
   const claw = new Pix(19, 17)
   for (let i = 0; i < 3; i++) {
