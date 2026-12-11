@@ -862,6 +862,21 @@ kbd {
 }
 .cards .slot img { grid-row: 1; width: calc(42 * var(--u)); height: calc(42 * var(--u)); }
 .cards .slot .name { font-size: calc(6 * var(--u)); }
+.cards .slot.spell img { object-fit: cover; }
+.cards .slot.spell .cost { background: #842e79; }
+.cards .slot[aria-pressed="true"] { outline: calc(2 * var(--u)) solid var(--gold); }
+#spell-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(78 * var(--u));
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: calc(3 * var(--u)) calc(5 * var(--u));
+  font-size: calc(7 * var(--u));
+  color: var(--ink);
+  background: var(--panel);
+  border: var(--u) solid var(--gold);
+}
 /* 비용은 카드 아래쪽 가운데 둥근 방울 */
 .cards .slot .cost {
   position: absolute;

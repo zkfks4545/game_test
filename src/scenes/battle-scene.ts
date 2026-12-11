@@ -4,6 +4,7 @@ import { BASE_DRAW_SCALE } from '../art/bases.ts'
 import { CANVAS_SCALE } from '../art/pixel.ts'
 import type { SheetAnims } from '../art/pixel.ts'
 import { Battle } from '../game/battle.ts'
+import { battleCards, spells } from '../game/spell-cards.ts'
 import type { BattleEvent, Unit } from '../game/battle.ts'
 import { stage1, unitStats, world } from '../game/data.ts'
 import type { Projectile, Side, UnitId } from '../game/data.ts'
@@ -65,6 +66,7 @@ export class BattleScene extends Phaser.Scene {
   private lastHitStopAt = -Infinity
   private lastCritShakeAt = -Infinity
   private reducedMotion = false
+  private aim?: { slot: number; x: number }
 
   constructor() {
     super('battle')
@@ -83,6 +85,7 @@ export class BattleScene extends Phaser.Scene {
     this.lastHitStopAt = -Infinity
     this.paused = false
     this.ended = false
+    this.aim = undefined
     this.tweens.timeScale = this.speed
     this.time.timeScale = this.speed
 
@@ -102,16 +105,70 @@ export class BattleScene extends Phaser.Scene {
     hideResult()
     this.hud = new BattleHud(this.battle, {
       buildLine: (line) => { if (!this.paused) this.battle.toggleLine(line) },
-      playCard: (slot) => { if (!this.paused) this.battle.playCard(slot) },
+      playCard: (slot) => this.selectCard(slot),
+      aimKey: (key) => this.aimKey(key),
       togglePause: () => this.setPaused(!this.paused),
       toggleSpeed: () => this.setSpeed(this.speed === 1 ? 2 : 1),
     })
-    this.events.once('shutdown', () => this.views.clear())
+    const canvas = this.game.canvas
+    canvas.addEventListener('pointermove', this.aimPointer)
+    canvas.addEventListener('pointerdown', this.castAtPointer)
+    this.events.once('shutdown', () => {
+      canvas.removeEventListener('pointermove', this.aimPointer)
+      canvas.removeEventListener('pointerdown', this.castAtPointer)
+      this.views.clear()
+    })
+  }
+
+  private selectCard(slot: number) {
+    if (this.paused || this.ended || !this.battle.canPlayCard(slot)) return
+    const card = battleCards[this.battle.hand[slot]]
+    if (card.kind === 'spell' && card.spell !== 'grandAssault') {
+      this.aim = this.aim?.slot === slot ? undefined : {
+        slot,
+        x: this.battle.units.find((unit) => unit.side === 'human' && unit.health > 0)?.x
+          ?? (world.baseX.monster + world.baseX.human) / 2,
+      }
+    } else {
+      this.aim = undefined
+      this.battle.playCard(slot)
+    }
+  }
+
+  private aimPointer = (pointer: PointerEvent) => {
+    if (!this.aim || this.paused || this.ended) return
+    const bounds = this.game.canvas.getBoundingClientRect()
+    const x = (pointer.clientX - bounds.left) / bounds.width * world.width
+    this.aim.x = Phaser.Math.Clamp(Math.round(x), world.baseX.monster, world.baseX.human)
+  }
+
+  private castAtPointer = (pointer: PointerEvent) => {
+    if (pointer.button !== 0 || !pointer.isPrimary) return
+    this.aimPointer(pointer)
+    this.confirmAim()
+  }
+
+  private aimKey(key: string) {
+    if (!this.aim) return false
+    if (key === 'Escape') this.aim = undefined
+    else if (key === 'Enter') this.confirmAim()
+    else if (key === 'ArrowLeft' || key === 'ArrowRight') {
+      const dx = key === 'ArrowLeft' ? -8 : 8
+      this.aim.x = Phaser.Math.Clamp(this.aim.x + dx, world.baseX.monster, world.baseX.human)
+    } else return false
+    return true
+  }
+
+  private confirmAim() {
+    if (this.aim && !this.paused && !this.ended && this.battle.playCard(this.aim.slot, this.aim.x)) {
+      this.aim = undefined
+    }
   }
 
   private setPaused(paused: boolean) {
     if (this.ended) return
     this.paused = paused
+    if (paused) this.aim = undefined
     if (paused) { this.tweens.pauseAll(); this.time.paused = true } else { this.tweens.resumeAll(); this.time.paused = false }
   }
 
@@ -131,13 +188,14 @@ export class BattleScene extends Phaser.Scene {
     }
     for (const event of this.battle.drainEvents()) this.handle(event)
     this.syncUnits()
-    this.hud.update(this.battle, this.paused, this.speed)
+    this.hud.update(this.battle, this.paused, this.speed, this.aim?.slot)
 
     if (this.battle.status !== 'fighting' && !this.ended) this.finish()
   }
 
   private finish() {
     this.ended = true
+    this.aim = undefined
     const victory = this.battle.status === 'victory'
     const fallen = this.bases[victory ? 'human' : 'monster']
     this.tweens.add({ targets: fallen, alpha: 0.35, y: fallen.y + 6, duration: 700 })
@@ -214,6 +272,25 @@ export class BattleScene extends Phaser.Scene {
         for (let i = 0; i < 3; i++) this.puff(event.unit.x + Phaser.Math.Between(-6, 6), this.feetY(event.unit) - Phaser.Math.Between(0, 12), 0xe8dcef)
         break
       }
+      case 'spellCast': {
+        const { color, radius } = spells[event.spell]
+        const y = this.contactY(null)
+        this.impactRing(event.x, y, color, radius === 0 ? 2.3 : radius / 12)
+        if (!this.reducedMotion) this.impactBits(event.x, y, color, 'fx-spark')
+        break
+      }
+      case 'spellHit': {
+        for (const id of event.victims) {
+          const view = this.views.get(id)
+          if (!view) continue
+          view.hitAt = this.battle.elapsedMs
+          this.damageNumber(view.sprite.x, view.sprite.y - view.height + 4, event.damage)
+          if (!this.reducedMotion && event.spell === 'arcaneBurst') {
+            this.impactRing(view.sprite.x, view.sprite.y - view.height / 2, spells.arcaneBurst.color, 1.25)
+          }
+        }
+        break
+      }
       case 'baseHit': {
         const base = this.bases[event.side]
         if (this.tweens.isTweening(base)) break
@@ -251,6 +328,7 @@ export class BattleScene extends Phaser.Scene {
   private syncUnits() {
     const elapsed = this.battle.elapsedMs
     this.bars.clear()
+    this.drawSpellAreas()
     for (const unit of this.battle.units) {
       const view = this.ensureView(unit)
       const { sprite } = view
@@ -453,6 +531,24 @@ export class BattleScene extends Phaser.Scene {
       this.lastHitStopAt = real
       this.hitStopUntil = real + (event.attackerType === 'vampire' ? 55 : 45)
     }
+  }
+
+  private drawSpellAreas() {
+    const ground = world.groundY
+    for (const zone of this.battle.mistZones) {
+      const { radius, color } = spells[zone.spell]
+      this.bars.fillStyle(color, 0.23).fillEllipse(zone.x, ground - 9, radius * 2, 23)
+      this.bars.lineStyle(1, color, 0.75).strokeEllipse(zone.x, ground - 9, radius * 2, 23)
+    }
+    if (this.battle.elapsedMs < this.battle.assaultUntil) {
+      this.bars.fillStyle(spells.grandAssault.color, 0.8).fillRect(world.baseX.monster, ground + 6, 48, 2)
+    }
+    if (!this.aim) return
+    const card = battleCards[this.battle.hand[this.aim.slot]]
+    if (card.kind !== 'spell') return
+    const { radius, color } = spells[card.spell]
+    this.bars.fillStyle(color, 0.15).fillRect(this.aim.x - radius, ground - 66, radius * 2, 68)
+    this.bars.lineStyle(1, color, 0.9).strokeRect(this.aim.x - radius, ground - 66, radius * 2, 68)
   }
 
   private drawVampireCharge(unit: Unit, view: UnitView, frame: number, elapsed: number) {

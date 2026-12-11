@@ -1,7 +1,8 @@
 // 브라우저 없이 전투를 돌려 밸런스를 대략 확인한다.
 // 실행: node scripts/sim-check.ts  (Node 22.18+ 의 타입 제거 기능 사용)
 import { Battle } from '../src/game/battle.ts'
-import { mercCards, productionLines, stage1 } from '../src/game/data.ts'
+import { productionLines, stage1 } from '../src/game/data.ts'
+import { battleCards } from '../src/game/spell-cards.ts'
 import type { UnitId } from '../src/game/data.ts'
 
 type Strategy = (battle: Battle) => void
@@ -30,8 +31,14 @@ function buildLines(...unitsToBuild: UnitId[]): Strategy {
 function playCards(reserve = 0): Strategy {
   return (battle) => {
     for (let slot = 0; slot < battle.hand.length; slot++) {
-      const card = mercCards[battle.hand[slot]]
-      if (battle.gold - card.cost >= reserve) battle.playCard(slot)
+      const card = battleCards[battle.hand[slot]]
+      if (battle.gold - card.cost < reserve) continue
+      if (card.kind === 'merc' || card.spell === 'grandAssault') {
+        battle.playCard(slot)
+      } else {
+        const target = battle.units.find((unit) => unit.side === 'human' && unit.health > 0)
+        if (target) battle.playCard(slot, target.x)
+      }
     }
   }
 }
@@ -48,10 +55,10 @@ const strategies: Record<string, Strategy> = {
   '라인만 (슬라임+고블린)': buildLines('goblin'),
   '라인만 (슬라임+미믹)': buildLines('mimic'),
   '라인만 (슬라임+임프)': buildLines('imp'),
-  '용병만 (슬라임 기본+용병)': playCards(),
-  '라인(슬라임+고블린) → 용병': both(buildLines('goblin'), playCards()),
-  '라인(슬라임+미믹) → 용병': both(buildLines('mimic'), playCards()),
-  '라인(슬라임+임프) → 용병': both(buildLines('imp'), playCards()),
+  '카드만 (슬라임 기본+용병·마법)': playCards(),
+  '라인(슬라임+고블린) → 카드': both(buildLines('goblin'), playCards()),
+  '라인(슬라임+미믹) → 카드': both(buildLines('mimic'), playCards()),
+  '라인(슬라임+임프) → 카드': both(buildLines('imp'), playCards()),
 }
 
 const seeds = [1, 2, 3, 4, 5]

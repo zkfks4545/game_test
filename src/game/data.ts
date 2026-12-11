@@ -27,6 +27,8 @@ export interface UnitStats {
   splash?: number
   /** 맞은 적이 이 시간 동안 멈춘다 */
   stunMs?: number
+  /** 맞은 적에게 거는 지속 피해. 같은 대상에 중첩하지 않고 재적중 시 지속시간을 갱신한다. */
+  dot?: { damagePerSecond: number; durationMs: number }
   /** 회복 유닛: 한 번에 회복하는 최대 대상 수. 회복량(damage)은 대상 수로 나눠 분산된다. */
   healTargets?: number
 }
@@ -72,35 +74,35 @@ export const units = {
   // ── 몬스터 용병 (손패) ──
   werecat: {
     name: '웨어캣', side: 'monster', tier: 'merc', role: '근접 화력',
-    maxHealth: 200, damage: 22, range: 4, attackInterval: 600, speed: 27, radius: 7,
+    maxHealth: 240, damage: 26, range: 4, attackInterval: 650, speed: 27, radius: 7,
     projectile: 'melee',
   },
   vampire: {
     name: '드라큘라', side: 'monster', tier: 'merc', role: '근접 돌격',
-    maxHealth: 760, damage: 58, range: 33, attackInterval: 1350, speed: 22, radius: 10,
+    maxHealth: 800, damage: 65, range: 33, attackInterval: 1350, speed: 22, radius: 10,
     projectile: 'melee',
   },
-  // 2026-12-09: 하피 → 마왕으로 교체. 마력 구체를 쏘는 시전 동작(약 1초)에 맞춰 원거리로 바꾼 임시값.
-  // 체력은 하피 그대로, 공격 간격은 동작 길이에 맞춰 1600ms, 피해는 하피 초당 피해(약 21)에 맞춘 34
+  // 2026-12-09: 하피 → 마왕으로 교체. 2026-12-11: 장거리 단일 화력 고비용 용병으로 조정 (설계 문서 2.7)
   demonQueen: {
     name: '마왕', side: 'monster', tier: 'merc', role: '원거리 마력',
-    maxHealth: 120, damage: 34, range: 70, attackInterval: 1600, speed: 20, radius: 8,
+    maxHealth: 280, damage: 65, range: 90, attackInterval: 1600, speed: 20, radius: 8,
     projectile: 'orb',
   },
   witch: {
     name: '마녀', side: 'monster', tier: 'merc', role: '광역',
-    maxHealth: 105, damage: 21, range: 88, attackInterval: 2000, speed: 16, radius: 7,
-    projectile: 'curse', splash: 27,
+    maxHealth: 140, damage: 24, range: 88, attackInterval: 2000, speed: 16, radius: 7,
+    // 2026-12-11: 맞은 적에게 3초간 초당 3의 지속 피해 (중첩 없이 재적중 시 갱신)
+    projectile: 'curse', splash: 27, dot: { damagePerSecond: 3, durationMs: 3000 },
   },
   succubus: {
     name: '서큐버스', side: 'monster', tier: 'merc', role: '제어',
-    maxHealth: 130, damage: 7, range: 61, attackInterval: 1600, speed: 19, radius: 7,
+    maxHealth: 160, damage: 9, range: 61, attackInterval: 1600, speed: 19, radius: 7,
     // 2026-12-07: 광역 매혹 유지, 매혹 시간 1400 → 400ms (너무 강해서). 로그라이트 강화로 점진적으로 늘린다
     projectile: 'charm', splash: 16, stunMs: 400,
   },
   gargoyle: {
     name: '가고일', side: 'monster', tier: 'merc', role: '중화력',
-    maxHealth: 310, damage: 65, range: 6.5, attackInterval: 1700, speed: 16, radius: 8, frontRadius: 34, attackFrontRadius: 27,
+    maxHealth: 330, damage: 70, range: 6.5, attackInterval: 1700, speed: 16, radius: 8, frontRadius: 34, attackFrontRadius: 27,
     projectile: 'melee',
   },
 
@@ -143,11 +145,10 @@ export const combat = {
 
 export const economy = {
   startGold: 100,
-  goldPerSecond: 8,
-  /** 동시에 가동 가능한 생산라인 수 (기본 라인 포함) */
+  /** 2026-12-11: 생산 1회 비용 도입에 맞춰 8 → 20 (설계 문서 검토 범위 16~24의 중간값, 검증용) */
+  goldPerSecond: 20,
+  /** 동시에 가동 가능한 생산라인 수 (기본 라인 포함). 증설은 로그라이크 보상으로 늘릴 예정 */
   maxLines: 2,
-  /** 생산라인을 취소할 때 돌려받는 구축 비용 비율 */
-  lineRefund: 0.5,
   /** 전투 시작 시 무료로 가동되는 기본 생산라인 */
   defaultLines: ['slime'] as UnitId[],
 }
@@ -159,14 +160,14 @@ export interface ProductionLine {
 }
 
 /**
- * 생산라인 후보. 구축은 1회 비용, 이후 생산은 무료. 중복 구축은 없음.
- * 가동 중인 라인을 다시 누르면 취소되고 슬롯이 빈다. 구축 비용의 50%를 돌려받는다(economy.lineRefund). 다시 구축하면 비용이 또 든다 (슬라임은 0).
+ * 생산라인 후보. cost 는 유닛 1기를 생산할 때마다 내는 골드 (2026-12-11, docs/roguelite-design.md 2.2).
+ * 가동·정지는 무료이고 economy.maxLines 슬롯만 제한한다. 골드가 모자라면 그 라인의 생산이 대기한다.
  */
 export const productionLines: ProductionLine[] = [
-  { unit: 'slime', cost: 0, intervalMs: 1500 },
-  { unit: 'goblin', cost: 100, intervalMs: 3000 },
-  { unit: 'mimic', cost: 150, intervalMs: 4700 },
-  { unit: 'imp', cost: 125, intervalMs: 3000 },
+  { unit: 'slime', cost: 10, intervalMs: 1500 },
+  { unit: 'goblin', cost: 30, intervalMs: 3000 },
+  { unit: 'mimic', cost: 50, intervalMs: 4700 },
+  { unit: 'imp', cost: 40, intervalMs: 3000 },
 ]
 
 export interface MercCard {
@@ -177,13 +178,13 @@ export interface MercCard {
 export const handSize = 3
 
 export const mercCards: MercCard[] = [
-  // 2026-12-03: 이전 가격의 1.25배를 5 단위로 반올림 (130→165, 180→225, 70→90, 120→150, 240→300)
-  { unit: 'werecat', cost: 165 },
-  { unit: 'vampire', cost: 225 },
-  { unit: 'demonQueen', cost: 90 },
-  { unit: 'witch', cost: 225 },
-  { unit: 'succubus', cost: 150 },
-  { unit: 'gargoyle', cost: 300 },
+  // 2026-12-11: docs/roguelite-design.md 2.7 조정안 적용
+  { unit: 'werecat', cost: 140 },
+  { unit: 'vampire', cost: 240 },
+  { unit: 'demonQueen', cost: 240 },
+  { unit: 'witch', cost: 200 },
+  { unit: 'succubus', cost: 130 },
+  { unit: 'gargoyle', cost: 220 },
 ]
 
 export interface EnemyWave {
