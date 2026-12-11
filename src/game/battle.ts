@@ -79,9 +79,16 @@ interface PendingHit {
   x: number
   stats: UnitStats
   crit: boolean
+  /** 회복: 시전할 때 고른 대상들 */
+  healTargetIds?: number[]
 }
 
 const direction = { monster: 1, human: -1 } as const
+
+/** 아군 사이 몸 가장자리 거리 (앞뒤 구분 없음) */
+function allyGap(unit: Unit, ally: Unit) {
+  return Math.max(0, Math.abs(ally.x - unit.x) - unit.radius - ally.radius)
+}
 const opponent = { monster: 'human', human: 'monster' } as const
 
 function edgeRadius(unit: Unit, toward: number) {
@@ -235,13 +242,17 @@ export class Battle {
       const gap = targetIsBase ? baseGap : enemyGap
 
       if (stats.projectile === 'heal') {
-        const ally = this.findInjuredAlly(unit)
-        const allyGap = ally ? Math.max(0, Math.abs(ally.x - unit.x) - unit.radius - ally.radius) : Infinity
-        if (ally && allyGap <= stats.range) {
-          if (this.elapsedMs >= unit.nextAttackAt) this.attack(unit, stats, ally, allyGap)
+        const healTargets = this.findHealTargets(unit, stats)
+        if (healTargets.length > 0) {
+          if (this.elapsedMs >= unit.nextAttackAt) {
+            const primary = healTargets[0]
+            this.attack(unit, stats, primary, allyGap(unit, primary), healTargets.map((t) => t.id))
+          }
           continue
         }
-        const safeGap = Math.min(gap, allyGap)
+        const ally = this.findInjuredAlly(unit)
+        const injuredGap = ally ? allyGap(unit, ally) : Infinity
+        const safeGap = Math.min(gap, injuredGap)
         if (safeGap <= stats.range) continue
         const distance = Math.min(stats.speed * dt / 1000, safeGap - stats.range)
         if (distance > 0) {
@@ -279,7 +290,7 @@ export class Battle {
     else if (this.bases.human.health <= 0) this.status = 'victory'
   }
 
-  private attack(unit: Unit, stats: UnitStats, target: Unit | 'base', gap: number) {
+  private attack(unit: Unit, stats: UnitStats, target: Unit | 'base', gap: number, healTargetIds?: number[]) {
     unit.attackAt = this.elapsedMs
     unit.nextAttackAt = this.elapsedMs + stats.attackInterval
     const toX = target === 'base' ? this.bases[opponent[unit.side]].x : target.x
@@ -298,6 +309,7 @@ export class Battle {
       x: toX,
       stats,
       crit,
+      healTargetIds,
     })
     this.events.push({ kind: 'attack', attacker: unit, target, fromX: unit.x, toX, targetLane, projectile: stats.projectile, travelMs })
   }
@@ -333,12 +345,15 @@ export class Battle {
       const damage = hit.stats.damage * (crit ? combat.critMultiplier : 1)
       const victims: Unit[] = []
       if (hit.stats.projectile === 'heal') {
-        for (const unit of this.units) {
+        // 시전할 때 고른 대상(최대 healTargets명)에게 회복량을 똑같이 나눠 준다. 그사이 죽은 대상 몫은 사라진다.
+        const ids = hit.healTargetIds ?? []
+        const share = damage / Math.max(1, ids.length)
+        for (const id of ids) {
+          const unit = this.units.find((u) => u.id === id && u.health > 0)
+          if (!unit) continue
           const maxHp = unitStats[unit.type].maxHealth
-          if (unit.side === hit.attackerSide && unit.health > 0 && unit.health < maxHp && Math.abs(unit.x - x) <= Math.max(12, splash) + unit.radius) {
-            unit.health = Math.min(maxHp, unit.health + damage)
-            victims.push(unit)
-          }
+          unit.health = Math.min(maxHp, unit.health + share)
+          victims.push(unit)
         }
         this.events.push({
           kind: 'impact', attackerType: hit.attackerType, side: hit.attackerSide, x, targetLane: hit.targetLane,
@@ -385,6 +400,19 @@ export class Battle {
         damage, crit, victims: victims.map((v) => v.id), hitBase: hitsBase,
       })
     }
+  }
+
+  /** 사거리 안의 부상 아군을 체력 비율이 낮은 순으로 최대 healTargets명 고른다. */
+  private findHealTargets(unit: Unit, stats: UnitStats): Unit[] {
+    const candidates: { unit: Unit; ratio: number }[] = []
+    for (const other of this.units) {
+      const maxHp = unitStats[other.type].maxHealth
+      if (other.side !== unit.side || other.id === unit.id || other.health <= 0 || other.health >= maxHp) continue
+      if (allyGap(unit, other) > stats.range) continue
+      candidates.push({ unit: other, ratio: other.health / maxHp })
+    }
+    candidates.sort((a, b) => a.ratio - b.ratio)
+    return candidates.slice(0, Math.max(1, stats.healTargets ?? 1)).map((c) => c.unit)
   }
 
   private findInjuredAlly(unit: Unit): Unit | undefined {

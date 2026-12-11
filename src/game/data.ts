@@ -27,6 +27,8 @@ export interface UnitStats {
   splash?: number
   /** 맞은 적이 이 시간 동안 멈춘다 */
   stunMs?: number
+  /** 회복 유닛: 한 번에 회복하는 최대 대상 수. 회복량(damage)은 대상 수로 나눠 분산된다. */
+  healTargets?: number
 }
 
 export const world = {
@@ -121,7 +123,7 @@ export const units = {
   mage: {
     name: '성직자', side: 'human', tier: 'enemy', role: '회복',
     maxHealth: 95, damage: 14, range: 76, attackInterval: 2100, speed: 12, radius: 7,
-    projectile: 'heal', splash: 20,
+    projectile: 'heal', healTargets: 3,
   },
 } satisfies Record<string, UnitStats>
 
