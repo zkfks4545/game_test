@@ -1,6 +1,8 @@
 // 전투 화면 HTML UI: 기지 체력, 시간, 자원, 생산라인, 용병 손패
 import { getArt } from '../art/library.ts'
-import { economy, mercCards, productionLines, unitStats } from '../game/data.ts'
+import { economy, productionLines, unitStats } from '../game/data.ts'
+import { battleCards, spells } from '../game/spell-cards.ts'
+import { spellPortraits } from '../art/spell-portraits.ts'
 import type { Battle } from '../game/battle.ts'
 import type { Side } from '../game/data.ts'
 import { formatTime, setKeyHandler } from './screens.ts'
@@ -14,6 +16,7 @@ const cardKeys = ['Q', 'W', 'E']
 export interface HudHandlers {
   buildLine: (line: number) => void
   playCard: (slot: number) => void
+  aimKey: (key: string) => boolean
   togglePause: () => void
   toggleSpeed: () => void
 }
@@ -67,7 +70,9 @@ export class BattleHud {
     $<HTMLButtonElement>('#speed').onclick = handlers.toggleSpeed
 
     setKeyHandler((event) => {
+      if (handlers.aimKey(event.key)) { event.preventDefault(); return }
       const key = event.key.toUpperCase()
+      if (event.repeat && cardKeys.includes(key)) return
       const line = lineKeys.indexOf(key)
       const card = cardKeys.indexOf(key)
       if (line >= 0) handlers.buildLine(line)
@@ -77,7 +82,7 @@ export class BattleHud {
     })
   }
 
-  update(battle: Battle, paused: boolean, speed: number) {
+  update(battle: Battle, paused: boolean, speed: number, aimingSlot: number | undefined) {
     for (const side of ['monster', 'human'] as Side[]) {
       const base = battle.bases[side]
       this.style(`hp-${side}`, $(`.hp.${side} i`), 'width', `${base.health / base.maxHealth * 100}%`)
@@ -87,6 +92,10 @@ export class BattleHud {
     this.text('pause', $('#pause'), paused ? '▶' : '❚❚')
     this.text('speed', $('#speed'), `×${speed}`)
     root.classList.toggle('paused', paused)
+
+    this.text('gold-rate', $('#gold-rate'), `+${battle.goldRate}/초`)
+    const hint = $('#spell-hint')
+    hint.hidden = aimingSlot === undefined
 
     const gold = Math.floor(battle.gold)
     this.text('gold', $('#gold'), String(gold))
@@ -112,16 +121,21 @@ export class BattleHud {
     const { portraits } = getArt()
     battle.hand.forEach((cardIndex, slot) => {
       const button = this.cardButtons[slot]
-      const card = mercCards[cardIndex]
-      const stats = unitStats[card.unit]
+      const card = battleCards[cardIndex]
       if (this.shownHand[slot] !== cardIndex) {
+        const name = card.kind === 'merc' ? unitStats[card.unit].name : spells[card.spell].name
+        const art = card.kind === 'merc' ? portraits[card.unit] : spellPortraits[card.spell]
+        button.classList.toggle('spell', card.kind === 'spell')
         // 클래시 로얄 처럼 세로 카드: 큰 초상, 이름, 아래쪽 비용 방울
         button.innerHTML = `
           <kbd>${cardKeys[slot]}</kbd>
-          <img alt="" src="${portraits[card.unit]}">
-          <span class="name">${stats.name}</span>
+          <img alt="" src="${art}">
+          <span class="name">${name}</span>
           <span class="cost">${card.cost}</span>`
-        button.title = `${stats.name} 고용 (${card.cost}) — ${stats.role}`
+        button.title = card.kind === 'merc'
+          ? `${name} 고용 (${card.cost}) · ${unitStats[card.unit].role}`
+          : `${name} (${card.cost}) · ${spells[card.spell].description}`
+        button.setAttribute('aria-label', button.title)
         if (this.shownHand[slot] !== undefined) {
           button.classList.remove('fresh')
           void button.offsetWidth
@@ -129,7 +143,8 @@ export class BattleHud {
         }
         this.shownHand[slot] = cardIndex
       }
-      this.attr(`card-${slot}`, button, battle.gold >= card.cost ? 'ready' : 'poor')
+      button.setAttribute('aria-pressed', String(aimingSlot === slot))
+      this.attr(`card-${slot}`, button, battle.canPlayCard(slot) ? 'ready' : 'poor')
     })
   }
 
