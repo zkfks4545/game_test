@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>서큐버스 파트맵 수정 전후</title>
+<style>
+body{margin:0;padding:16px;background:#141022;color:#ece6ff;font-family:system-ui,sans-serif}
+h2{margin:0 0 4px}h3{margin:22px 0 6px;color:#ffb3d9}p{margin:2px 0 8px;color:#c9c0e8;font-size:14px;max-width:980px}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}figure{margin:0}figcaption{font-size:13px;color:#b7aed8;text-align:center;margin-top:4px}
+canvas{image-rendering:pixelated;border:1px solid #3c325e;background:#1d1830}
+.key{font-size:13px;color:#b7aed8}.sw{display:inline-block;width:11px;height:11px;margin:0 3px 0 10px;vertical-align:middle;border:1px solid #000}
+</style></head><body>
+<h2>서큐버스 파트맵 — 지적한 곳 수정 전 / 후</h2>
+<div class="key">왼쪽: 원화 도트 · 가운데: 수정 전 · 오른쪽: 수정 후 (흰 선 = 파츠 경계, 초록 선 = 10칸 격자)<br>
+파츠 색:
+<span class="sw" style="background:#ff3b6e"></span>머리
+<span class="sw" style="background:#7a5cff"></span>뒷머리
+<span class="sw" style="background:#ff8a3a"></span>날개
+<span class="sw" style="background:#4fb0e0"></span>꼬리
+<span class="sw" style="background:#ff5fd0"></span>몸통(가슴·비키니)
+<span class="sw" style="background:#c7ff5f"></span>위팔
+<span class="sw" style="background:#c8c8c8"></span>앞팔·아래팔(수정 전은 진한 빨강)
+<span class="sw" style="background:#9af0ff"></span>뒤팔
+<span class="sw" style="background:#f2c14e"></span>앞허벅지
+<span class="sw" style="background:#e05a4a"></span>앞정강이
+<span class="sw" style="background:#9cc45e"></span>뒷허벅지
+<span class="sw" style="background:#5fdf9a"></span>뒷정강이
+</div>
+<div id="out"></div>
+<script>
+const S = 5, Z = 2
+const items = [
+  ['idle', '1. 대기 · 팔꿈치', '수정 전: 팔꿈치 도트(17~24칸, 66~72줄)가 몸통(분홍)에 들어가 위팔(연두)과 아래팔이 끊겨 있었다. 수정 후: 어깨 → 위팔 → 팔꿈치 → 아래팔·손이 이어진다.', [8, 52, 38, 80]],
+  ['idle', '2. 대기 · 가슴과 팔', '수정 전: 비키니 컵 위 가슴 피부(27~35칸, 56~61줄)가 위팔(연두)에 붙어 있었다. 수정 후: 가슴은 몸통(분홍), 위팔은 컵 왼쪽 피부 기둥만.', [14, 50, 44, 70]],
+  ['idle', '3. 대기 · 비키니 하의', '수정 전: 골반의 짙은 V(비키니 하의, 22~37칸 76~90줄)가 앞허벅지(노랑)에 들어 있었다. 수정 후: V는 몸통(분홍).', [18, 72, 52, 95]],
+  ['idle', '4. 대기 · 허벅지와 꼬리', '수정 전: 허벅지(노랑)가 오른쪽 외곽선 밖 꼬리 뿌리(47~55칸, 88~99줄)까지 가져갔다. 수정 후: 허벅지는 스타킹 색과 그 외곽선까지, 바깥은 꼬리(파랑)·뒷머리.', [36, 76, 70, 102]],
+  ['idle', '5. 대기 · 앞다리 / 뒷다리', '수정 전: 비스듬한 직선으로 잘라 앞다리(빨강)·뒷다리(초록)가 서로 침범. 수정 후: 밝은 스타킹 = 앞다리, 짙은 자주 = 뒷다리, 경계는 두 다리 사이 외곽선.', [24, 96, 56, 133]],
+  ['walk', '6. 걷기 · 비키니 하의 / 꼬리 / 다리', '수정 전: 비키니 V 오른쪽과 허벅지 오른쪽의 짙은 면(머리끝·꼬리 뿌리)이 앞허벅지(노랑)에 들어 있었다. 수정 후: V는 몸통, 오른쪽 짙은 면은 뒷머리·꼬리, 다리는 색으로 앞뒤 구분.', [14, 76, 56, 115]],
+  ['kiss', '7. 매혹 키스 · 팔꿈치', '수정 전: 접힌 팔의 위팔(팔꿈치→어깨, 28~34칸 58~67줄)이 몸통에 들어가 팔이 아래팔에서 끊겼다. 수정 후: 손 → 손목 → 아래팔 → 팔꿈치 → 위팔이 하나로.', [8, 50, 40, 80]],
+  ['kiss', '8. 매혹 키스 · 가슴과 허리 팔', '수정 전: 가슴·어깨 윗면 피부(45~54칸)가 허리에 얹은 팔(노랑)에 붙어 있었다. 수정 후: 팔은 어깨(55칸)부터, 그 왼쪽은 몸통.', [36, 50, 72, 84]],
+]
+const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src })
+const out = document.getElementById('out')
+for (const [w, title, text, [x0, y0, x1, y1]] of items) {
+  const h3 = document.createElement('h3'); h3.textContent = title; out.append(h3)
+  const p = document.createElement('p'); p.textContent = text; out.append(p)
+  const row = document.createElement('div'); row.className = 'row'; out.append(row)
+  for (const [file, cap] of [[`succubus_src_${w}.png`, '원화'], [`succubus_partmap_${w}_before.png`, '수정 전'], [`succubus_partmap_${w}_edges.png`, '수정 후']]) {
+    const fig = document.createElement('figure'); const c = document.createElement('canvas')
+    c.width = (x1 - x0) * S * Z; c.height = (y1 - y0) * S * Z
+    const g = c.getContext('2d'); g.imageSmoothingEnabled = false
+    load(file + '?v=' + Date.now()).then((img) => g.drawImage(img, x0 * S, y0 * S, (x1 - x0) * S, (y1 - y0) * S, 0, 0, c.width, c.height))
+    const fc = document.createElement('figcaption'); fc.textContent = cap
+    fig.append(c, fc); row.append(fig)
+  }
+}
+</script></body></html>
