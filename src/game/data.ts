@@ -220,14 +220,21 @@ export const stage1: Stage = {
   ],
 }
 
-/** 2스테이지 (중간): 2026-12-11까지의 기본 편성. 유닛 풀에 성직자 추가, 7줄 */
+/*
+ * 2026-12-11 밸런스: 시뮬레이터의 좋은 전략(슬라임+고블린/임프 라인, 그 뒤 카드) 기준 승률을
+ * 1스테이지 대부분 승 → 2스테이지 절반 안팎 → 3스테이지 가끔 승의 계단으로 맞췄다 (전략 4종 × 시드 10).
+ * 1스테이지 39/40, 2스테이지 24/40, 3스테이지 7/40.
+ * 두 번째 검사 줄(4.8초 간격)이 가장 큰 변수다: 50초부터 내보내면 2스테이지가 1/40, 85초부터면 24/40.
+ */
+
+/** 2스테이지 (중간): 유닛 풀에 성직자 추가, 7줄. 두 번째 검사 줄은 1분 25초부터 */
 const normalWaves: EnemyWave[] = [
   { unit: 'swordsman', startMs: 4_000, intervalMs: 3_600 },
   { unit: 'shieldbearer', startMs: 18_000, intervalMs: 10_400 },
   { unit: 'archer', startMs: 30_000, intervalMs: 7_200 },
-  { unit: 'swordsman', startMs: 50_000, intervalMs: 4_800 },
   { unit: 'mage', startMs: 65_000, intervalMs: 12_800 },
-  // 1분 50초부터 총공세 (2026-12-03: 시점 앞당기고 물량 1.25배)
+  { unit: 'swordsman', startMs: 85_000, intervalMs: 4_800 },
+  // 1분 50초부터 총공세
   { unit: 'shieldbearer', startMs: 110_000, intervalMs: 8_000 },
   { unit: 'archer', startMs: 110_000, intervalMs: 5_600 },
 ]
@@ -239,15 +246,14 @@ export const stage2: Stage = {
   waves: normalWaves,
 }
 
-/** 3스테이지 (어려움): 중간 편성에 줄을 더한다. 성직자 40초·궁수 60초 추가 줄, 총공세에 검사 줄. 10줄 */
+/** 3스테이지 (어려움): 중간 편성에 성직자 1분 30초 두 번째 줄, 총공세에 검사 줄을 더한다. 9줄 */
 export const stage3: Stage = {
   name: '왕도 성벽',
   difficulty: '어려움',
   baseHealth: { monster: 1000, human: 6500 },
   waves: [
     ...normalWaves,
-    { unit: 'mage', startMs: 40_000, intervalMs: 12_800 },
-    { unit: 'archer', startMs: 60_000, intervalMs: 7_200 },
+    { unit: 'mage', startMs: 90_000, intervalMs: 12_800 },
     { unit: 'swordsman', startMs: 110_000, intervalMs: 4_800 },
   ],
 }
