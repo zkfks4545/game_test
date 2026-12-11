@@ -52,6 +52,7 @@ function thrust(
 export const goblinDef: RigDef<GoblinPart> = {
   name: 'goblin',
   label: '고블린',
+  scale: 0.85,
   palette: goblinPalette,
   rows: goblinRows,
   repairOutline: outline,

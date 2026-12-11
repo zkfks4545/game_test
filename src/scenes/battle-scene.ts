@@ -377,14 +377,16 @@ export class BattleScene extends Phaser.Scene {
           onComplete: () => trail.destroy(),
         })
       }
-      const mark = this.add.image(x - dir[event.side] * 3, y, `fx-${style.mark}`)
-        .setTint(style.mark === 'vampirePunchImpact' ? 0xffffff : color)
+      const thrust = style.mark === 'thrust'
+      const mark = this.add.image(x - dir[event.side] * (thrust ? 16 : 3), y, `fx-${style.mark}`)
+        .setTint(thrust || style.mark === 'vampirePunchImpact' ? 0xffffff : color)
         .setFlipX(event.side === 'human').setDepth(9_100)
-        .setAlpha(hit ? 1 : 0.45).setScale(style.heavy && !this.reducedMotion ? 1.15 : 0.85)
+        .setAlpha(hit ? 1 : 0.45).setScale(thrust ? 1 : style.heavy && !this.reducedMotion ? 1.15 : 0.85)
       this.tweens.add({
-        targets: mark, alpha: 0, duration: style.mark === 'vampirePunchImpact' ? 185 : 145,
+        targets: mark, alpha: 0, duration: thrust || style.mark === 'vampirePunchImpact' ? 185 : 145,
         onComplete: () => mark.destroy(),
       })
+      if (thrust && hit && !this.reducedMotion) this.impactRing(x, y, color, 0.8)
     } else if (!this.reducedMotion && projectile === 'orb') {
       this.orbBurst(x, y)
     } else if (!this.reducedMotion && projectile === 'charm') {
