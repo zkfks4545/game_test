@@ -6,8 +6,14 @@ import type { SheetAnims } from '../art/pixel.ts'
 import { Battle } from '../game/battle.ts'
 import { battleCards, spells } from '../game/spell-cards.ts'
 import type { BattleEvent, Unit } from '../game/battle.ts'
-import { stage1, unitStats, world } from '../game/data.ts'
-import type { Projectile, Side, UnitId } from '../game/data.ts'
+import { defaultDifficulty, difficulties, stages, unitStats, world } from '../game/data.ts'
+import type { DifficultyId, Projectile, Side, UnitId } from '../game/data.ts'
+
+/** 전투 씬 시작 정보: 몇 번째 스테이지(0부터)를 어떤 난이도로 하는지 */
+export interface BattleStart {
+  stage: number
+  difficulty: DifficultyId
+}
 import { BattleHud } from '../ui/battle-hud.ts'
 import { formatTime, getGameOptions, hideResult, showResult, showScreen } from '../ui/screens.ts'
 
@@ -67,15 +73,23 @@ export class BattleScene extends Phaser.Scene {
   private lastCritShakeAt = -Infinity
   private reducedMotion = false
   private aim?: { slot: number; x: number }
+  private stageIndex = 0
+  private difficultyId: DifficultyId = defaultDifficulty
 
   constructor() {
     super('battle')
   }
 
+  /** 타이틀·결과 화면에서 넘겨받는다. 없으면 1스테이지·기본 난이도 */
+  init(data: Partial<BattleStart>) {
+    this.stageIndex = Phaser.Math.Clamp(data.stage ?? 0, 0, stages.length - 1)
+    this.difficultyId = data.difficulty ?? defaultDifficulty
+  }
+
   create() {
     // 캔버스가 게임 좌표의 2배라서, 왼쪽 위를 기준으로 2배 확대해 게임 좌표 그대로 그린다
     this.cameras.main.setOrigin(0, 0).setZoom(CANVAS_SCALE)
-    this.battle = new Battle(stage1)
+    this.battle = new Battle(stages[this.stageIndex], Math.random, this.difficultyId)
     this.views = new Map()
     this.accumulator = 0
     const options = getGameOptions()
@@ -200,13 +214,20 @@ export class BattleScene extends Phaser.Scene {
     const fallen = this.bases[victory ? 'human' : 'monster']
     this.tweens.add({ targets: fallen, alpha: 0.35, y: fallen.y + 6, duration: 700 })
     for (let i = 0; i < 14; i++) this.puff(fallen.x + (victory ? 1 : -1) * Phaser.Math.Between(4, 60), fallen.y - Phaser.Math.Between(0, 80), 0xe8dcef)
+    const hasNext = victory && this.stageIndex < stages.length - 1
+    const here: BattleStart = { stage: this.stageIndex, difficulty: this.difficultyId }
     this.time.delayedCall(900, () => {
       showResult({
         victory,
         timeText: formatTime(this.battle.elapsedMs),
         mercsHired: this.battle.stats.mercsHired,
         killed: this.battle.stats.killed,
-        onRetry: () => this.scene.restart(),
+        stageText: `${this.stageIndex + 1}/${stages.length} ${this.battle.stage.name} · ${difficulties[this.difficultyId].name}`,
+        nextStageName: hasNext ? stages[this.stageIndex + 1].name : undefined,
+        allCleared: victory && !hasNext,
+        // 다시 하기는 같은 스테이지를 처음부터, 다음 스테이지는 같은 난이도로 이어서
+        onRetry: () => this.scene.restart(here),
+        onNext: hasNext ? () => this.scene.restart({ ...here, stage: this.stageIndex + 1 }) : undefined,
         onTitle: () => this.scene.start('title'),
       })
     })

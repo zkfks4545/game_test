@@ -923,6 +923,7 @@ kbd {
 #result-ui[data-outcome="victory"] h2 { color: var(--gold); }
 #result-ui[data-outcome="defeat"] h2 { color: #c0a0c8; }
 .result-box .summary { margin: calc(4 * var(--u)) 0 calc(8 * var(--u)); color: var(--ink-dim); }
+.result-box .stage-line { margin: calc(6 * var(--u)) 0 0; font-size: calc(6 * var(--u)); color: var(--ink-dim); }
 .result-box dl {
   display: grid;
   gap: calc(2 * var(--u));
