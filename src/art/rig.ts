@@ -81,8 +81,10 @@ export interface RigDef<P extends string> {
   /**
    * 가려진 자리를 파츠별로 이어 그려 메운다. 앞 파츠에 가려진 픽셀을 그 파츠의 가장 가까운 색으로 depth 칸까지 늘이고,
    * 프레임을 구울 때 메운 픽셀이 빈 공간에 드러나면 outline 색으로 테두리를 긋는다.
+   * partDepth 로 파츠별 깊이를 따로 줄 수 있다 (fill 에서 모양을 직접 그린 파츠는 0 으로 두어 더 번지지 않게).
+   * keepColors 의 색(귀걸이·장신구처럼 작은 포인트 색)은 늘이지 않는다 — 번지면 가려진 자리에 장신구 줄무늬가 생긴다.
    */
-  extendHidden?: { depth: number; outline: string }
+  extendHidden?: { depth: number; outline: string; partDepth?: Partial<Record<P, number>>; keepColors?: string[] }
   /** 회전·스케일 보간 시 1px 외곽선이 4x4 다수결에서 지워지거나 끊기지 않도록 보호·마감한다 */
   preserveOutline?: boolean
   /** 회전 샘플링에서 실루엣 가장자리의 1픽셀 외곽선만 지킨다 (preserveOutline 의 앞부분). 빈칸을 외곽선으로 메우는 마감은 하지 않아 선 굵기가 회전 없는 프레임과 같다 */
@@ -124,7 +126,7 @@ export class Rig<P extends string> {
       }
     }
     def.fill?.(this.layers, this.owner, this.w)
-    if (def.extendHidden) this.extendHidden(def.extendHidden.depth, def.extendHidden.outline)
+    if (def.extendHidden) this.extendHidden(def.extendHidden.depth, def.extendHidden.outline, def.extendHidden.partDepth, def.extendHidden.keepColors)
     this.filled = Object.fromEntries(def.order.map((p) => {
       const mark = new Uint8Array(this.w * this.h)
       this.layers[p].forEach((c, i) => { if (c && this.owner[i] !== p) mark[i] = 1 })
@@ -136,13 +138,14 @@ export class Rig<P extends string> {
    * 파츠별 이어 그리기: 앞 파츠에 가려진 픽셀을, 이웃한 자기 파츠 픽셀의 색(외곽선 제외)으로 한 칸씩 늘인다.
    * 단색 사각형 대신 원래 음영과 결이 이어지므로, 앞 파츠가 비켜나도 덜 어색하다.
    */
-  private extendHidden(depth: number, outline: string) {
+  private extendHidden(depth: number, outline: string, partDepth?: Partial<Record<P, number>>, keepColors: string[] = []) {
     const { w, h, def } = this
+    const keep = new Set(keepColors)
     const rank = new Map(def.order.map((p, i) => [p, i]))
     for (const part of def.order) {
       const layer = this.layers[part]
       const mine = rank.get(part)!
-      for (let step = 0; step < depth; step++) {
+      for (let step = 0; step < (partDepth?.[part] ?? depth); step++) {
         const add: [number, string][] = []
         for (let y = 0; y < h; y++) {
           for (let x = 0; x < w; x++) {
@@ -157,7 +160,7 @@ export class Rig<P extends string> {
               const yy = y + oy
               if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue
               const c = layer[yy * w + xx]
-              if (c && c !== outline) counts.set(c, (counts.get(c) ?? 0) + 1)
+              if (c && c !== outline && !keep.has(c)) counts.set(c, (counts.get(c) ?? 0) + 1)
             }
             let best: string | null = null
             let n = 0
