@@ -417,8 +417,10 @@ export function buildUnitSheets(): Record<UnitId, Sheet> {
   // 슬라임·고블린: 시안을 파츠로 분해한 리그에서 굽는다 (slime-rig.ts, goblin-rig.ts)
   sheets.slime = slimeRig.buildSheet()
   sheets.goblin = goblinRig.buildSheet()
-  // 서큐버스: 반측면 시안을 고해상도(90x133)로 복원해 0.5배로 그린다 (succubus-rig.ts)
-  sheets.succubus = succubusRig.buildSheet()
+  // 서큐버스: 대기 원화(90x133)와 걷기·매혹 키스 키포즈를 리그로 이어 0.5배로 그린다 (succubus-rig.ts)
+  const succubus = succubusRig.buildSheet()
+  succubus.anims.attackMs = succubusRig.animation('attack').frameMs
+  sheets.succubus = succubus
   sheets.swordsman = humanWarriorRig.buildSheet()
   const werecat = werecatRig.buildSheet()
   werecat.anims.attackMs = werecatRig.animation('attack').frameMs
