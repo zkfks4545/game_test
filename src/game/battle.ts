@@ -60,6 +60,8 @@ export interface LineState {
   /** productionLines 인덱스 */
   line: number
   nextAt: number
+  /** 생산할 차례인데 골드가 모자라 대기 중 */
+  waiting?: boolean
 }
 
 export type BattleEvent =
@@ -154,32 +156,30 @@ export class Battle {
     return this.lines.some((state) => state.line === line)
   }
 
+  /** 가동은 무료. 비용은 유닛이 생산될 때마다 낸다. 가동 슬롯(economy.maxLines)만 제한한다. */
   canBuildLine(line: number) {
     return this.status === 'fighting'
       && !this.isLineBuilt(line)
       && this.lines.length < economy.maxLines
-      && this.gold >= productionLines[line].cost
   }
 
   buildLine(line: number) {
     if (!this.canBuildLine(line)) return false
-    this.gold -= productionLines[line].cost
-    // 첫 병력은 바로 나와서 구축이 체감되게 한다.
+    // 첫 병력은 바로 나와서 가동이 체감되게 한다.
     this.lines.push({ line, nextAt: this.elapsedMs + 400 })
     return true
   }
 
-  /** 가동 중인 생산라인을 취소해 슬롯을 비운다. 구축 비용의 50%를 돌려받는다 (다시 구축하면 비용이 또 든다, 슬라임은 0). */
+  /** 가동 중인 생산라인을 멈춰 슬롯을 비운다. 다시 켜면 처음부터 생산 타이머가 돈다. */
   cancelLine(line: number) {
     if (this.status !== 'fighting') return false
     const index = this.lines.findIndex((state) => state.line === line)
     if (index < 0) return false
     this.lines.splice(index, 1)
-    this.gold += Math.floor(productionLines[line].cost * economy.lineRefund)
     return true
   }
 
-  /** 플레이어 입력: 가동 중이면 취소, 아니면 구축 */
+  /** 플레이어 입력: 가동 중이면 정지, 아니면 가동 */
   toggleLine(line: number) {
     return this.isLineBuilt(line) ? this.cancelLine(line) : this.buildLine(line)
   }
@@ -216,9 +216,18 @@ export class Battle {
     this.gold += economy.goldPerSecond * dt / 1000
 
     for (const state of this.lines) {
+      // 생산할 때마다 골드를 낸다. 모자라면 골드가 모일 때까지 그 라인의 생산이 대기한다 (한꺼번에 몰아서 나오지 않는다).
+      const line = productionLines[state.line]
+      state.waiting = false
       while (state.nextAt <= this.elapsedMs) {
-        this.spawn(productionLines[state.line].unit)
-        state.nextAt += productionLines[state.line].intervalMs
+        if (this.gold < line.cost) {
+          state.nextAt = this.elapsedMs
+          state.waiting = true
+          break
+        }
+        this.gold -= line.cost
+        this.spawn(line.unit)
+        state.nextAt += line.intervalMs
       }
     }
     for (const wave of this.waves) {

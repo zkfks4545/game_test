@@ -143,11 +143,10 @@ export const combat = {
 
 export const economy = {
   startGold: 100,
-  goldPerSecond: 8,
-  /** 동시에 가동 가능한 생산라인 수 (기본 라인 포함) */
+  /** 2026-12-11: 생산 1회 비용 도입에 맞춰 8 → 20 (설계 문서 검토 범위 16~24의 중간값, 검증용) */
+  goldPerSecond: 20,
+  /** 동시에 가동 가능한 생산라인 수 (기본 라인 포함). 증설은 로그라이크 보상으로 늘릴 예정 */
   maxLines: 2,
-  /** 생산라인을 취소할 때 돌려받는 구축 비용 비율 */
-  lineRefund: 0.5,
   /** 전투 시작 시 무료로 가동되는 기본 생산라인 */
   defaultLines: ['slime'] as UnitId[],
 }
@@ -159,14 +158,14 @@ export interface ProductionLine {
 }
 
 /**
- * 생산라인 후보. 구축은 1회 비용, 이후 생산은 무료. 중복 구축은 없음.
- * 가동 중인 라인을 다시 누르면 취소되고 슬롯이 빈다. 구축 비용의 50%를 돌려받는다(economy.lineRefund). 다시 구축하면 비용이 또 든다 (슬라임은 0).
+ * 생산라인 후보. cost 는 유닛 1기를 생산할 때마다 내는 골드 (2026-12-11, docs/roguelite-design.md 2.2).
+ * 가동·정지는 무료이고 economy.maxLines 슬롯만 제한한다. 골드가 모자라면 그 라인의 생산이 대기한다.
  */
 export const productionLines: ProductionLine[] = [
-  { unit: 'slime', cost: 0, intervalMs: 1500 },
-  { unit: 'goblin', cost: 100, intervalMs: 3000 },
-  { unit: 'mimic', cost: 150, intervalMs: 4700 },
-  { unit: 'imp', cost: 125, intervalMs: 3000 },
+  { unit: 'slime', cost: 10, intervalMs: 1500 },
+  { unit: 'goblin', cost: 30, intervalMs: 3000 },
+  { unit: 'mimic', cost: 50, intervalMs: 4700 },
+  { unit: 'imp', cost: 40, intervalMs: 3000 },
 ]
 
 export interface MercCard {

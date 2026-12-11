@@ -41,13 +41,11 @@ export class BattleHud {
       button.innerHTML = `
         <kbd>${lineKeys[i]}</kbd>
         <img alt="${stats.name}" src="${portraits[line.unit]}">
-        <span class="cost">${isDefault ? '기본' : line.cost}</span>
+        <span class="cost">${line.cost}</span>
         <span class="state"></span>
         <span class="progress"><i></i></span>`
-      button.title = (isDefault
-        ? `${stats.name} 기본 생산라인 — ${line.intervalMs / 1000}초마다 1기 자동 생산`
-        : `${stats.name} 생산라인 구축 (${line.cost}) — ${line.intervalMs / 1000}초마다 1기 자동 생산`)
-        + (line.cost > 0 ? `\n가동 중에 다시 누르면 취소하고 ${Math.floor(line.cost * economy.lineRefund)}을 돌려받는다. 다시 구축하면 ${line.cost}이 든다` : '\n가동 중에 다시 누르면 취소 (다시 구축은 무료)')
+      button.title = `${stats.name} 생산라인${isDefault ? ' (기본 가동)' : ''} — ${line.intervalMs / 1000}초마다 1기 생산, 1기당 ${line.cost}골드`
+        + '\n누르면 가동/정지 (무료). 골드가 모자라면 모일 때까지 생산을 기다린다'
       button.onclick = () => handlers.buildLine(i)
       lineBox.append(button)
       this.lineButtons.push(button)
@@ -101,9 +99,9 @@ export class BattleHud {
       const state = battle.lines.find((s) => s.line === i)
       const isDefault = economy.defaultLines.includes(line.unit)
       const full = battle.lines.length >= economy.maxLines
-      const mode = state ? 'built' : full ? 'locked' : battle.gold >= line.cost ? 'ready' : 'poor'
+      const mode = state ? 'built' : full ? 'locked' : 'ready'
       this.attr(`line-${i}`, button, mode)
-      this.text(`line-state-${i}`, button.querySelector('.state')!, state ? (isDefault ? '기본 가동' : '가동 중') : full ? '슬롯 없음' : '')
+      this.text(`line-state-${i}`, button.querySelector('.state')!, state ? (state.waiting ? '골드 대기' : isDefault ? '기본 가동' : '가동 중') : full ? '슬롯 없음' : '')
       button.disabled = mode === 'locked'
       if (state) {
         const progress = 1 - (state.nextAt - battle.elapsedMs) / line.intervalMs
