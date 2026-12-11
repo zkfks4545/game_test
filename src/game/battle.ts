@@ -48,6 +48,10 @@ export interface Unit {
   moving: boolean
   /** 마지막 치명타 이후 치명타가 안 나온 공격 수 (의사 랜덤 확률용) */
   critMisses: number
+  /** 지속 피해(마녀 저주 등): 끝나는 시각, 다음 틱 시각, 틱당 피해 */
+  dotUntil: number
+  dotNextAt: number
+  dotDamage: number
 }
 
 export interface Base {
@@ -303,6 +307,17 @@ export class Battle {
     this.mistZones = this.mistZones.filter((zone) => zone.until > this.elapsedMs + 1e-6)
   }
 
+  /** 지속 피해: 걸린 뒤 1초마다 한 번씩, 끝나는 시각까지 피해를 준다. */
+  private resolveDots() {
+    for (const unit of this.units) {
+      while (unit.health > 0 && unit.dotNextAt <= this.elapsedMs + 1e-6 && unit.dotNextAt <= unit.dotUntil + 1e-6) {
+        unit.health = Math.max(0, unit.health - unit.dotDamage)
+        unit.hitAt = this.elapsedMs
+        unit.dotNextAt += 1000
+      }
+    }
+  }
+
   drainEvents() {
     const events = this.events
     this.events = []
@@ -318,6 +333,7 @@ export class Battle {
     this.elapsedMs += dt
     this.gold += economy.goldPerSecond * (dt + assaultMs * (spellModifiers.assaultGold - 1)) / 1000
     this.resolveSpells()
+    this.resolveDots()
 
     for (const state of this.lines) {
       state.nextAt -= assaultMs * (spellModifiers.assaultProduction - 1)
@@ -509,6 +525,12 @@ export class Battle {
         victim.health -= damage
         victim.hitAt = this.elapsedMs
         if (hit.stats.stunMs) victim.stunUntil = Math.max(victim.stunUntil, this.elapsedMs + hit.stats.stunMs)
+        if (hit.stats.dot && victim.health > 0) {
+          // 중첩하지 않고 지속시간만 갱신한다. 이미 걸려 있으면 틱 주기는 그대로 둔다.
+          if (victim.dotUntil <= this.elapsedMs) victim.dotNextAt = this.elapsedMs + 1000
+          victim.dotUntil = this.elapsedMs + hit.stats.dot.durationMs
+          victim.dotDamage = hit.stats.dot.damagePerSecond
+        }
       }
 
       if (dealt > 0 && hit.attackerSide === 'monster' && hit.attacker.health > 0 && this.insideMist(hit.attacker, 'bloodMist')) {
@@ -596,6 +618,9 @@ export class Battle {
       stunUntil: -Infinity,
       moving: false,
       critMisses: 0,
+      dotUntil: -Infinity,
+      dotNextAt: Infinity,
+      dotDamage: 0,
     }
     this.units.push(unit)
     this.stats.spawned++
