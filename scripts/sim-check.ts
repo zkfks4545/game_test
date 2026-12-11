@@ -1,9 +1,19 @@
 // 브라우저 없이 전투를 돌려 밸런스를 대략 확인한다.
-// 실행: node scripts/sim-check.ts  (Node 22.18+ 의 타입 제거 기능 사용)
+// 실행: node scripts/sim-check.ts [스테이지 1~3] [easy|normal|hard]  (Node 22.18+ 의 타입 제거 기능 사용)
+//   예: node scripts/sim-check.ts 2 hard   → 2스테이지를 어려움으로. 생략하면 1스테이지·중간
 import { Battle } from '../src/game/battle.ts'
-import { productionLines, stage1 } from '../src/game/data.ts'
+import { difficulties, productionLines, stages } from '../src/game/data.ts'
 import { battleCards } from '../src/game/spell-cards.ts'
-import type { UnitId } from '../src/game/data.ts'
+import type { DifficultyId, UnitId } from '../src/game/data.ts'
+
+const stageArg = Number(process.argv[2] ?? 1)
+const difficultyArg = (process.argv[3] ?? 'normal') as DifficultyId
+if (!(stageArg >= 1 && stageArg <= stages.length) || !(difficultyArg in difficulties)) {
+  console.error(`사용법: node scripts/sim-check.ts [1~${stages.length}] [easy|normal|hard]`)
+  process.exit(1)
+}
+const stage = stages[stageArg - 1]
+console.log(`── ${stageArg}/${stages.length} ${stage.name} · ${difficulties[difficultyArg].name} ──`)
 
 type Strategy = (battle: Battle) => void
 
@@ -66,7 +76,7 @@ const limitMs = 8 * 60_000
 
 for (const [name, strategy] of Object.entries(strategies)) {
   const results = seeds.map((seed) => {
-    const battle = new Battle(stage1, seeded(seed))
+    const battle = new Battle(stage, seeded(seed), difficultyArg)
     while (battle.status === 'fighting' && battle.elapsedMs < limitMs) {
       strategy(battle)
       battle.step()

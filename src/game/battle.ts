@@ -1,8 +1,8 @@
 // 전투 시뮬레이션. 렌더링과 분리되어 있어 브라우저 없이도 돌릴 수 있다.
 import {
-  combat, economy, handSize, productionLines, unitStats, world,
+  combat, defaultDifficulty, difficulties, economy, handSize, productionLines, unitStats, world,
 } from './data.ts'
-import type { Projectile, Side, Stage, UnitId, UnitStats } from './data.ts'
+import type { Difficulty, DifficultyId, Projectile, Side, Stage, UnitId, UnitStats } from './data.ts'
 import { battleCards, spellModifiers, spells } from './spell-cards.ts'
 import type { MistId, SpellId } from './spell-cards.ts'
 
@@ -40,6 +40,8 @@ export interface Unit {
   /** 0 = 맨 앞줄. 깊이감용, 전투에는 영향 없음. */
   lane: number
   health: number
+  /** 난이도 배율이 반영된 최대 체력 (인간 유닛은 unitStats 값과 다를 수 있다) */
+  maxHealth: number
   radius: number
   nextAttackAt: number
   attackAt: number
@@ -150,16 +152,26 @@ export class Battle {
   private pending: PendingHit[] = []
   private readonly waves
   readonly stage: Stage
+  readonly difficultyId: DifficultyId
+  private readonly difficulty: Difficulty
   private readonly random: () => number
 
-  constructor(stage: Stage, random: () => number = Math.random) {
+  constructor(stage: Stage, random: () => number = Math.random, difficultyId: DifficultyId = defaultDifficulty) {
     this.stage = stage
     this.random = random
+    this.difficultyId = difficultyId
+    this.difficulty = difficulties[difficultyId]
+    const humanBase = Math.round(stage.baseHealth.human * this.difficulty.humanBaseHealth)
     this.bases = {
       monster: { side: 'monster', x: world.baseX.monster, health: stage.baseHealth.monster, maxHealth: stage.baseHealth.monster, hitAt: -Infinity },
-      human: { side: 'human', x: world.baseX.human, health: stage.baseHealth.human, maxHealth: stage.baseHealth.human, hitAt: -Infinity },
+      human: { side: 'human', x: world.baseX.human, health: humanBase, maxHealth: humanBase, hitAt: -Infinity },
     }
-    this.waves = stage.waves.map((wave) => ({ ...wave, nextAt: wave.startMs }))
+    // 난이도: 인간 유닛 생산 간격에 배율을 건다 (첫 등장 시각은 그대로)
+    this.waves = stage.waves.map((wave) => ({
+      ...wave,
+      intervalMs: wave.intervalMs * this.difficulty.enemySpawnInterval,
+      nextAt: wave.startMs,
+    }))
     for (const unit of economy.defaultLines) {
       const line = productionLines.findIndex((candidate) => candidate.unit === unit)
       if (line >= 0 && !this.isLineBuilt(line) && this.lines.length < economy.maxLines) {
@@ -486,6 +498,7 @@ export class Battle {
         && this.insideMist(hit.attacker, 'curseMist')
       const damage = hit.stats.damage * (crit ? combat.critMultiplier : 1)
         * (weakened ? spellModifiers.curseDamage : 1)
+        * (hit.attackerSide === 'human' && hit.stats.projectile !== 'heal' ? this.difficulty.enemyDamage : 1)
       const victims: Unit[] = []
       if (hit.stats.projectile === 'heal') {
         // 시전할 때 고른 대상(최대 healTargets명)에게 회복량을 똑같이 나눠 준다. 그사이 죽은 대상 몫은 사라진다.
@@ -494,7 +507,7 @@ export class Battle {
         for (const id of ids) {
           const unit = this.units.find((u) => u.id === id && u.health > 0)
           if (!unit) continue
-          const maxHp = unitStats[unit.type].maxHealth
+          const maxHp = unit.maxHealth
           unit.health = Math.min(maxHp, unit.health + share)
           victims.push(unit)
         }
@@ -534,7 +547,7 @@ export class Battle {
       }
 
       if (dealt > 0 && hit.attackerSide === 'monster' && hit.attacker.health > 0 && this.insideMist(hit.attacker, 'bloodMist')) {
-        hit.attacker.health = Math.min(hit.stats.maxHealth, hit.attacker.health + dealt * spellModifiers.bloodLifesteal)
+        hit.attacker.health = Math.min(hit.attacker.maxHealth, hit.attacker.health + dealt * spellModifiers.bloodLifesteal)
       }
 
       const base = this.bases[enemySide]
@@ -561,7 +574,7 @@ export class Battle {
   private findHealTargets(unit: Unit, stats: UnitStats): Unit[] {
     const candidates: { unit: Unit; ratio: number }[] = []
     for (const other of this.units) {
-      const maxHp = unitStats[other.type].maxHealth
+      const maxHp = other.maxHealth
       if (other.side !== unit.side || other.id === unit.id || other.health <= 0 || other.health >= maxHp) continue
       if (allyGap(unit, other) > stats.range) continue
       candidates.push({ unit: other, ratio: other.health / maxHp })
@@ -574,7 +587,7 @@ export class Battle {
     let best: Unit | undefined
     let bestRatio = 1
     for (const other of this.units) {
-      const maxHp = unitStats[other.type].maxHealth
+      const maxHp = other.maxHealth
       if (other.side !== unit.side || other.id === unit.id || other.health <= 0 || other.health >= maxHp) continue
       const ratio = other.health / maxHp
       if (ratio < bestRatio) {
@@ -604,13 +617,16 @@ export class Battle {
   private spawn(type: UnitId) {
     const stats = unitStats[type]
     const side = stats.side
+    // 난이도: 인간 유닛만 체력에 배율을 건다
+    const maxHealth = Math.round(stats.maxHealth * (side === 'human' ? this.difficulty.enemyHealth : 1))
     const unit: Unit = {
       id: this.nextId++,
       type,
       side,
       x: this.bases[side].x + direction[side] * (stats.radius + 2),
       lane: Math.floor(this.random() * world.laneDepth),
-      health: stats.maxHealth,
+      health: maxHealth,
+      maxHealth,
       radius: stats.radius,
       nextAttackAt: 0,
       attackAt: -Infinity,

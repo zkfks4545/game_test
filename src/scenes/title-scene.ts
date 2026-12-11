@@ -13,7 +13,8 @@ export class TitleScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor('#140a1c')
 
     showScreen('title', {
-      onStart: () => this.scene.start('battle'),
+      // 새 전투는 항상 1스테이지부터, 고른 난이도로
+      onStart: (difficulty) => this.scene.start('battle', { stage: 0, difficulty }),
       menuButtons: getArt().menuButtons,
     })
   }

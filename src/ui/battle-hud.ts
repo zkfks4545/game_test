@@ -1,6 +1,6 @@
 // 전투 화면 HTML UI: 기지 체력, 시간, 자원, 생산라인, 용병 손패
 import { getArt } from '../art/library.ts'
-import { economy, productionLines, unitStats } from '../game/data.ts'
+import { difficulties, economy, productionLines, stages, unitStats } from '../game/data.ts'
 import { battleCards, spells } from '../game/spell-cards.ts'
 import { spellPortraits } from '../art/spell-portraits.ts'
 import type { Battle } from '../game/battle.ts'
@@ -29,7 +29,8 @@ export class BattleHud {
 
   constructor(battle: Battle, handlers: HudHandlers) {
     const { portraits } = getArt()
-    $('#stage-name').textContent = battle.stage.name
+    const stageNo = stages.indexOf(battle.stage) + 1
+    $('#stage-name').textContent = `${stageNo > 0 ? `${stageNo}/${stages.length} ` : ''}${battle.stage.name} · ${difficulties[battle.difficultyId].name}`
     $('#gold-rate').textContent = `+${economy.goldPerSecond}/초`
 
     const lineBox = $('#line-slots')

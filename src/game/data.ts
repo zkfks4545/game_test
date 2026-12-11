@@ -215,3 +215,64 @@ export const stage1: Stage = {
     { unit: 'archer', startMs: 110_000, intervalMs: 5_600 },
   ],
 }
+
+/** 2스테이지: 1스테이지보다 적이 일찍, 촘촘하게 나오고 성직자가 빨리 합류한다. 기지 체력 6500 → 8000 */
+export const stage2: Stage = {
+  name: '수비대 요새',
+  baseHealth: { monster: 1000, human: 8000 },
+  waves: [
+    { unit: 'swordsman', startMs: 3_000, intervalMs: 3_200 },
+    { unit: 'shieldbearer', startMs: 12_000, intervalMs: 9_000 },
+    { unit: 'archer', startMs: 20_000, intervalMs: 6_400 },
+    { unit: 'mage', startMs: 40_000, intervalMs: 11_000 },
+    { unit: 'swordsman', startMs: 45_000, intervalMs: 4_200 },
+    // 1분 35초부터 총공세
+    { unit: 'shieldbearer', startMs: 95_000, intervalMs: 7_000 },
+    { unit: 'archer', startMs: 95_000, intervalMs: 5_000 },
+  ],
+}
+
+/** 3스테이지(마지막): 궁수·성직자 줄이 하나씩 더 붙고 총공세가 1분 20초부터. 기지 체력 10000 */
+export const stage3: Stage = {
+  name: '왕도 성벽',
+  baseHealth: { monster: 1000, human: 10000 },
+  waves: [
+    { unit: 'swordsman', startMs: 3_000, intervalMs: 2_900 },
+    { unit: 'shieldbearer', startMs: 9_000, intervalMs: 8_000 },
+    { unit: 'archer', startMs: 15_000, intervalMs: 5_800 },
+    { unit: 'mage', startMs: 30_000, intervalMs: 9_500 },
+    { unit: 'archer', startMs: 40_000, intervalMs: 7_000 },
+    { unit: 'swordsman', startMs: 40_000, intervalMs: 3_800 },
+    // 1분 20초부터 총공세, 1분 40초에 성직자 증원
+    { unit: 'shieldbearer', startMs: 80_000, intervalMs: 6_200 },
+    { unit: 'archer', startMs: 80_000, intervalMs: 4_600 },
+    { unit: 'mage', startMs: 100_000, intervalMs: 9_000 },
+  ],
+}
+
+/** 순서대로 깨는 스테이지. 이기면 다음 스테이지로, 마지막을 깨면 전체 클리어 */
+export const stages: Stage[] = [stage1, stage2, stage3]
+
+export type DifficultyId = 'easy' | 'normal' | 'hard'
+
+/** 인간 진영에 거는 배율. 중간(normal)은 모두 1배로, 2026-12-11 기준 밸런스 그대로다. */
+export interface Difficulty {
+  name: string
+  /** 인간 유닛 체력 배율 */
+  enemyHealth: number
+  /** 인간 유닛 공격 피해 배율 (성직자 회복은 제외) */
+  enemyDamage: number
+  /** 인간 유닛 생산 간격 배율. 1보다 작으면 더 자주 나온다 */
+  enemySpawnInterval: number
+  /** 인간 기지 체력 배율 */
+  humanBaseHealth: number
+}
+
+export const difficulties: Record<DifficultyId, Difficulty> = {
+  easy: { name: '쉬움', enemyHealth: 0.8, enemyDamage: 0.8, enemySpawnInterval: 1.2, humanBaseHealth: 0.85 },
+  normal: { name: '중간', enemyHealth: 1, enemyDamage: 1, enemySpawnInterval: 1, humanBaseHealth: 1 },
+  hard: { name: '어려움', enemyHealth: 1.25, enemyDamage: 1.2, enemySpawnInterval: 0.85, humanBaseHealth: 1.15 },
+}
+
+export const difficultyOrder: DifficultyId[] = ['easy', 'normal', 'hard']
+export const defaultDifficulty: DifficultyId = 'normal'
