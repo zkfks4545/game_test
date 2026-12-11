@@ -215,3 +215,27 @@ export const stage1: Stage = {
     { unit: 'archer', startMs: 110_000, intervalMs: 5_600 },
   ],
 }
+
+export type DifficultyId = 'easy' | 'normal' | 'hard'
+
+/** 인간 진영에 거는 배율. 중간(normal)은 모두 1배로, 2026-12-11 기준 밸런스 그대로다. */
+export interface Difficulty {
+  name: string
+  /** 인간 유닛 체력 배율 */
+  enemyHealth: number
+  /** 인간 유닛 공격 피해 배율 (성직자 회복은 제외) */
+  enemyDamage: number
+  /** 인간 유닛 생산 간격 배율. 1보다 작으면 더 자주 나온다 */
+  enemySpawnInterval: number
+  /** 인간 기지 체력 배율 */
+  humanBaseHealth: number
+}
+
+export const difficulties: Record<DifficultyId, Difficulty> = {
+  easy: { name: '쉬움', enemyHealth: 0.8, enemyDamage: 0.8, enemySpawnInterval: 1.2, humanBaseHealth: 0.85 },
+  normal: { name: '중간', enemyHealth: 1, enemyDamage: 1, enemySpawnInterval: 1, humanBaseHealth: 1 },
+  hard: { name: '어려움', enemyHealth: 1.25, enemyDamage: 1.2, enemySpawnInterval: 0.85, humanBaseHealth: 1.15 },
+}
+
+export const difficultyOrder: DifficultyId[] = ['easy', 'normal', 'hard']
+export const defaultDifficulty: DifficultyId = 'normal'

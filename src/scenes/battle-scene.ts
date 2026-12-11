@@ -384,12 +384,12 @@ export class BattleScene extends Phaser.Scene {
       else sprite.clearTint()
 
       const top = sprite.y - view.height + 6
-      if (unit.health < stats.maxHealth) {
+      if (unit.health < unit.maxHealth) {
         const w = 16
         const x = Math.round(unit.x) - w / 2
         this.bars.fillStyle(0x1b1020).fillRect(x - 1, top - 1, w + 2, 4)
         this.bars.fillStyle(unit.side === 'monster' ? 0x7be08a : 0xe05a4a)
-          .fillRect(x, top, Math.max(1, Math.round(w * unit.health / stats.maxHealth)), 2)
+          .fillRect(x, top, Math.max(1, Math.round(w * unit.health / unit.maxHealth)), 2)
       }
       if (stunned) {
         const t = Math.floor(elapsed / 120) % 3
