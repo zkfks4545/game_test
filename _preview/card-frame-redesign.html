@@ -478,7 +478,10 @@
       button.addEventListener('click', () => layoutHand(count))
       document.querySelector('#hand-size').append(button)
     }
-    const initialCount = Number(new URLSearchParams(location.search).get('hand')) || 3
+    const rawHandCount = Number(new URLSearchParams(location.search).get('hand'))
+    const initialCount = Number.isFinite(rawHandCount) && rawHandCount > 0
+      ? Math.min(handSlots.length, Math.max(3, Math.round(rawHandCount)))
+      : 3
     layoutHand(initialCount)
     document.querySelector('#mercenaries').append(...mercenaries.map(card => createCard(card)))
     document.querySelector('#magic').append(...magic.map(card => createCard(card)))
