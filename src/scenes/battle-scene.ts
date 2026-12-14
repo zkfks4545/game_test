@@ -1,7 +1,8 @@
 import Phaser from 'phaser'
 import { getArt, unitKey } from '../art/library.ts'
 import { BASE_DRAW_SCALE } from '../art/bases.ts'
-import { CANVAS_SCALE } from '../art/pixel.ts'
+import { paintRegion } from '../art/regions.ts'
+import { CANVAS_SCALE, sheetFrom } from '../art/pixel.ts'
 import type { SheetAnims } from '../art/pixel.ts'
 import { Battle } from '../game/battle.ts'
 import { battleCards, spells } from '../game/spell-cards.ts'
@@ -108,7 +109,12 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.timeScale = this.speed
     this.time.timeScale = this.speed
 
-    this.add.image(0, 0, 'bg-battle').setOrigin(0)
+    const { region } = this.battle.stage
+    const background = `bg-${region}`
+    if (!this.textures.exists(background)) {
+      this.textures.addCanvas(background, sheetFrom([paintRegion(region)]).canvas)
+    }
+    this.add.image(0, 0, background).setOrigin(0)
     // 기지 바닥: 가고일 그림자와 본체 사이(비행 높이 13px)의 30%만큼 띄운다
     const groundY = world.groundY + 4
     const baseY = groundY - Math.round(13 * 0.3)

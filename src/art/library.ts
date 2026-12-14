@@ -6,7 +6,6 @@ import gargoyleCardUrl from '../assets/gargoyle-card.png'
 import gargoyleFlightUrl from '../assets/gargoyle-flight.png'
 import {
   buildUnitSheets, drawEffects,
-  paintBattleBackground,
 } from './sprites.ts'
 import { drawHumanBaseArt, drawMonsterBaseArt } from './bases.ts'
 import { buildGargoyleSheet } from './gargoyle-rig.ts'
@@ -18,7 +17,7 @@ import { archerRig } from './archer-rig.ts'
 import { clericRig } from './cleric-rig.ts'
 import { buildDemonQueenSheet, buildMimicSheet } from './frame-sheets.ts'
 import { buildMenuButtonUrls } from './title-art.ts'
-import { units, world } from '../game/data.ts'
+import { units } from '../game/data.ts'
 import type { UnitId } from '../game/data.ts'
 
 export interface Art {
@@ -81,7 +80,6 @@ export async function initArt(): Promise<Art> {
   for (const id of Object.keys(units) as UnitId[]) portraits[id] = id === 'gargoyle' ? gargoyleCardUrl : portrait(unitSheets[id], id === 'witch' && witchCodex ? [31, 25, 36] : mercPortraitCrops[id])
 
   const canvases: Record<string, HTMLCanvasElement> = {
-    'bg-battle': paintBattleBackground(world.width, world.height, world.groundY),
     'base-monster': sheetFrom([drawMonsterBaseArt()]).canvas,
     'base-human': sheetFrom([drawHumanBaseArt()]).canvas,
   }

@@ -215,21 +215,24 @@ export interface EnemyWave {
   untilMs?: number
 }
 /**
- * 스테이지가 곧 난이도다: 1스테이지 쉬움 → 2스테이지 중간 → 3스테이지 어려움.
+ * 진군로 6개 지역을 한 전투씩 진행한다.
  * 난이도는 유닛 스펙(체력·공격력)이나 기지 체력이 아니라, 인간 진영의 유닛 풀(나오는 종류)과 생산량(줄 수)으로만 조절한다.
  * 같은 종류의 줄은 스테이지가 달라도 생산 간격이 같고, 기지 체력도 모두 같다.
  */
+export type Region = 'citadel' | 'border' | 'outpost' | 'village' | 'road' | 'palace'
+
 export interface Stage {
+  region: Region
   name: string
   /** 화면에 보여 줄 난이도 이름 */
-  difficulty: '쉬움' | '중간' | '어려움'
+  difficulty: '쉬움' | '중간' | '도전' | '어려움' | '매우 어려움' | '지옥'
   baseHealth: Record<Side, number>
   waves: EnemyWave[]
 }
 
 /** 1스테이지 (쉬움): 유닛 풀 검사·방패병·궁수, 4줄. 성직자 없음, 총공세는 궁수 한 줄 */
 export const stage1: Stage = {
-  name: '국경 초소',
+  region: 'citadel', name: '마왕성 인근',
   difficulty: '쉬움',
   baseHealth: { monster: 1000, human: 6500 },
   waves: [
@@ -245,6 +248,8 @@ export const stage1: Stage = {
  * 1스테이지 대부분 승 → 2스테이지 절반 안팎 → 3스테이지 가끔 승의 계단으로 맞췄다 (전략 4종 × 시드 10).
  * 1스테이지 39/40, 2스테이지 24/40, 3스테이지 7/40.
  * 두 번째 검사 줄(4.8초 간격)이 가장 큰 변수다: 50초부터 내보내면 2스테이지가 1/40, 85초부터면 24/40.
+ * 2026-12-14: 기존 5개 스테이지 기준 기록. 현재 수치에서 "라인 → 카드" 전략 3종 × 시드 5 기준
+ * 3스테이지 10/15 → 4스테이지 5/15 → 5스테이지 4/15.
  */
 
 /** 2스테이지 (중간): 유닛 풀에 성직자 추가, 7줄. 두 번째 검사 줄은 1분 25초부터 */
@@ -260,23 +265,58 @@ const normalWaves: EnemyWave[] = [
 ]
 
 export const stage2: Stage = {
-  name: '수비대 요새',
+  region: 'border', name: '국경 전선',
   difficulty: '중간',
   baseHealth: { monster: 1000, human: 6500 },
   waves: normalWaves,
 }
 
-/** 3스테이지 (어려움): 중간 편성에 성직자 1분 30초 두 번째 줄, 총공세에 검사 줄을 더한다. 9줄 */
+/** 3스테이지: 90초부터 성직자 증원. 8줄 */
 export const stage3: Stage = {
-  name: '왕도 성벽',
-  difficulty: '어려움',
+  region: 'outpost', name: '전초기지',
+  difficulty: '도전',
   baseHealth: { monster: 1000, human: 6500 },
   waves: [
     ...normalWaves,
     { unit: 'mage', startMs: 90_000, intervalMs: 12_800 },
+  ],
+}
+
+/** 4스테이지: 총공세에 검사 증원. 9줄 */
+export const stage4: Stage = {
+  region: 'village', name: '마을 외곽',
+  difficulty: '어려움',
+  baseHealth: { monster: 1000, human: 6500 },
+  waves: [
+    ...stage3.waves,
     { unit: 'swordsman', startMs: 110_000, intervalMs: 4_800 },
   ],
 }
 
+/** 5스테이지 (매우 어려움): 어려움 편성에 방패병 전열과 궁수 줄을 앞당겨 더한다. 11줄 */
+export const stage5: Stage = {
+  region: 'road', name: '성 아래 가도',
+  difficulty: '매우 어려움',
+  baseHealth: { monster: 1000, human: 6500 },
+  waves: [
+    ...stage4.waves,
+    { unit: 'shieldbearer', startMs: 50_000, intervalMs: 10_400 },
+    { unit: 'archer', startMs: 75_000, intervalMs: 7_200 },
+  ],
+}
+
+/** 6스테이지 (지옥): 매우 어려움 편성에 초반 검사 줄과 세 번째 성직자 줄, 총공세 방패병을 더한다. 14줄 */
+export const stage6: Stage = {
+  region: 'palace', name: '왕궁 최후의 보루',
+  difficulty: '지옥',
+  baseHealth: { monster: 1000, human: 6500 },
+  waves: [
+    ...stage5.waves,
+    { unit: 'swordsman', startMs: 40_000, intervalMs: 4_800 },
+    { unit: 'mage', startMs: 120_000, intervalMs: 12_800 },
+    { unit: 'shieldbearer', startMs: 140_000, intervalMs: 8_000 },
+  ],
+}
+
 /** 순서대로 깨는 스테이지. 이기면 다음 스테이지로, 마지막을 깨면 전체 클리어 */
-export const stages: Stage[] = [stage1, stage2, stage3]
+export const stages: Stage[] = [stage1, stage2, stage3, stage4, stage5, stage6]
