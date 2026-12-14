@@ -5,6 +5,7 @@ import { CANVAS_SCALE } from '../art/pixel.ts'
 import type { SheetAnims } from '../art/pixel.ts'
 import { Battle } from '../game/battle.ts'
 import { battleCards, spells } from '../game/spell-cards.ts'
+import type { SpellId } from '../game/spell-cards.ts'
 import type { BattleEvent, Unit } from '../game/battle.ts'
 import { stages, unitStats, world } from '../game/data.ts'
 import type { Projectile, Side, UnitId } from '../game/data.ts'
@@ -54,6 +55,11 @@ interface UnitView {
   kickAt: number
   hitAt: number
   punchTarget?: Unit | 'base'
+  charmMark?: Phaser.GameObjects.Image
+  curseMark?: Phaser.GameObjects.Image
+  rageMark?: Phaser.GameObjects.Image
+  auraRing?: Phaser.GameObjects.Image
+  prevRampMaxed?: boolean
 }
 
 export class BattleScene extends Phaser.Scene {
@@ -70,6 +76,8 @@ export class BattleScene extends Phaser.Scene {
   private hitStopUntil = 0
   private lastHitStopAt = -Infinity
   private lastCritShakeAt = -Infinity
+  private lastMistEmitAt = -Infinity
+  private lastAssaultEmitAt = -Infinity
   private reducedMotion = false
   private aim?: { slot: number; x: number }
   private stageIndex = 0
@@ -280,6 +288,10 @@ export class BattleScene extends Phaser.Scene {
         const view = this.views.get(event.unit.id)
         if (!view) break
         this.views.delete(event.unit.id)
+        view.charmMark?.destroy()
+        view.curseMark?.destroy()
+        view.rageMark?.destroy()
+        view.auraRing?.destroy()
         const sprite = view.sprite
         sprite.setFrame(0).setTintFill(0xffffff)
         this.tweens.add({
@@ -291,10 +303,7 @@ export class BattleScene extends Phaser.Scene {
         break
       }
       case 'spellCast': {
-        const { color, radius } = spells[event.spell]
-        const y = this.contactY(null)
-        this.impactRing(event.x, y, color, radius === 0 ? 2.3 : radius / 12)
-        if (!this.reducedMotion) this.impactBits(event.x, y, color, 'fx-spark')
+        this.playSpellCastFx(event.spell, event.x)
         break
       }
       case 'spellHit': {
@@ -304,7 +313,37 @@ export class BattleScene extends Phaser.Scene {
           view.hitAt = this.battle.elapsedMs
           this.damageNumber(view.sprite.x, view.sprite.y - view.height + 4, event.damage)
           if (!this.reducedMotion && event.spell === 'arcaneBurst') {
-            this.impactRing(view.sprite.x, view.sprite.y - view.height / 2, spells.arcaneBurst.color, 1.25)
+            const hy = view.sprite.y - view.height / 2
+            if (event.echo) {
+              const nova = this.add.image(view.sprite.x, hy, 'fx-arcaneStar')
+                .setDepth(9_220).setBlendMode(Phaser.BlendModes.ADD).setScale(0.35)
+              this.tweens.add({ targets: nova, scale: 1.25, angle: 45, alpha: 0, duration: 280, ease: 'Quad.Out', onComplete: () => nova.destroy() })
+              this.impactRing(view.sprite.x, hy, 0xffd2ff, 1.55)
+              this.impactBits(view.sprite.x, hy, 0xf2b8ff, 'fx-spark')
+            } else {
+              this.impactRing(view.sprite.x, hy, spells.arcaneBurst.color, 1.2)
+            }
+          }
+        }
+        break
+      }
+      case 'goldGain': {
+        const gy = this.contactY(event.lane) - 10
+        const bonus = Boolean(event.bonus)
+        this.goldNumber(event.x, gy, event.amount, bonus)
+        if (bonus && !this.reducedMotion) {
+          for (let i = 0; i < 4; i++) {
+            const coin = this.add.image(event.x + Phaser.Math.Between(-5, 5), gy + 4, 'fx-star')
+              .setDepth(9_490).setTint(i % 2 ? 0xfff2a6 : 0xffcb47).setScale(0.9)
+            this.tweens.add({
+              targets: coin,
+              x: coin.x + Phaser.Math.Between(-10, 10),
+              y: gy - Phaser.Math.Between(10, 22),
+              alpha: 0,
+              duration: 420 + i * 50,
+              ease: 'Quad.Out',
+              onComplete: () => coin.destroy(),
+            })
           }
         }
         break
@@ -394,24 +433,128 @@ export class BattleScene extends Phaser.Scene {
         }
       }
 
+      const cursed = unit.dotUntil > elapsed
+      const slowed = unit.slowedUntil > elapsed
+      const missingRatio = Math.max(0, 1 - unit.health / unit.maxHealth)
+      const berserkHigh = Boolean(stats.berserk && missingRatio >= 0.55)
+
       if (heavyFlash || elapsed - unit.hitAt < 80) {
         if (this.reducedMotion) sprite.setTint(0xffe1d2)
         else sprite.setTintFill(0xffffff)
       }
       else if (stunned) sprite.setTint(0xffa8d8)
+      else if (cursed) sprite.setTint(0xc7f5d9)
+      else if (berserkHigh) sprite.setTint(0xffb4a2)
       else sprite.clearTint()
 
+      const ux = Math.round(unit.x)
       const top = sprite.y - view.height + 6
       if (unit.health < unit.maxHealth) {
         const w = 16
-        const x = Math.round(unit.x) - w / 2
+        const x = ux - w / 2
         this.bars.fillStyle(0x1b1020).fillRect(x - 1, top - 1, w + 2, 4)
         this.bars.fillStyle(unit.side === 'monster' ? 0x7be08a : 0xe05a4a)
           .fillRect(x, top, Math.max(1, Math.round(w * unit.health / unit.maxHealth)), 2)
       }
+
+      // 마왕 지휘 마법진 (fx-arcaneRune 스프라이트 + 은은한 범위 경계)
+      if (stats.aura) {
+        if (!view.auraRing) {
+          view.auraRing = this.add.image(ux, y - 4, 'fx-arcaneRune')
+            .setDepth(y - 2).setBlendMode(Phaser.BlendModes.ADD)
+        }
+        const pulse = 0.5 + 0.5 * Math.sin(elapsed / 260)
+        view.auraRing.setVisible(true).setPosition(ux, y - 4).setDepth(y - 2)
+          .setScale(1.1 + pulse * 0.14, 0.9 + pulse * 0.1).setAlpha(0.65 + pulse * 0.25)
+        this.bars.lineStyle(1, 0xd992ff, 0.22 + pulse * 0.15).strokeEllipse(ux, world.groundY - 8, stats.aura.radius * 2, 18)
+      } else if (view.auraRing) {
+        view.auraRing.setVisible(false)
+      }
+
+      // 마왕 오라 수혜 표시 (발밑 보라·금빛 가속 기류)
+      if (unit.auraBuffed) {
+        const pulse = 0.5 + 0.5 * Math.sin(elapsed / 200 + unit.id)
+        this.bars.lineStyle(1, 0xe09eff, 0.4 + pulse * 0.3).strokeEllipse(ux, y - 1, 16, 5)
+        if (!this.reducedMotion) {
+          const rise = ((elapsed / 420) + (unit.id % 5) * 0.2) % 1
+          this.bars.fillStyle(0xfbe08a, (1 - rise) * 0.9).fillRect(ux + 6, Math.round(y - 4 - rise * 14), 2, 3)
+        }
+      }
+
+      // 격퇴의 바람 감속 표시 (발밑 민트 감속 띠)
+      if (slowed) {
+        this.bars.lineStyle(1, 0x73efdc, 0.8).strokeEllipse(ux, y - 1, 16, 5)
+      }
+
+      // 서큐버스 매혹 표식 (머리 위 선명한 픽셀 하트 스프라이트 fx-heartMark)
       if (stunned) {
-        const t = Math.floor(elapsed / 120) % 3
-        this.bars.fillStyle(0xffe36a).fillRect(Math.round(unit.x) - 4 + t * 3, top - 5, 2, 2)
+        if (!view.charmMark) {
+          view.charmMark = this.add.image(ux, top - 9, 'fx-heartMark').setDepth(9_260)
+        }
+        const bob = this.reducedMotion ? 0 : Math.sin(elapsed / 130 + unit.id) * 2
+        const beat = this.reducedMotion ? 1 : 0.95 + 0.16 * Math.abs(Math.sin(elapsed / 180 + unit.id))
+        view.charmMark.setVisible(true).setPosition(ux, top - 10 + bob).setScale(beat)
+      } else if (view.charmMark) {
+        view.charmMark.setVisible(false)
+      }
+
+      // 마녀 저주 DoT 지속 표식 (머리 위 선명한 픽셀 해골 스프라이트 fx-skullMark)
+      if (cursed) {
+        if (!view.curseMark) {
+          view.curseMark = this.add.image(ux, top - 10, 'fx-skullMark').setDepth(9_255)
+        }
+        const bob = this.reducedMotion ? 0 : Math.sin(elapsed / 190 + unit.id) * 1.5
+        view.curseMark.setVisible(true).setPosition(ux + (stunned ? 11 : 0), top - 10 + bob)
+      } else if (view.curseMark) {
+        view.curseMark.setVisible(false)
+      }
+
+      // 가고일 공격 가속 중첩 및 최대 중첩 달성 표식 (중첩 게이지 + fx-rageFlame 화염)
+      let showRageFlame = false
+      let rageY = top - 14
+      if (stats.ramp && unit.rampStacks > 0) {
+        const maxS = stats.ramp.maxStacks
+        const maxed = unit.rampStacks >= maxS
+        const pipW = 4
+        const gap = 2
+        const totalW = maxS * pipW + (maxS - 1) * gap
+        const startX = ux - Math.floor(totalW / 2)
+        const py = top - 7
+        for (let i = 0; i < maxS; i++) {
+          const filled = i < unit.rampStacks
+          this.bars.fillStyle(0x1b1020, 0.95).fillRect(startX + i * (pipW + gap) - 1, py - 1, pipW + 2, 5)
+          this.bars.fillStyle(filled ? (maxed ? 0xffe066 : 0xff9f43) : 0x4b3248, 0.95)
+            .fillRect(startX + i * (pipW + gap), py, pipW, 3)
+        }
+        if (maxed) {
+          showRageFlame = true
+          rageY = py - 9
+          if (!view.prevRampMaxed && !this.reducedMotion) {
+            this.impactRing(ux, sprite.y - 10, 0xffe066, 1.5)
+            this.impactBits(ux, sprite.y - 10, 0xff9f43, 'fx-star')
+          }
+        }
+        view.prevRampMaxed = maxed
+      } else {
+        view.prevRampMaxed = false
+      }
+
+      // 웨어캣 광전사 표시 (저체력 구간 fx-rageFlame 화염 + 붉은 광폭 링)
+      if (stats.berserk && missingRatio >= 0.45) {
+        showRageFlame = true
+        rageY = top - 10
+        const pulse = 0.5 + 0.5 * Math.sin(elapsed / 120)
+        this.bars.lineStyle(1, 0xff4757, 0.55 + pulse * 0.35).strokeEllipse(ux, y - 1, 18, 6)
+      }
+
+      if (showRageFlame) {
+        if (!view.rageMark) {
+          view.rageMark = this.add.image(ux, rageY, 'fx-rageFlame').setDepth(9_265)
+        }
+        const flicker = this.reducedMotion ? 1 : 0.9 + 0.2 * Math.sin(elapsed / 90 + unit.id)
+        view.rageMark.setVisible(true).setPosition(ux, rageY).setScale(flicker, 1.05 + (flicker - 1) * 1.2)
+      } else if (view.rageMark) {
+        view.rageMark.setVisible(false)
       }
     }
   }
@@ -419,12 +562,16 @@ export class BattleScene extends Phaser.Scene {
   private fireShot(projectile: Exclude<Projectile, 'melee'>, texture: string, x: number, y: number, toX: number, toY: number, duration: number) {
     const color = projectileTint[projectile]
     const arrow = projectile === 'arrow'
+    const add = Phaser.BlendModes.ADD
     const angle = Math.atan2(toY - y, toX - x)
-    const shot = this.add.image(x, y, texture).setDepth(9_000).setScale(arrow ? 1.4 : 1.15)
+    const shot = this.add.image(x, y, texture).setDepth(9_000).setScale(arrow ? 1.45 : 1.25)
     if (arrow) shot.setRotation(angle)
+    const halo = !this.reducedMotion && !arrow
+      ? this.add.image(x, y, 'fx-glow').setDepth(8_990).setBlendMode(add).setTint(color).setAlpha(0.75).setScale(0.7)
+      : undefined
     if (!this.reducedMotion) {
-      const flash = this.add.image(x, y, 'fx-spark').setDepth(9_010).setTint(color).setScale(1.25)
-      this.tweens.add({ targets: flash, alpha: 0, scale: 0.5, duration: 125, onComplete: () => flash.destroy() })
+      const flash = this.add.image(x, y, 'fx-glow').setDepth(9_010).setBlendMode(add).setTint(color).setScale(0.35)
+      this.tweens.add({ targets: flash, alpha: 0, scale: 1.2, duration: 150, onComplete: () => flash.destroy() })
     }
     let lastTrail = -Infinity
     const potion = projectile === 'curse'
@@ -437,14 +584,16 @@ export class BattleScene extends Phaser.Scene {
           shot.y = Phaser.Math.Linear(y, toY, p) - Math.sin(p * Math.PI) * arcHeight
           shot.setRotation(p * Math.PI * 2.5)
         }
-        if (this.reducedMotion || this.time.now - lastTrail < 36) return
+        halo?.setPosition(Math.round(shot.x), Math.round(shot.y))
+        if (this.reducedMotion || this.time.now - lastTrail < 32) return
         lastTrail = this.time.now
-        const trail = this.add.image(Math.round(shot.x), Math.round(shot.y), arrow ? 'fx-px' : potion ? 'fx-spark' : texture)
-          .setDepth(8_980).setTint(color).setAlpha(0.7)
-        if (arrow) trail.setScale(5, 1).setRotation(angle)
-        this.tweens.add({ targets: trail, alpha: 0, duration: arrow ? 115 : 185, onComplete: () => trail.destroy() })
+        const trail = this.add.image(Math.round(shot.x), Math.round(shot.y), arrow ? 'fx-px' : 'fx-spark')
+          .setDepth(8_980).setBlendMode(add).setTint(color).setAlpha(0.85)
+        if (arrow) trail.setScale(6, 1.5).setRotation(angle)
+        else trail.setScale(0.95)
+        this.tweens.add({ targets: trail, alpha: 0, scale: arrow ? 3 : 0.35, duration: arrow ? 130 : 220, onComplete: () => trail.destroy() })
       },
-      onComplete: () => shot.destroy(),
+      onComplete: () => { shot.destroy(); halo?.destroy() },
     })
   }
 
@@ -462,6 +611,39 @@ export class BattleScene extends Phaser.Scene {
       if (event.attackerType === 'vampire' && !this.reducedMotion) {
         this.vampirePunchTrail(x, y, event.side)
         if (hit) this.impactRing(x, y, 0xd589a4, 0.95)
+        if (event.victims.length > 0) {
+          const d = dir[event.side]
+          // 1) 붉은 이빨 깨물기 + 넉백 밀어내기 파동
+          this.playBiteFx(x, y, 1.05)
+          const shove = this.add.rectangle(x, y, 10, 2, 0xffd0e0, 0.85).setDepth(9_115)
+          this.tweens.add({ targets: shove, x: x + d * 14, scaleX: 1.8, alpha: 0, duration: 150, onComplete: () => shove.destroy() })
+          // 2) 붉은 흡혈 기운 오브가 드라큘라에게 돌아오는 연출
+          for (let i = 0; i < 3; i++) {
+            const sx = x + Phaser.Math.Between(-3, 3)
+            const sy = y + Phaser.Math.Between(-4, 4)
+            const glow = this.add.image(sx, sy, 'fx-pinkGlow')
+              .setDepth(9_122).setBlendMode(Phaser.BlendModes.ADD)
+              .setTint(0xff2448).setScale(0.45).setAlpha(0.85)
+            const orb = this.add.image(sx, sy, 'fx-bloodDrop')
+              .setDepth(9_125).setScale(0.75)
+            const tx = x - d * (24 + i * 4)
+            const ty = y + Phaser.Math.Between(-6, 2)
+            const dur = 240 + i * 45
+            this.tweens.add({
+              targets: [orb, glow],
+              x: tx,
+              y: ty,
+              alpha: 0,
+              scale: 0.3,
+              duration: dur,
+              ease: 'Quad.In',
+              onComplete: () => { orb.destroy(); glow.destroy() },
+            })
+          }
+        }
+      }
+      if (event.attackerType === 'mimic' && hit && !this.reducedMotion) {
+        this.playBiteFx(x, y, 0.85)
       }
       if (event.attackerType === 'gargoyle' && !this.reducedMotion) {
         const direction = dir[event.side]
@@ -485,6 +667,9 @@ export class BattleScene extends Phaser.Scene {
       if (thrust && hit && !this.reducedMotion) this.impactRing(x, y, color, 0.8)
     } else if (!this.reducedMotion && projectile === 'orb') {
       this.orbBurst(x, y)
+      if (event.chainPoints && event.chainPoints.length > 1) {
+        this.playChainArcs(event.chainPoints)
+      }
     } else if (!this.reducedMotion && projectile === 'charm') {
       this.charmBurst(x, y, event.splash)
     } else if (!this.reducedMotion && projectile === 'curse') {
@@ -501,6 +686,9 @@ export class BattleScene extends Phaser.Scene {
 
     // The impact feedback is shared by every hit. The attack's VFX above identifies its source.
     const elapsed = this.battle.elapsedMs
+    const chainDamage = event.chainPoints
+      ? new Map(event.chainPoints.map((pt) => [pt.id, pt.damage]))
+      : undefined
     for (const id of event.victims) {
       const view = this.views.get(id)
       if (!view) continue
@@ -514,7 +702,7 @@ export class BattleScene extends Phaser.Scene {
       view.kickX = this.reducedMotion ? 0 : dir[event.side] * 3
       view.kickAt = elapsed
       view.hitAt = elapsed
-      this.damageNumber(view.sprite.x, view.sprite.y - view.height + 4, event.damage, event.crit)
+      this.damageNumber(view.sprite.x, view.sprite.y - view.height + 4, chainDamage?.get(id) ?? event.damage, event.crit)
       if (projectile === 'charm' && !this.reducedMotion) {
         const top = view.sprite.y - view.height
         const heart = this.add.image(view.sprite.x, top, 'fx-heartMini').setDepth(9_200)
@@ -535,13 +723,19 @@ export class BattleScene extends Phaser.Scene {
     }
     if (!hit) return
 
-    const spark = this.add.image(x, y, 'fx-spark').setDepth(9_190).setScale(1.7)
-    this.tweens.add({ targets: spark, alpha: 0, duration: 125, onComplete: () => spark.destroy() })
+    const add = Phaser.BlendModes.ADD
+    if (!this.reducedMotion) {
+      const bloomScale = melee ? (style.heavy ? 1.55 : 1.05) : 1.4
+      const bloom = this.add.image(x, y, 'fx-glow').setDepth(9_185).setBlendMode(add).setTint(color).setScale(0.35)
+      this.tweens.add({ targets: bloom, scale: bloomScale, alpha: 0, duration: 220, ease: 'Quad.Out', onComplete: () => bloom.destroy() })
+    }
+    const spark = this.add.image(x, y, 'fx-spark').setDepth(9_190).setBlendMode(add).setScale(melee && style.heavy ? 2.2 : 1.8)
+    this.tweens.add({ targets: spark, alpha: 0, scale: 0.6, duration: 150, onComplete: () => spark.destroy() })
     if (this.reducedMotion) return
     if (projectile !== 'orb' && projectile !== 'charm') {
       const bits = projectile === 'fire' || projectile === 'curse'
         ? `fx-${projectile}`
-        : melee && style.heavy ? 'fx-puff' : 'fx-spark'
+        : 'fx-spark'
       this.impactBits(x, y, color, bits)
     }
     const real = performance.now()
@@ -551,16 +745,310 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  /** 붉은 이빨 깨물기 연출 (드라큘라 흡혈 & 미믹 타격 공용 — 진홍 ADD 발광 폭발 포함) */
+  private playBiteFx(x: number, y: number, scale = 1) {
+    const add = Phaser.BlendModes.ADD
+    const gap = Math.round(12 * scale)
+    const topJaw = this.add.image(x, y - gap, 'fx-biteTop').setDepth(9_180).setScale(scale * 1.15)
+    const botJaw = this.add.image(x, y + gap, 'fx-biteBottom').setDepth(9_180).setScale(scale * 1.15)
+    const flash = this.add.image(x, y, 'fx-glow')
+      .setDepth(9_175).setBlendMode(add)
+      .setTint(0xff2448).setScale(0.45 * scale).setAlpha(0)
+    this.tweens.add({
+      targets: topJaw,
+      y: y - Math.round(2 * scale),
+      duration: 85,
+      ease: 'Cubic.In',
+      onComplete: () => {
+        this.impactRing(x, y, 0xff4d6d, 1.35 * scale)
+        this.impactBits(x, y, 0xff708d, 'fx-spark')
+        this.tweens.add({ targets: topJaw, alpha: 0, duration: 170, delay: 65, onComplete: () => topJaw.destroy() })
+      },
+    })
+    this.tweens.add({
+      targets: botJaw,
+      y: y + Math.round(2 * scale),
+      duration: 85,
+      ease: 'Cubic.In',
+      onComplete: () => {
+        this.tweens.add({ targets: botJaw, alpha: 0, duration: 170, delay: 65, onComplete: () => botJaw.destroy() })
+      },
+    })
+    this.tweens.add({
+      targets: flash,
+      alpha: 1,
+      scale: 1.95 * scale,
+      delay: 70,
+      duration: 150,
+      ease: 'Quad.Out',
+      onComplete: () => {
+        this.tweens.add({ targets: flash, alpha: 0, duration: 140, onComplete: () => flash.destroy() })
+      },
+    })
+  }
+
+  private playChainArcs(points: { id: number; x: number; lane: number; damage: number }[]) {
+    const add = Phaser.BlendModes.ADD
+    for (let i = 1; i < points.length; i++) {
+      const from = points[i - 1]
+      const to = points[i]
+      const x1 = Math.round(from.x)
+      const y1 = this.contactY(from.lane)
+      const x2 = Math.round(to.x)
+      const y2 = this.contactY(to.lane)
+      const delay = (i - 1) * 45
+      this.time.delayedCall(delay, () => {
+        const g = this.add.graphics().setDepth(9_195).setBlendMode(add)
+        const mx = Math.round((x1 + x2) / 2)
+        const my = Math.round((y1 + y2) / 2) + (i % 2 ? -7 : 7)
+        g.lineStyle(5, 0xc76dff, 0.6)
+        g.beginPath().moveTo(x1, y1).lineTo(mx, my).lineTo(x2, y2).strokePath()
+        g.lineStyle(2, 0xfff5c4, 1)
+        g.beginPath().moveTo(x1, y1).lineTo(mx, my).lineTo(x2, y2).strokePath()
+        this.tweens.add({ targets: g, alpha: 0, duration: 240, onComplete: () => g.destroy() })
+        const bloom = this.add.image(x2, y2, 'fx-glow').setDepth(9_190).setBlendMode(add).setTint(0xe09eff).setScale(0.45)
+        this.tweens.add({ targets: bloom, scale: 1.8, alpha: 0, duration: 240, onComplete: () => bloom.destroy() })
+        this.impactRing(x2, y2, 0xffe9a6, 1.2)
+        this.impactBits(x2, y2, 0xfbe294, 'fx-spark')
+      })
+    }
+  }
+
+  private playSpellCastFx(spell: SpellId, x: number) {
+    const { color, radius } = spells[spell]
+    const y = this.contactY(null)
+    const ground = world.groundY
+    const add = Phaser.BlendModes.ADD
+    if (this.reducedMotion) {
+      this.impactRing(x, y, color, radius === 0 ? 2.1 : radius / 12)
+      return
+    }
+    switch (spell) {
+      case 'arcaneBurst': {
+        // 하늘에서 내리꽂히는 보라-흰색 수직 마력 빔 + 대형 ADD 발광 폭발 + 마법진 + 성운
+        const beamOuter = this.add.rectangle(x, ground - 110, 28, 220, 0xc76dff, 0.7).setDepth(9_160).setBlendMode(add)
+        const beamCore = this.add.rectangle(x, ground - 110, 10, 220, 0xffffff, 1).setDepth(9_165).setBlendMode(add)
+        this.tweens.add({ targets: beamOuter, scaleX: 2.5, alpha: 0, duration: 300, ease: 'Quad.Out', onComplete: () => beamOuter.destroy() })
+        this.tweens.add({ targets: beamCore, scaleX: 0.1, alpha: 0, duration: 220, ease: 'Quad.Out', onComplete: () => beamCore.destroy() })
+        const bloom = this.add.image(x, y - 4, 'fx-glow').setDepth(9_178).setBlendMode(add).setTint(0xe8a8ff).setScale(0.6)
+        this.tweens.add({ targets: bloom, scale: 3.1, alpha: 0, duration: 340, ease: 'Quad.Out', onComplete: () => bloom.destroy() })
+        const rune = this.add.image(x, ground - 8, 'fx-arcaneRune').setDepth(9_150).setBlendMode(add).setScale(0.75)
+        this.tweens.add({ targets: rune, scale: 1.8, alpha: 0, duration: 480, ease: 'Quad.Out', onComplete: () => rune.destroy() })
+        const nova = this.add.image(x, y - 6, 'fx-arcaneStar').setDepth(9_185).setBlendMode(add).setScale(0.45)
+        this.tweens.add({ targets: nova, scale: 2.3, angle: 40, alpha: 0, duration: 380, ease: 'Cubic.Out', onComplete: () => nova.destroy() })
+        this.impactRing(x, y, 0xffe4ff, radius / 8)
+        this.cameras.main.shake(120, 0.0035)
+        for (let i = 0; i < 14; i++) {
+          const angle = (i / 14) * Math.PI * 2 + Phaser.Math.FloatBetween(-0.15, 0.15)
+          const dist = Phaser.Math.Between(18, radius + 18)
+          const bit = this.add.image(x, y - 4, 'fx-spark').setDepth(9_190).setBlendMode(add).setTint(i % 2 ? 0xffffff : color).setScale(1.35)
+          this.tweens.add({
+            targets: bit,
+            x: x + Math.cos(angle) * dist,
+            y: y - 4 + Math.sin(angle) * dist * 0.72,
+            alpha: 0,
+            scale: 0.3,
+            duration: Phaser.Math.Between(260, 420),
+            ease: 'Quad.Out',
+            onComplete: () => bit.destroy(),
+          })
+        }
+        break
+      }
+      case 'repellingWind': {
+        // 전장을 휩쓸고 지나가는 대형 발광 돌풍 아크 3겹 + 청록 글로우 웨이크
+        const startX = x - radius - 16
+        for (let i = 0; i < 3; i++) {
+          const gy = y - 10 + (i - 1) * 8
+          const wake = this.add.image(startX - i * 10, gy, 'fx-glow')
+            .setDepth(9_170).setBlendMode(add).setTint(0x73efdc).setScale(1.1, 0.8).setAlpha(0.7)
+          const gust = this.add.image(startX - i * 10, gy, 'fx-windGust')
+            .setDepth(9_180 - i).setBlendMode(add).setScale(0.95 + i * 0.14, 1.05).setAlpha(1)
+          this.tweens.add({
+            targets: [gust, wake],
+            x: x + radius + 38,
+            scaleX: 1.65,
+            scaleY: 1.35,
+            alpha: 0,
+            duration: 300 + i * 45,
+            delay: i * 45,
+            ease: 'Cubic.Out',
+            onComplete: () => { gust.destroy(); wake.destroy() },
+          })
+        }
+        for (let i = 0; i < 14; i++) {
+          const sy = y + Phaser.Math.Between(-26, 10)
+          const sx = startX + Phaser.Math.Between(0, radius + 10)
+          const streak = this.add.image(sx, sy, 'fx-px').setDepth(9_165).setBlendMode(add).setTint(i % 2 ? 0xffffff : color).setScale(10, 2)
+          this.tweens.add({
+            targets: streak,
+            x: sx + Phaser.Math.Between(42, 80),
+            y: sy + Phaser.Math.Between(-6, 4),
+            alpha: 0,
+            duration: Phaser.Math.Between(240, 380),
+            ease: 'Quad.Out',
+            onComplete: () => streak.destroy(),
+          })
+        }
+        break
+      }
+      case 'curseMist':
+      case 'bloodMist': {
+        // 밝게 발광하는 다층 픽셀 안개 구름 + 중앙 ADD 발광 + 해골/핏방울 상승
+        const isBlood = spell === 'bloodMist'
+        const cloudTint = isBlood ? 0xff2e58 : 0x9b54f5
+        const subTint = isBlood ? 0xff7a96 : 0xd3a6ff
+        const burstGlow = this.add.image(x, ground - 14, 'fx-glow')
+          .setDepth(9_135).setBlendMode(add).setTint(cloudTint).setScale(0.8)
+        this.tweens.add({ targets: burstGlow, scale: 2.8, alpha: 0, duration: 420, ease: 'Quad.Out', onComplete: () => burstGlow.destroy() })
+        for (let i = 0; i < 6; i++) {
+          const ox = ((i - 2.5) / 2.5) * radius * 0.9
+          const cloud = this.add.image(x + ox * 0.4, ground - 12 - (i % 2) * 10, 'fx-mistCloud')
+            .setDepth(9_140 + i).setBlendMode(i % 2 ? add : Phaser.BlendModes.NORMAL)
+            .setTint(i % 2 ? subTint : cloudTint).setAlpha(0.85).setScale(0.65)
+          this.tweens.add({
+            targets: cloud,
+            x: x + ox,
+            y: cloud.y - Phaser.Math.Between(6, 14),
+            scaleX: 1.35,
+            scaleY: 1.15,
+            alpha: 0,
+            duration: 780 + i * 70,
+            ease: 'Quad.Out',
+            onComplete: () => cloud.destroy(),
+          })
+        }
+        const iconKey = isBlood ? 'fx-bloodDrop' : 'fx-skullMark'
+        for (let i = 0; i < 5; i++) {
+          const ix = x + Phaser.Math.Between(-radius + 4, radius - 4)
+          const icon = this.add.image(ix, ground - 12, iconKey).setDepth(9_175).setScale(1.0)
+          this.tweens.add({
+            targets: icon,
+            y: ground - Phaser.Math.Between(36, 56),
+            alpha: 0,
+            duration: 660 + i * 80,
+            delay: i * 50,
+            ease: 'Quad.Out',
+            onComplete: () => icon.destroy(),
+          })
+        }
+        break
+      }
+      case 'grandAssault': {
+        // 아군 기지 위 거대 황금 발광 폭발 + 돌격 문양 + 전장 전체 황금 충격파 & 별 스파크
+        const bx = world.baseX.monster + 18
+        const erupt = this.add.image(bx, ground - 30, 'fx-glow')
+          .setDepth(9_180).setBlendMode(add).setTint(0xffdf6e).setScale(0.8)
+        this.tweens.add({ targets: erupt, scale: 3.4, alpha: 0, duration: 460, ease: 'Quad.Out', onComplete: () => erupt.destroy() })
+        const banner = this.add.image(bx, ground - 34, 'fx-goldBanner')
+          .setDepth(9_200).setBlendMode(add).setScale(0.75)
+        this.tweens.add({
+          targets: banner,
+          x: bx + 84,
+          scale: 2.1,
+          alpha: 0,
+          duration: 580,
+          ease: 'Cubic.Out',
+          onComplete: () => banner.destroy(),
+        })
+        const sweep = this.add.rectangle(bx, ground - 28, 36, 80, 0xffe484, 0.55).setDepth(9_140).setBlendMode(add)
+        this.tweens.add({
+          targets: sweep,
+          x: world.baseX.human - 10,
+          scaleX: 2.8,
+          alpha: 0,
+          duration: 580,
+          ease: 'Cubic.Out',
+          onComplete: () => sweep.destroy(),
+        })
+        for (let i = 0; i < 16; i++) {
+          const sy = ground - Phaser.Math.Between(8, 62)
+          const spark = this.add.image(bx + Phaser.Math.Between(0, 56), sy, i % 2 ? 'fx-star' : 'fx-spark')
+            .setDepth(9_175).setBlendMode(add).setTint(i % 2 ? 0xffffff : color).setScale(1.35)
+          this.tweens.add({
+            targets: spark,
+            x: spark.x + Phaser.Math.Between(110, 260),
+            y: sy - Phaser.Math.Between(4, 16),
+            alpha: 0,
+            duration: Phaser.Math.Between(380, 640),
+            ease: 'Quad.Out',
+            onComplete: () => spark.destroy(),
+          })
+        }
+        break
+      }
+    }
+  }
+
   private drawSpellAreas() {
     const ground = world.groundY
+    const elapsed = this.battle.elapsedMs
+    const pulse = 0.5 + 0.5 * Math.sin(elapsed / 260)
+
+    // 1) 저주의 안개 / 피안개 — 지속 중 실제 픽셀 안개 구름 & 해골/핏방울을 계속 피워올림
+    const emitMist = !this.reducedMotion && elapsed - this.lastMistEmitAt >= 260
+    if (emitMist && this.battle.mistZones.length > 0) this.lastMistEmitAt = elapsed
+
     for (const zone of this.battle.mistZones) {
       const { radius, color } = spells[zone.spell]
-      this.bars.fillStyle(color, 0.23).fillEllipse(zone.x, ground - 9, radius * 2, 23)
-      this.bars.lineStyle(1, color, 0.75).strokeEllipse(zone.x, ground - 9, radius * 2, 23)
+      const isBlood = zone.spell === 'bloodMist'
+      // 얇은 범위 경계선만 은은하게 깔고, 주 비주얼은 위에서 일렁이는 픽셀 구름 스프라이트로 표현
+      this.bars.fillStyle(isBlood ? 0x8a0f2e : 0x451b70, 0.18).fillEllipse(zone.x, ground - 8, radius * 2, 20)
+      this.bars.lineStyle(1, color, 0.5 + pulse * 0.2).strokeEllipse(zone.x, ground - 8, radius * 2, 20)
+      if (emitMist) {
+        const add = Phaser.BlendModes.ADD
+        const cx = zone.x + Phaser.Math.Between(-radius + 6, radius - 6)
+        const cy = ground - Phaser.Math.Between(10, 22)
+        const cloud = this.add.image(cx, cy, 'fx-mistCloud')
+          .setDepth(9_040).setBlendMode(add).setTint(isBlood ? 0xff3b62 : 0xa764ff)
+          .setAlpha(0.62).setScale(Phaser.Math.FloatBetween(0.85, 1.25))
+        this.tweens.add({
+          targets: cloud,
+          x: cx + Phaser.Math.Between(-12, 12),
+          y: cy - Phaser.Math.Between(8, 16),
+          scaleX: cloud.scaleX * 1.25,
+          alpha: 0,
+          duration: 820,
+          ease: 'Sine.Out',
+          onComplete: () => cloud.destroy(),
+        })
+        const icon = this.add.image(
+          zone.x + Phaser.Math.Between(-radius + 5, radius - 5),
+          ground - 12,
+          isBlood ? 'fx-bloodDrop' : 'fx-skullMark',
+        ).setDepth(9_060).setScale(isBlood ? 0.85 : 0.9).setAlpha(0.95)
+        this.tweens.add({
+          targets: icon,
+          y: ground - Phaser.Math.Between(34, 52),
+          alpha: 0,
+          duration: 720,
+          ease: 'Quad.Out',
+          onComplete: () => icon.destroy(),
+        })
+      }
     }
-    if (this.battle.elapsedMs < this.battle.assaultUntil) {
-      this.bars.fillStyle(spells.grandAssault.color, 0.8).fillRect(world.baseX.monster, ground + 6, 48, 2)
+
+    // 2) 총공세! 지속 중 전장 황금 돌격 쉐브론 + 속도선 + 기지 게이지
+    if (elapsed < this.battle.assaultUntil) {
+      const remainRatio = Math.max(0, Math.min(1, (this.battle.assaultUntil - elapsed) / spells.grandAssault.durationMs))
+      this.bars.fillStyle(0x2d1810, 0.75).fillRect(world.baseX.monster - 1, ground + 5, 50, 4)
+      this.bars.fillStyle(spells.grandAssault.color, 0.95).fillRect(world.baseX.monster, ground + 6, Math.round(48 * remainRatio), 2)
+      if (!this.reducedMotion && elapsed - this.lastAssaultEmitAt >= 320) {
+        this.lastAssaultEmitAt = elapsed
+        const sy = ground - Phaser.Math.Between(14, 52)
+        const chev = this.add.image(world.baseX.monster + 24, sy, 'fx-goldBanner')
+          .setDepth(9_050).setBlendMode(Phaser.BlendModes.ADD).setScale(0.45).setAlpha(0.55)
+        this.tweens.add({
+          targets: chev,
+          x: world.baseX.human - 40,
+          alpha: 0,
+          duration: 720,
+          ease: 'Quad.Out',
+          onComplete: () => chev.destroy(),
+        })
+      }
     }
+
     if (!this.aim) return
     const card = battleCards[this.battle.hand[this.aim.slot]]
     if (card.kind !== 'spell') return
@@ -722,43 +1210,80 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  /** 마녀 독물약 착탄: 에메랄드 스플래시 링 + 잔류 독웅덩이/기포 연출 */
+  /** 마녀 독물약 착탄: 임프급 에메랄드 ADD 발광 폭발 + 이중 링 + 잔류 독웅덩이/기포 */
   private curseBurst(x: number, y: number, splash: number) {
-    this.impactRing(x, y, projectileTint.curse, Math.max(1, splash * 2 / 17))
-    const puddle = this.add.ellipse(x, y + 6, Math.max(18, splash * 1.4), 7, 0x3fbf86, 0.48)
-      .setStrokeStyle(1, 0x7ef0b0, 0.75)
+    const add = Phaser.BlendModes.ADD
+    const glow = this.add.image(x, y, 'fx-glow').setDepth(9_155).setBlendMode(add).setTint(0x4dff9e).setScale(0.55)
+    this.tweens.add({ targets: glow, scale: 2.1, alpha: 0, duration: 300, ease: 'Quad.Out', onComplete: () => glow.destroy() })
+    this.impactRing(x, y, 0x9bffcb, Math.max(1.2, splash * 2 / 15))
+    this.impactRing(x, y, 0xb381f4, Math.max(0.85, splash * 1.4 / 17))
+    const puddle = this.add.ellipse(x, y + 6, Math.max(22, splash * 1.5), 8, 0x3fbf86, 0.58)
+      .setStrokeStyle(1, 0x9bffcb, 0.9)
       .setDepth(8_900)
     this.tweens.add({
       targets: puddle,
-      scaleX: 1.12,
+      scaleX: 1.15,
       alpha: 0,
-      delay: 320,
-      duration: 520,
+      delay: 360,
+      duration: 540,
       onComplete: () => puddle.destroy(),
     })
-    for (let i = 0; i < 7; i++) {
-      const ox = Phaser.Math.Between(-Math.round(splash * 0.55), Math.round(splash * 0.55))
-      const oy = Phaser.Math.Between(-2, 6)
-      const bubble = this.add.image(x + ox, y + oy, i % 2 ? 'fx-spark' : 'fx-px')
-        .setDepth(9_160)
-        .setTint(i % 2 ? 0xc9ffe2 : 0x68eba5)
-        .setScale(i % 2 ? 0.9 : 2)
+    for (let i = 0; i < 10; i++) {
+      const angle = (i / 10) * Math.PI * 2 + Math.random() * 0.35
+      const dist = Phaser.Math.Between(10, Math.max(16, Math.round(splash * 0.85)))
+      const bit = this.add.image(x, y, 'fx-spark')
+        .setDepth(9_170).setBlendMode(add)
+        .setTint(i % 2 ? 0xb8ffda : 0xc48dff).setScale(1.1)
       this.tweens.add({
-        targets: bubble,
-        y: y + oy - Phaser.Math.Between(8, 16),
+        targets: bit,
+        x: x + Math.cos(angle) * dist,
+        y: y + Math.sin(angle) * dist * 0.65 - 4,
         alpha: 0,
-        delay: i * 45,
-        duration: Phaser.Math.Between(300, 480),
-        onComplete: () => bubble.destroy(),
+        scale: 0.35,
+        duration: Phaser.Math.Between(280, 440),
+        ease: 'Quad.Out',
+        onComplete: () => bit.destroy(),
       })
     }
   }
 
-  /** 데미지 숫자. 치명타는 빨간색으로 더 크게 튀어나온다 */
+  /** 골드 획득 숫자 팝업 (bonus=true: 미믹 킬 관여 강조, false: 기본 전사/처치 소형 표시) */
+  private goldNumber(x: number, y: number, amount: number, bonus = false) {
+    const text = String(Math.round(amount))
+    const w = text.length * 4 + 1
+    const sx = Math.round(x + Phaser.Math.Between(-7, 7))
+    const sy = Math.round(y + Phaser.Math.Between(-3, 3))
+    const box = this.add.container(sx, sy).setDepth(bonus ? 9_520 : 9_480)
+    if (bonus) {
+      const star = this.add.image(-w / 2 - 2, 0, 'fx-star').setScale(0.85)
+      box.add(star)
+    }
+    ;[...text].forEach((ch, i) => {
+      const digit = this.add.image(i * 4 - w / 2 + (bonus ? 3.5 : 2.5), 0, `fx-digit${ch}`)
+        .setTint(bonus ? 0xffdf66 : 0xf2ca6b)
+      box.add(digit)
+    })
+    box.setScale(bonus ? 1.15 : 0.85).setAlpha(bonus ? 1 : 0.85)
+    this.tweens.add({
+      targets: box,
+      y: this.reducedMotion ? sy : sy - (bonus ? 18 : 12),
+      alpha: 0,
+      delay: bonus ? 180 : 100,
+      duration: bonus ? 500 : 380,
+      ease: 'Quad.Out',
+      onComplete: () => box.destroy(),
+    })
+  }
+
+  /** 데미지 숫자. 치명타는 빨간색으로 더 크게 튀어나오고, 겹치지 않게 주변으로 흩뿌려진다 */
   private damageNumber(x: number, y: number, value: number, crit = false) {
     const text = String(Math.round(value))
     const w = text.length * 4 + 1
-    const box = this.add.container(Math.round(x), Math.round(y)).setDepth(crit ? 9_510 : 9_500)
+    const ox = Phaser.Math.Between(-9, 9)
+    const oy = Phaser.Math.Between(-5, 4)
+    const sx = Math.round(x + ox)
+    const sy = Math.round(y + oy)
+    const box = this.add.container(sx, sy).setDepth(crit ? 9_510 : 9_500)
     ;[...text].forEach((ch, i) => {
       const digit = this.add.image(i * 4 - w / 2 + 2.5, 0, `fx-digit${ch}`)
       if (crit) digit.setTint(0xff2e3a)
@@ -771,8 +1296,16 @@ export class BattleScene extends Phaser.Scene {
     } else {
       box.setScale(rest)
     }
+    const driftX = this.reducedMotion ? 0 : Phaser.Math.Between(-6, 6)
+    const riseY = this.reducedMotion ? 0 : Phaser.Math.Between(crit ? 16 : 12, crit ? 24 : 20)
     this.tweens.add({
-      targets: box, y: this.reducedMotion ? box.y : y - 12, alpha: 0, delay: 180, duration: 420, ease: 'Quad.Out',
+      targets: box,
+      x: sx + driftX,
+      y: sy - riseY,
+      alpha: 0,
+      delay: 160,
+      duration: 440,
+      ease: 'Quad.Out',
       onComplete: () => box.destroy(),
     })
   }
