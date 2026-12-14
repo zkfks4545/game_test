@@ -54,6 +54,16 @@ export interface Unit {
   dotUntil: number
   dotNextAt: number
   dotDamage: number
+  /** 공격 누적 가속(가고일 등): 현재 중첩 수, 초기화 시각 */
+  rampStacks: number
+  rampUntil: number
+  /** 마왕 등 주변 아군 오라 버프를 받는 중인지 여부 */
+  auraBuffed: boolean
+  /** 격퇴의 바람 등 이동속도 감속 종료 시각 */
+  slowedUntil: number
+  /** 미믹 등 킬 관여 추가 골드: 지급량과 유효 시각 */
+  bountyGold: number
+  bountyUntil: number
 }
 
 export interface Base {
@@ -75,11 +85,16 @@ export interface LineState {
 export type BattleEvent =
   | { kind: 'spawn'; unit: Unit }
   | { kind: 'attack'; attacker: Unit; target: Unit | 'base'; fromX: number; toX: number; targetLane: number | null; projectile: Projectile; travelMs: number }
-  | { kind: 'impact'; attackerType: UnitId; side: Side; x: number; targetLane: number | null; projectile: Projectile; splash: number; damage: number; crit: boolean; victims: number[]; hitBase: boolean }
+  | {
+    kind: 'impact'; attackerType: UnitId; side: Side; x: number; targetLane: number | null; projectile: Projectile
+    splash: number; damage: number; crit: boolean; victims: number[]; hitBase: boolean
+    chainPoints?: { id: number; x: number; lane: number; damage: number }[]
+  }
   | { kind: 'death'; unit: Unit }
   | { kind: 'baseHit'; side: Side }
   | { kind: 'spellCast'; spell: SpellId; x: number }
-  | { kind: 'spellHit'; spell: SpellId; victims: number[]; damage: number }
+  | { kind: 'spellHit'; spell: SpellId; victims: number[]; damage: number; echo?: boolean }
+  | { kind: 'goldGain'; x: number; lane: number; amount: number; bonus?: boolean }
 
 interface MistZone {
   spell: MistId
@@ -236,6 +251,11 @@ export class Battle {
     return economy.goldPerSecond * (this.elapsedMs < this.assaultUntil ? spellModifiers.assaultGold : 1)
   }
 
+  lineCost(index: number) {
+    const base = productionLines[index].cost
+    return this.elapsedMs < this.assaultUntil ? Math.round(base * spellModifiers.assaultLineCost) : base
+  }
+
   private castSpell(spell: SpellId, x: number) {
     this.events.push({ kind: 'spellCast', spell, x })
     switch (spell) {
@@ -278,19 +298,19 @@ export class Battle {
       && Math.abs(unit.x - zone.x) <= spells[spell].radius)
   }
 
-  private spellDamage(spell: SpellId, victims: Unit[], damage: number) {
+  private spellDamage(spell: SpellId, victims: Unit[], damage: number, echo = false) {
     if (victims.length === 0) return
     for (const unit of victims) {
       unit.health = Math.max(0, unit.health - damage)
       unit.hitAt = this.elapsedMs
     }
-    this.events.push({ kind: 'spellHit', spell, victims: victims.map((unit) => unit.id), damage })
+    this.events.push({ kind: 'spellHit', spell, victims: victims.map((unit) => unit.id), damage, echo })
   }
 
   private resolveSpells() {
     for (const { target, at } of this.echoes) {
       if (at <= this.elapsedMs + 1e-6 && target.health > 0) {
-        this.spellDamage('arcaneBurst', [target], spells.arcaneBurst.echoDamage)
+        this.spellDamage('arcaneBurst', [target], spells.arcaneBurst.echoDamage, true)
       }
     }
     this.echoes = this.echoes.filter(({ at, target }) => at > this.elapsedMs + 1e-6 && target.health > 0)
@@ -307,6 +327,18 @@ export class Battle {
       for (const zone of due) zone.nextTick += 1000
     }
     this.mistZones = this.mistZones.filter((zone) => zone.until > this.elapsedMs + 1e-6)
+  }
+
+  /** 주변 아군 오라 중 가장 높은 공격속도 배율을 반환한다 (본인 제외, 같은 오라 비중첩). */
+  private allyAuraAttackRate(unit: Unit): number {
+    let best = 1
+    for (const other of this.units) {
+      if (other.health <= 0 || other.side !== unit.side || other.id === unit.id) continue
+      const aura = unitStats[other.type].aura
+      if (!aura || aura.attackRate <= best) continue
+      if (Math.abs(other.x - unit.x) <= aura.radius) best = aura.attackRate
+    }
+    return best
   }
 
   /** 지속 피해: 걸린 뒤 1초마다 한 번씩, 끝나는 시각까지 피해를 준다. */
@@ -343,12 +375,13 @@ export class Battle {
       const line = productionLines[state.line]
       state.waiting = false
       while (state.nextAt <= this.elapsedMs) {
-        if (this.gold < line.cost) {
+        const cost = this.lineCost(state.line)
+        if (this.gold < cost) {
           state.nextAt = this.elapsedMs
           state.waiting = true
           break
         }
-        this.gold -= line.cost
+        this.gold -= cost
         this.spawn(line.unit)
         state.nextAt += line.intervalMs
       }
@@ -363,10 +396,26 @@ export class Battle {
     const moves: { unit: Unit; x: number }[] = []
     for (const unit of this.units) {
       unit.moving = false
+      unit.auraBuffed = false
       if (unit.health <= 0) continue
-      if (unit.side === 'monster' && this.insideMist(unit, 'bloodMist') && unit.nextAttackAt > this.elapsedMs - dt) {
-        unit.nextAttackAt -= dt * (spellModifiers.bloodAttackRate - 1)
+      if (unit.rampStacks > 0 && this.elapsedMs > unit.rampUntil) {
+        unit.rampStacks = 0
       }
+      const auraRate = this.allyAuraAttackRate(unit)
+      unit.auraBuffed = auraRate > 1
+      if (unit.nextAttackAt > this.elapsedMs - dt) {
+        const mistBonus = unit.side === 'monster' && this.insideMist(unit, 'bloodMist')
+          ? spellModifiers.bloodAttackRate - 1
+          : 0
+        const auraBonus = auraRate - 1
+        const berserk = unitStats[unit.type].berserk
+        const berserkBonus = berserk
+          ? berserk.maxSpeedBonus * Math.max(0, 1 - unit.health / unit.maxHealth)
+          : 0
+        const speedBonus = mistBonus + auraBonus + berserkBonus
+        if (speedBonus > 0) unit.nextAttackAt -= dt * speedBonus
+      }
+      unit.slowedUntil = this.slowedUntil.get(unit.id) ?? -Infinity
       if (unit.stunUntil > this.elapsedMs) continue
       const stats = unitStats[unit.type]
       const moveSpeed = stats.speed
@@ -422,6 +471,17 @@ export class Battle {
         this.slowedUntil.delete(unit.id)
         this.mistDamageAt.curseMist.delete(unit.id)
         this.mistDamageAt.bloodMist.delete(unit.id)
+        if (unit.side === 'monster' && unitStats[unit.type].tier === 'basic' && economy.basicDeathGold > 0) {
+          this.gold += economy.basicDeathGold
+          this.events.push({ kind: 'goldGain', x: unit.x, lane: unit.lane, amount: economy.basicDeathGold, bonus: false })
+        } else if (unit.side === 'human') {
+          const mimicBonus = unit.bountyGold > 0 && this.elapsedMs <= unit.bountyUntil ? unit.bountyGold : 0
+          const totalGain = economy.enemyKillGold + mimicBonus
+          if (totalGain > 0) {
+            this.gold += totalGain
+            this.events.push({ kind: 'goldGain', x: unit.x, lane: unit.lane, amount: totalGain, bonus: mimicBonus > 0 })
+          }
+        }
         this.events.push({ kind: 'death', unit })
         if (unit.side === 'human') this.stats.killed++
       }
@@ -434,7 +494,13 @@ export class Battle {
 
   private attack(unit: Unit, stats: UnitStats, target: Unit | 'base', gap: number, healTargetIds?: number[]) {
     unit.attackAt = this.elapsedMs
-    unit.nextAttackAt = this.elapsedMs + stats.attackInterval
+    let interval = stats.attackInterval
+    if (stats.ramp) {
+      unit.rampStacks = Math.min(stats.ramp.maxStacks, unit.rampStacks + 1)
+      unit.rampUntil = this.elapsedMs + stats.ramp.decayMs
+      interval = Math.round(stats.attackInterval * (1 - stats.ramp.perStack * unit.rampStacks))
+    }
+    unit.nextAttackAt = this.elapsedMs + interval
     const toX = target === 'base' ? this.bases[opponent[unit.side]].x : target.x
     const targetLane = target === 'base' ? null : target.lane
     const ranged = stats.projectile !== 'melee'
@@ -486,7 +552,11 @@ export class Battle {
       const crit = hit.crit
       const weakened = hit.attackerSide === 'human' && hit.stats.projectile !== 'heal'
         && this.insideMist(hit.attacker, 'curseMist')
-      const damage = hit.stats.damage * (crit ? combat.critMultiplier : 1)
+      const berserk = hit.stats.berserk
+      const berserkMult = berserk && hit.attacker.health > 0
+        ? 1 + berserk.maxDamageBonus * Math.max(0, 1 - hit.attacker.health / hit.attacker.maxHealth)
+        : 1
+      const damage = Math.round(hit.stats.damage * berserkMult * (crit ? combat.critMultiplier : 1))
         * (weakened ? spellModifiers.curseDamage : 1)
       const victims: Unit[] = []
       if (hit.stats.projectile === 'heal') {
@@ -527,6 +597,14 @@ export class Battle {
         victim.health -= damage
         victim.hitAt = this.elapsedMs
         if (hit.stats.stunMs) victim.stunUntil = Math.max(victim.stunUntil, this.elapsedMs + hit.stats.stunMs)
+        if (hit.stats.knockback && victim.health > 0) {
+          const pushDir = direction[hit.attackerSide]
+          victim.x = Math.max(world.baseX.monster, Math.min(world.baseX.human, victim.x + pushDir * hit.stats.knockback))
+        }
+        if (hit.stats.assistGold) {
+          victim.bountyGold = Math.max(victim.bountyGold, hit.stats.assistGold)
+          victim.bountyUntil = this.elapsedMs + 4000
+        }
         if (hit.stats.dot && victim.health > 0) {
           // 중첩하지 않고 지속시간만 갱신한다. 이미 걸려 있으면 틱 주기는 그대로 둔다.
           if (victim.dotUntil <= this.elapsedMs) victim.dotNextAt = this.elapsedMs + 1000
@@ -535,8 +613,46 @@ export class Battle {
         }
       }
 
-      if (dealt > 0 && hit.attackerSide === 'monster' && hit.attacker.health > 0 && this.insideMist(hit.attacker, 'bloodMist')) {
-        hit.attacker.health = Math.min(hit.attacker.maxHealth, hit.attacker.health + dealt * spellModifiers.bloodLifesteal)
+      // 연쇄 확산(마왕 등): 첫 대상 적중 후 가까운 미적중 적에게 순차 전파
+      let chainPoints: { id: number; x: number; lane: number; damage: number }[] | undefined
+      if (hit.stats.chain && victims.length > 0) {
+        const { maxJumps, range, falloff } = hit.stats.chain
+        const hitIds = new Set(victims.map((v) => v.id))
+        let last = victims[0]
+        let jumpDamage = damage
+        chainPoints = [{ id: last.id, x: last.x, lane: last.lane, damage }]
+        for (let jump = 0; jump < maxJumps; jump++) {
+          jumpDamage = Math.max(1, Math.round(jumpDamage * falloff))
+          let next: Unit | undefined
+          let bestDist = Infinity
+          for (const candidate of this.units) {
+            if (candidate.side !== enemySide || candidate.health <= 0 || hitIds.has(candidate.id)) continue
+            const dist = Math.abs(candidate.x - last.x)
+            if (dist <= range && dist < bestDist) {
+              bestDist = dist
+              next = candidate
+            }
+          }
+          if (!next) break
+          hitIds.add(next.id)
+          dealt += Math.min(next.health, jumpDamage)
+          next.health -= jumpDamage
+          next.hitAt = this.elapsedMs
+          victims.push(next)
+          chainPoints.push({ id: next.id, x: next.x, lane: next.lane, damage: jumpDamage })
+          last = next
+        }
+      }
+
+      if (dealt > 0 && hit.attacker.health > 0) {
+        const unitLifesteal = hit.stats.lifesteal ?? 0
+        const mistLifesteal = hit.attackerSide === 'monster' && this.insideMist(hit.attacker, 'bloodMist')
+          ? spellModifiers.bloodLifesteal
+          : 0
+        const totalLifesteal = unitLifesteal + mistLifesteal
+        if (totalLifesteal > 0) {
+          hit.attacker.health = Math.min(hit.attacker.maxHealth, hit.attacker.health + dealt * totalLifesteal)
+        }
       }
 
       const base = this.bases[enemySide]
@@ -555,6 +671,7 @@ export class Battle {
         kind: 'impact', attackerType: hit.attackerType, side: hit.attackerSide, x, targetLane: hit.targetLane,
         projectile: hit.stats.projectile, splash,
         damage, crit, victims: victims.map((v) => v.id), hitBase: hitsBase,
+        chainPoints,
       })
     }
   }
@@ -625,6 +742,12 @@ export class Battle {
       dotUntil: -Infinity,
       dotNextAt: Infinity,
       dotDamage: 0,
+      rampStacks: 0,
+      rampUntil: -Infinity,
+      auraBuffed: false,
+      slowedUntil: -Infinity,
+      bountyGold: 0,
+      bountyUntil: -Infinity,
     }
     this.units.push(unit)
     this.stats.spawned++
