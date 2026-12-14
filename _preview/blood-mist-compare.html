@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WE ARE LEGION | 피안개 카드 일러스트 시안 비교</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #fff0d6;
+      --muted: #c6a7a7;
+      --rule: #634033;
+      --brass: #f0be73;
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+      color: var(--ink);
+      background: radial-gradient(ellipse at 50% 0, #381825, #190f17 42rem, #120c14);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    main { width: min(920px, 100% - 32px); margin: auto; padding: 28px 0 48px; }
+    h1, h2, h3, p { margin: 0; }
+    header { text-align: center; margin-bottom: 24px; }
+    h1 { font-size: clamp(22px, 3.6vw, 30px); letter-spacing: -.04em; }
+    header p { margin-top: 6px; color: var(--muted); font-size: 13px; }
+    h2 {
+      font-size: 15px;
+      color: var(--brass);
+      margin-bottom: 14px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--rule);
+    }
+    section + section { margin-top: 32px; }
+    .trio {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(10px, 2vw, 20px);
+      align-items: start;
+    }
+    @media (max-width: 560px) {
+      .trio {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    .portrait img.b-cropped {
+      object-position: center 88%;
+      transform: scale(1.26);
+      transform-origin: 50% 84%;
+    }
+    .col {
+      display: grid;
+      gap: 10px;
+      justify-items: center;
+    }
+    .label {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+      text-align: center;
+      word-break: keep-all;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--rule);
+      background: #2a1423;
+      color: var(--brass);
+      white-space: nowrap;
+    }
+    .badge.current {
+      border-color: #d59352;
+      background: #4e1f2d;
+      color: #ffe3a8;
+    }
+    .filename {
+      font-size: 11.5px;
+      color: var(--muted);
+      font-family: ui-monospace, Consolas, monospace;
+    }
+    .card-wrap {
+      width: min(100%, 310px);
+    }
+    .card {
+      --frame-x: 91.7241%;
+      position: relative;
+      display: block;
+      isolation: isolate;
+      width: 100%;
+      aspect-ratio: 666 / 996;
+      container-type: inline-size;
+      color: var(--ink);
+      filter: drop-shadow(0 8px 10px #090409c8);
+    }
+    .frame {
+      position: absolute;
+      inset: 0;
+      background: url("../docs/images/card-frame-concept.png") var(--frame-x) 50% / 230.6306% 102.8112% no-repeat;
+      clip-path: polygon(0 7%, 7% 3.4%, 11% 3.4%, 14.3% .7%, 18% 3.4%, 22% 3.4%, 24% 4.4%, 31% 4.4%, 28.5% 1.7%, 36% 4.4%, 40% 4.5%, 40% 2.8%, 50% 0, 56% 0, 62.5% 2.8%, 62.5% 4.7%, 68% 4.4%, 74% 1.7%, 73% 4.4%, 94% 4.4%, 100% 8.5%, 100% 94%, 94% 98%, 54% 98%, 51% 100%, 48% 98%, 7% 98%, 1.2% 94%, 1.2% 13.5%, 0 13%);
+    }
+    .portrait {
+      position: absolute;
+      inset: 9.2% 4.1% 37.5% 6.6%;
+      overflow: hidden;
+      clip-path: polygon(24% 0, 34% 0, 36% 3%, 39% 3%, 40% 4%, 41% 3%, 50% 8%, 58% 11%, 63% 7%, 71% 3%, 74% 1%, 87% 1%, 100% 12%, 100% 95%, 95% 100%, 6% 100%, 0 95%, 0 14%, 5% 14%, 8% 17%, 11% 13%, 18% 13%, 23% 6%);
+      background: radial-gradient(ellipse at 50% 38%, #66324d, #220f26 68%, #110b14);
+    }
+    .portrait img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 38%;
+    }
+    .portrait::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      box-shadow: inset 0 -8cqw 12cqw #0c060f8c, inset 0 0 4cqw #180914b8;
+      pointer-events: none;
+    }
+    .cost {
+      position: absolute;
+      top: 5.6%;
+      left: 4.2%;
+      width: 20.3%;
+      height: 8.7%;
+      display: grid;
+      place-items: center;
+      color: #3d1319;
+      font: 900 10.7cqw/1 Georgia, serif;
+      font-variant-numeric: lining-nums tabular-nums;
+      background: radial-gradient(ellipse at 50% 15%, #fff0a1, #ffcd66 67%, #e99030);
+      clip-path: polygon(15% 0, 85% 0, 100% 23%, 100% 77%, 85% 100%, 15% 100%, 0 77%, 0 23%);
+      text-shadow: 0 .3cqw #ffefae;
+    }
+    .details {
+      position: absolute;
+      inset: 75.4% 8% auto;
+      display: grid;
+      justify-items: center;
+      gap: .85cqw;
+      text-align: center;
+      text-shadow: 0 1px 2px #1e0718;
+    }
+    .name { font-size: 7.6cqw; font-weight: 900; line-height: 1.2; letter-spacing: -.05em; }
+    .effect { color: #f2c9bd; font-size: 4.8cqw; font-weight: 600; line-height: 1.4; letter-spacing: -.04em; }
+
+    /* 전투 손패 축소 미리보기 */
+    .pair {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: clamp(14px, 3vw, 28px);
+      align-items: start;
+    }
+    .hand-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 28px;
+      padding: 18px 16px;
+      border: 1px solid var(--rule);
+      border-radius: 8px;
+      background: linear-gradient(180deg, #2b1428, #190d1e);
+    }
+    .hand-item {
+      display: grid;
+      justify-items: center;
+      gap: 8px;
+    }
+    .hand-item .card {
+      width: 96px;
+    }
+    .hand-item .effect { display: none; }
+    .hand-item .details {
+      inset: 63.6% 17.4% auto;
+      height: 5.2%;
+      align-content: center;
+      background: linear-gradient(#642630, #32101d);
+    }
+    .hand-item .name { color: #ffe7b6; font-size: 10.5cqw; white-space: nowrap; }
+
+    /* 원본 일러스트 비교 */
+    .raw-frame {
+      width: 100%;
+      border: 1px solid var(--rule);
+      border-radius: 8px;
+      overflow: hidden;
+      background: #140b14;
+      box-shadow: 0 6px 14px #09040990;
+    }
+    .raw-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>피안개 카드 일러스트 시안 비교</h1>
+      <p>두 시안을 카드 프레임 적용 상태 · 손패 크기 · 원본 일러스트로 나란히 비교합니다.</p>
+    </header>
+
+    <section>
+      <h2>1. 카드 프레임 적용 비교</h2>
+      <div class="trio">
+        <div class="col">
+          <div class="label">
+            <span>시안 A · 2인 돌격</span>
+            <span class="badge current">현재 적용</span>
+          </div>
+          <div class="card-wrap">
+            <article class="card" aria-label="피안개 시안 A">
+              <div class="frame" aria-hidden="true"></div>
+              <div class="portrait" aria-hidden="true">
+                <img src="./card-blood-mist-painted.png" alt="피안개 시안 A 일러스트">
+              </div>
+              <div class="cost" aria-hidden="true">120</div>
+              <div class="details">
+                <span class="name">피안개</span>
+                <span class="effect">5초간 공속 +20% · 흡혈 10%</span>
+              </div>
+            </article>
+          </div>
+          <div class="filename">card-blood-mist-painted.png</div>
+        </div>
+
+        <div class="col">
+          <div class="label">
+            <span>시안 B · 원본 크롭</span>
+            <span class="badge">대안 시안</span>
+          </div>
+          <div class="card-wrap">
+            <article class="card" aria-label="피안개 시안 B">
+              <div class="frame" aria-hidden="true"></div>
+              <div class="portrait" aria-hidden="true">
+                <img src="./card-blood-mist-portrait-variant.png" alt="피안개 시안 B 일러스트">
+              </div>
+              <div class="cost" aria-hidden="true">120</div>
+              <div class="details">
+                <span class="name">피안개</span>
+                <span class="effect">5초간 공속 +20% · 흡혈 10%</span>
+              </div>
+            </article>
+          </div>
+          <div class="filename">기본 크롭 (피방울 포함)</div>
+        </div>
+
+        <div class="col">
+          <div class="label">
+            <span>시안 B · 크롭 보정</span>
+            <span class="badge current">피방울 제거</span>
+          </div>
+          <div class="card-wrap">
+            <article class="card" aria-label="피안개 시안 B 보정">
+              <div class="frame" aria-hidden="true"></div>
+              <div class="portrait" aria-hidden="true">
+                <img class="b-cropped" src="./card-blood-mist-portrait-variant.png" alt="피안개 시안 B 크롭 보정 일러스트">
+              </div>
+              <div class="cost" aria-hidden="true">120</div>
+              <div class="details">
+                <span class="name">피안개</span>
+                <span class="effect">5초간 공속 +20% · 흡혈 10%</span>
+              </div>
+            </article>
+          </div>
+          <div class="filename">상단 피방울 크롭 · 1.26x 확대</div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>2. 전투 손패 크기 비교 (소형 가독성)</h2>
+      <div class="hand-row">
+        <div class="hand-item">
+          <article class="card" aria-label="피안개 시안 A 손패 크기">
+            <div class="frame" aria-hidden="true"></div>
+            <div class="portrait" aria-hidden="true">
+              <img src="./card-blood-mist-painted.png" alt="">
+            </div>
+            <div class="cost" aria-hidden="true">120</div>
+            <div class="details">
+              <span class="name">피안개</span>
+            </div>
+          </article>
+          <span class="filename">시안 A (돌격)</span>
+        </div>
+
+        <div class="hand-item">
+          <article class="card" aria-label="피안개 시안 B 손패 크기">
+            <div class="frame" aria-hidden="true"></div>
+            <div class="portrait" aria-hidden="true">
+              <img src="./card-blood-mist-portrait-variant.png" alt="">
+            </div>
+            <div class="cost" aria-hidden="true">120</div>
+            <div class="details">
+              <span class="name">피안개</span>
+            </div>
+          </article>
+          <span class="filename">시안 B (원본)</span>
+        </div>
+
+        <div class="hand-item">
+          <article class="card" aria-label="피안개 시안 B 보정 손패 크기">
+            <div class="frame" aria-hidden="true"></div>
+            <div class="portrait" aria-hidden="true">
+              <img class="b-cropped" src="./card-blood-mist-portrait-variant.png" alt="">
+            </div>
+            <div class="cost" aria-hidden="true">120</div>
+            <div class="details">
+              <span class="name">피안개</span>
+            </div>
+          </article>
+          <span class="filename">시안 B (보정)</span>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>3. 원본 일러스트 비교 (크롭 없음)</h2>
+      <div class="pair">
+        <div class="col">
+          <div class="label"><span>시안 A 원본</span></div>
+          <div class="raw-frame">
+            <img src="./card-blood-mist-painted.png" alt="피안개 시안 A 원본">
+          </div>
+        </div>
+        <div class="col">
+          <div class="label"><span>시안 B 원본</span></div>
+          <div class="raw-frame">
+            <img src="./card-blood-mist-portrait-variant.png" alt="피안개 시안 B 원본">
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
