@@ -1,5 +1,5 @@
 // 브라우저 없이 전투를 돌려 밸런스를 대략 확인한다.
-// 실행: node scripts/sim-check.ts [스테이지 1~3]  (Node 22.18+ 의 타입 제거 기능 사용)
+// 실행: node scripts/sim-check.ts [스테이지 1~6]  (Node 22.18+ 의 타입 제거 기능 사용)
 //   예: node scripts/sim-check.ts 3   → 3스테이지(어려움). 생략하면 1스테이지(쉬움)
 import { Battle } from '../src/game/battle.ts'
 import { productionLines, stages } from '../src/game/data.ts'
