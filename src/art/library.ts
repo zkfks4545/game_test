@@ -7,7 +7,7 @@ import gargoyleFlightUrl from '../assets/gargoyle-flight.png'
 import {
   buildUnitSheets, drawEffects,
 } from './sprites.ts'
-import { drawHumanBaseArt, drawMonsterBaseArt } from './bases.ts'
+import { loadBases } from './bases.ts'
 import { buildGargoyleSheet } from './gargoyle-rig.ts'
 import { vampireRig } from './vampire-rig.ts'
 import { witchRig } from './witch-rig.ts'
@@ -63,7 +63,7 @@ const mercPortraitCrops: Partial<Record<UnitId, [x: number, y: number, size: num
 export async function initArt(): Promise<Art> {
   const flight = new Image()
   flight.src = gargoyleFlightUrl
-  await flight.decode()
+  const [bases] = await Promise.all([loadBases(), flight.decode()])
   const unitSheets = buildUnitSheets()
   unitSheets.vampire = vampireRig.buildSheet()
   unitSheets.witch = witchRig.buildSheet()
@@ -80,8 +80,7 @@ export async function initArt(): Promise<Art> {
   for (const id of Object.keys(units) as UnitId[]) portraits[id] = id === 'gargoyle' ? gargoyleCardUrl : portrait(unitSheets[id], id === 'witch' && witchCodex ? [31, 25, 36] : mercPortraitCrops[id])
 
   const canvases: Record<string, HTMLCanvasElement> = {
-    'base-monster': sheetFrom([drawMonsterBaseArt()]).canvas,
-    'base-human': sheetFrom([drawHumanBaseArt()]).canvas,
+    ...bases,
   }
   for (const [name, pix] of Object.entries(drawEffects())) canvases[`fx-${name}`] = sheetFrom([pix]).canvas
   const menuButtons = buildMenuButtonUrls()

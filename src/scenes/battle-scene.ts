@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import { getArt, unitKey } from '../art/library.ts'
-import { BASE_DRAW_SCALE } from '../art/bases.ts'
+import { BASE_DRAW_SCALE, BASE_GATE_INSET } from '../art/bases.ts'
 import { paintRegion } from '../art/regions.ts'
 import { CANVAS_SCALE, sheetFrom } from '../art/pixel.ts'
 import type { SheetAnims } from '../art/pixel.ts'
@@ -119,9 +119,9 @@ export class BattleScene extends Phaser.Scene {
     const groundY = world.groundY + 4
     const baseY = groundY - Math.round(13 * 0.3)
     this.bases = {
-      monster: this.add.image(world.baseX.monster + 12, baseY, 'base-monster')
+      monster: this.add.image(world.baseX.monster + BASE_GATE_INSET, baseY, 'base-monster')
         .setOrigin(1, 1).setScale(BASE_DRAW_SCALE).setDepth(groundY - 40),
-      human: this.add.image(world.baseX.human - 12, baseY, 'base-human')
+      human: this.add.image(world.baseX.human - BASE_GATE_INSET, baseY, 'base-human')
         .setOrigin(0, 1).setScale(BASE_DRAW_SCALE).setDepth(groundY - 40),
     }
     this.bars = this.add.graphics().setDepth(10_000)
