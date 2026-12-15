@@ -184,12 +184,14 @@ export interface ProductionLine {
 /**
  * 생산라인 후보. cost 는 유닛 1기를 생산할 때마다 내는 골드 (2026-12-11, docs/roguelite-design.md 2.2).
  * 가동·정지는 무료이고 economy.maxLines 슬롯만 제한한다. 골드가 모자라면 그 라인의 생산이 대기한다.
+ * 2026-12-15 재조정: 특수능력을 빼고 스탯만으로 전투력 = √(체력 × 초당 피해)를 구하고, 원거리(임프)는 ×1.3.
+ * 네 유닛 가격 합(130G)을 유지하도록 비례 배분했다 (슬라임 10→17, 고블린 30→28, 미믹 50→53, 임프 40→31).
  */
 export const productionLines: ProductionLine[] = [
-  { unit: 'slime', cost: 10, intervalMs: 1500 },
-  { unit: 'goblin', cost: 30, intervalMs: 3000 },
-  { unit: 'mimic', cost: 50, intervalMs: 4700 },
-  { unit: 'imp', cost: 40, intervalMs: 3000 },
+  { unit: 'slime', cost: 17, intervalMs: 1500 },
+  { unit: 'goblin', cost: 28, intervalMs: 3000 },
+  { unit: 'mimic', cost: 53, intervalMs: 4700 },
+  { unit: 'imp', cost: 31, intervalMs: 3000 },
 ]
 
 export interface MercCard {
