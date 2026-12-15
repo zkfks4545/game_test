@@ -90,6 +90,7 @@ export type BattleEvent =
     splash: number; damage: number; crit: boolean; victims: number[]; hitBase: boolean
     chainPoints?: { id: number; x: number; lane: number; damage: number }[]
   }
+  | { kind: 'poisonTick'; unit: Unit }
   | { kind: 'death'; unit: Unit }
   | { kind: 'baseHit'; side: Side }
   | { kind: 'spellCast'; spell: SpellId; x: number }
@@ -347,6 +348,7 @@ export class Battle {
       while (unit.health > 0 && unit.dotNextAt <= this.elapsedMs + 1e-6 && unit.dotNextAt <= unit.dotUntil + 1e-6) {
         unit.health = Math.max(0, unit.health - unit.dotDamage)
         unit.hitAt = this.elapsedMs
+        this.events.push({ kind: 'poisonTick', unit })
         unit.dotNextAt += 1000
       }
     }
