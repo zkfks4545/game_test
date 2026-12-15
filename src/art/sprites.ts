@@ -521,20 +521,36 @@ export function drawEffects() {
     d.outline('#3a0a3a')
     fx[`digit${n}`] = d
   })
-  const arrow = new Pix(7, 3)
-  arrow.line(0, 1, 5, 1, '#d9c8a0').set(6, 1, STEEL).set(0, 0, '#ffffff').set(0, 2, '#ffffff')
-  fx.arrow = arrow
+  fx.arrow = new Pix(23, 5)
+    .line(0, 2, 19, 2, '#e8b26c')
+    .line(0, 0, 4, 0, '#fff6df').line(1, 1, 5, 1, '#97c0ee')
+    .line(0, 4, 4, 4, '#87a3dc').line(1, 3, 5, 3, '#5675b1')
+    .set(6, 2, '#8b4933').set(17, 2, '#7e5140')
+    .poly([[18, 0], [22, 2], [18, 4], [19, 2]], '#94a7c5')
+    .line(18, 0, 22, 2, '#f5ffff').set(20, 2, '#d4eafb')
   const fire = new Pix(6, 6)
   fire.ellipse(3, 3, 2.2, 2.2, '#ff7a2a').ellipse(3, 3, 1, 1, '#ffe08a')
   fx.fire = fire
-  const curse = new Pix(8, 9)
-  curse
-    .rect(3, 0, 2, 1, '#6e4634').rect(2, 1, 4, 1, '#1b0e20').set(3, 1, '#a6c8b8').set(4, 1, '#a6c8b8')
-    .ellipse(3.5, 5, 3.2, 3.2, '#1b0e20')
-    .ellipse(3.5, 5, 2.3, 2.3, '#1f845c')
-    .ellipse(3.5, 5.3, 1.8, 1.8, '#3fbf86')
-    .set(2, 4, '#7ef0b0').set(3, 4, '#c9ffe2')
-  fx.curse = curse
+
+  // A corked flask with a glass shoulder and a bright liquid line.
+  fx.curse = new Pix(13, 16)
+    .rect(5, 1, 3, 4, '#b67aff').rect(5, 1, 3, 2, '#e99645')
+    .rect(4, 3, 5, 1, '#e2d2ff').rect(5, 4, 1, 3, '#ffffff')
+    .ellipse(6, 9, 5, 5, '#7546ae').ellipse(6, 9, 4, 4, '#b9fcf6')
+    .ellipse(6, 10, 4, 3, '#097457').ellipse(6, 9, 4, 2, '#45f078')
+    .rect(3, 8, 7, 1, '#dcff78').rect(3, 7, 1, 3, '#ffffff')
+    .set(7, 11, '#bfff42').set(5, 6, '#ffffff').outline()
+  fx.venom = new Pix(7, 7)
+    .ellipse(3, 3, 2.4, 2.4, '#066749').ellipse(3, 2.5, 1.7, 1.6, '#75ff48')
+    .set(2, 2, '#ffffff').set(4, 4, '#caff83').outline('#102838')
+  fx.glassShard = new Pix(7, 9)
+    .poly([[1, 1], [5, 3], [3, 7]], '#a77bef').line(1, 1, 3, 6, '#f1fdff').outline()
+  fx.venomSplash = new Pix(37, 23)
+    .poly([[1, 7], [10, 13], [7, 3], [15, 11], [19, 1], [21, 12], [30, 4],
+      [27, 14], [35, 9], [29, 19], [17, 21], [7, 18]], '#00735b')
+    .poly([[4, 10], [13, 16], [10, 8], [17, 14], [19, 5], [21, 15], [28, 8],
+      [25, 17], [32, 13], [26, 19], [12, 19]], '#54f34e')
+    .ellipse(18, 17, 7, 2, '#dfff58').line(15, 17, 20, 16, '#ffffff').outline('#1a193a')
   const heart = new Pix(7, 6)
   heart.rect(1, 1, 2, 2, '#ff6fa8').rect(4, 1, 2, 2, '#ff6fa8').rect(1, 2, 5, 2, '#ff6fa8').rect(2, 4, 3, 1, '#ff6fa8').set(3, 5, '#ff6fa8').set(1, 1, '#ffd0e4')
   fx.charm = heart
@@ -651,20 +667,6 @@ export function drawEffects() {
   fx.px = px
 
   // ── 마법 & 용병 상태 전용 픽셀 이펙트 스프라이트 ──
-  // 1) 마력 파열 거대 성운 폭발 (41x41)
-  const arcaneStar = new Pix(41, 41)
-  arcaneStar.poly([
-    [20, 0], [24, 13], [35, 5], [27, 16], [40, 20], [27, 24], [35, 35], [24, 27],
-    [20, 40], [16, 27], [5, 35], [13, 24], [0, 20], [13, 16], [5, 5], [16, 13],
-  ], '#8e38d6')
-    .poly([
-      [20, 5], [23, 15], [31, 9], [25, 17], [35, 20], [25, 23], [31, 31], [23, 25],
-      [20, 35], [17, 25], [9, 31], [15, 23], [5, 20], [15, 17], [9, 9], [17, 15],
-    ], '#e09eff')
-    .ellipse(20, 20, 7, 7, '#fff2ff')
-    .ellipse(20, 20, 4, 4, '#ffffff')
-  fx.arcaneStar = arcaneStar
-
   // 2) 원근 마법진 (48x18) — 마력 파열 & 마왕 지휘 오라용
   const arcaneRune = new Pix(48, 18)
   arcaneRune.ellipse(24, 9, 23, 8, '#c978ff').ellipse(24, 9, 20, 6.2, null)
@@ -674,47 +676,6 @@ export function drawEffects() {
     .rect(22, 7, 5, 4, '#ffffff')
   fx.arcaneRune = arcaneRune
 
-  // 3) 격퇴의 바람 대형 돌풍 아크 (44x36)
-  const windGust = new Pix(44, 36)
-  windGust.poly([
-    [10, 1], [26, 4], [38, 12], [43, 18], [38, 25], [26, 33], [10, 35],
-    [22, 28], [30, 22], [32, 18], [30, 14], [22, 8],
-  ], '#3dbdb2')
-    .poly([
-      [15, 4], [28, 7], [37, 14], [40, 18], [37, 23], [28, 30], [15, 32],
-      [26, 25], [32, 18], [26, 11],
-    ], '#9cfff2')
-    .line(22, 7, 36, 15, '#ffffff')
-    .line(36, 15, 38, 18, '#ffffff')
-    .line(38, 18, 35, 23, '#ffffff')
-    .line(35, 23, 22, 30, '#e3fffb')
-    .line(2, 10, 18, 11, '#73efdc')
-    .line(0, 18, 22, 18, '#b8fff6')
-    .line(3, 26, 19, 25, '#73efdc')
-  fx.windGust = windGust
-
-  // 4) 다층 뭉게안개 구름 (40x24) — tint로 저주(보라)/피안개(진홍) 겸용
-  const mistCloud = new Pix(40, 24)
-  mistCloud.ellipse(12, 15, 11, 7, '#8e8e9e')
-    .ellipse(26, 15, 12, 7.5, '#8e8e9e')
-    .ellipse(19, 10, 11, 8, '#b8b8c8')
-    .ellipse(11, 13, 8, 5, '#d6d6e4')
-    .ellipse(27, 13, 9, 5.5, '#d6d6e4')
-    .ellipse(19, 9, 8, 5, '#f2f2fa')
-  fx.mistCloud = mistCloud
-
-  // 5) 픽셀 해골 표식 (13x13) — 저주의 안개 & 마녀 저주 DoT
-  const skullMark = new Pix(13, 13)
-  skullMark.ellipse(6, 5, 5.5, 4.8, '#261036')
-    .rect(3, 8, 7, 4, '#261036')
-    .ellipse(6, 5, 4.3, 3.6, '#e6d4ff')
-    .rect(4, 8, 5, 3, '#d4b8fa')
-    .rect(3, 4, 2, 2, '#261036').rect(8, 4, 2, 2, '#261036')
-    .set(4, 5, '#68ff9e').set(8, 5, '#68ff9e')
-    .set(6, 7, '#261036')
-    .set(5, 10, '#261036').set(7, 10, '#261036')
-  fx.skullMark = skullMark
-
   // 6) 픽셀 핏방울 (9x13) — 피안개 & 드라큘라 흡혈
   const bloodDrop = new Pix(9, 13)
   bloodDrop.poly([[4, 0], [8, 7], [7, 11], [4, 12], [1, 11], [0, 7]], '#4a0818')
@@ -722,15 +683,6 @@ export function drawEffects() {
     .rect(3, 6, 3, 4, '#ff5c7c')
     .set(3, 5, '#ffd4de').set(3, 6, '#ffffff')
   fx.bloodDrop = bloodDrop
-
-  // 7) 총공세! 황금 돌격 문양 (34x30)
-  const goldBanner = new Pix(34, 30)
-  goldBanner.poly([[2, 3], [16, 15], [2, 27], [9, 27], [22, 15], [9, 3]], '#b86814')
-    .poly([[12, 3], [26, 15], [12, 27], [19, 27], [32, 15], [19, 3]], '#d9881e')
-    .poly([[5, 5], [17, 15], [5, 25], [9, 25], [20, 15], [9, 5]], '#ffd966')
-    .poly([[15, 5], [27, 15], [15, 25], [19, 25], [30, 15], [19, 5]], '#fff3a8')
-    .line(18, 15, 31, 15, '#ffffff')
-  fx.goldBanner = goldBanner
 
   // 8) 타오르는 픽셀 화염 (15x17) — 가고일 최대 중첩 & 웨어캣 광폭
   const rageFlame = new Pix(15, 17)
@@ -780,6 +732,46 @@ export function drawEffects() {
     .set(4, 4, '#ffffff').set(21, 4, '#ffffff')
   fx.biteBottom = biteBottom
 
+  // Neutral light preserves the hue of each tint. The imp keeps its violet glow.
+  fx.halo = new Pix(21, 21)
+    .ellipse(10, 10, 9.6, 9.6, '#242424').ellipse(10, 10, 7, 7, '#555555')
+    .ellipse(10, 10, 4.4, 4.4, '#ababab')
+
+  // Opaque centers survive bright terrain and the white hit flash on units.
+  fx.splash = new Pix(19, 15)
+    .poly([[1, 4], [7, 7], [10, 1], [12, 7], [18, 5], [14, 12], [5, 12]], '#427bdc')
+    .ellipse(9, 10, 6, 3, '#6addff').ellipse(9, 9, 3, 2, '#ffffff')
+    .set(4, 3, '#bbffff').set(15, 2, '#bbffff')
+  // Feather both arms and their tips into the shield light.
+  const cross = new Pix(25, 31)
+  for (let y = 0; y < cross.h; y++) {
+    for (let x = 0; x < cross.w; x++) {
+      const dx = Math.abs(x - 12)
+      const dy = Math.abs(y - 11)
+      const horizontal = dy ** 2 + Math.max(0, dx - 7) ** 2
+      const vertical = dx ** 2 + Math.max(0, Math.abs(y - 15) - 10) ** 2
+      const alpha = 0.86 * Math.exp(-Math.min(horizontal, vertical) / 6)
+      if (alpha > 0.01) cross.set(x, y, `rgba(255, 237, 144, ${alpha})`)
+    }
+  }
+  fx.bash = cross
+  fx.pierce = new Pix(17, 13)
+    .poly([[0, 6], [7, 4], [9, 0], [11, 4], [16, 6], [11, 8], [9, 12], [7, 8]], '#e28436')
+    .line(2, 6, 14, 6, '#fffbd0').line(9, 3, 9, 9, '#ffffff')
+  fx.fire.set(3, 3, '#ffffff')
+  // Pad before inking so tips at the edge keep a full pixel of outline.
+  for (const key of [
+    'arrow', 'fire', 'heal', 'charm', 'slash', 'thrust', 'downClaw', 'impact',
+    'vampirePunchImpact', 'biteTop', 'biteBottom',
+    'splash', 'pierce',
+  ]) {
+    const source = fx[key]
+    const ink = new Pix(source.w + 2, source.h + 2)
+    for (let y = 0; y < source.h; y++) {
+      for (let x = 0; x < source.w; x++) ink.set(x + 1, y + 1, source.get(x, y))
+    }
+    fx[key] = ink.outline()
+  }
   return fx
 }
 
