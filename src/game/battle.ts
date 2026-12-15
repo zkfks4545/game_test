@@ -8,6 +8,12 @@ import type { MistId, SpellId } from './spell-cards.ts'
 
 export type BattleStatus = 'fighting' | 'victory' | 'defeat'
 
+/** 기본 생산 유닛이 전사할 때 돌려받는 골드: 생산가(총공세 할인 전 기본가) × 비율, 반올림 */
+export function basicDeathGold(unit: UnitId) {
+  const line = productionLines.find((candidate) => candidate.unit === unit)
+  return line ? Math.round(line.cost * economy.basicDeathGoldRate) : 0
+}
+
 /** 의사 랜덤 확률의 한 걸음 C: 확률을 C, 2C, 3C … 로 올릴 때 평균 치명타 비율이 p 가 되는 C 를 찾는다 */
 function prdStep(p: number) {
   const average = (c: number) => {
@@ -473,9 +479,10 @@ export class Battle {
         this.slowedUntil.delete(unit.id)
         this.mistDamageAt.curseMist.delete(unit.id)
         this.mistDamageAt.bloodMist.delete(unit.id)
-        if (unit.side === 'monster' && unitStats[unit.type].tier === 'basic' && economy.basicDeathGold > 0) {
-          this.gold += economy.basicDeathGold
-          this.events.push({ kind: 'goldGain', x: unit.x, lane: unit.lane, amount: economy.basicDeathGold, bonus: false })
+        const deathGold = unit.side === 'monster' && unitStats[unit.type].tier === 'basic' ? basicDeathGold(unit.type) : 0
+        if (deathGold > 0) {
+          this.gold += deathGold
+          this.events.push({ kind: 'goldGain', x: unit.x, lane: unit.lane, amount: deathGold, bonus: false })
         } else if (unit.side === 'human') {
           const mimicBonus = unit.bountyGold > 0 && this.elapsedMs <= unit.bountyUntil ? unit.bountyGold : 0
           const totalGain = economy.enemyKillGold + mimicBonus
