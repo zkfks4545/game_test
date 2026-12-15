@@ -1015,7 +1015,32 @@ export class BattleScene extends Phaser.Scene {
 
     // 1) 저주의 안개 / 피안개 — 지속 중 실제 픽셀 안개 구름 & 해골/핏방울을 계속 피워올림
     const emitMist = !this.reducedMotion && elapsed - this.lastMistEmitAt >= 260
-    if (emitMist && (this.battle.mistZones.length > 0 || this.battle.bloodMarks.size > 0)) this.lastMistEmitAt = elapsed
+    if (emitMist && (this.battle.mistZones.length > 0 || this.battle.bloodMarks.size > 0 || this.battle.windZones.length > 0)) {
+      this.lastMistEmitAt = elapsed
+    }
+
+    // 격퇴의 바람 — 머무는 동안 청록 경계와 적 기지 쪽으로 흐르는 바람 줄기
+    for (const zone of this.battle.windZones) {
+      const { radius, color } = spells.repellingWind
+      this.bars.fillStyle(0x1c5c58, 0.16).fillEllipse(zone.x, ground - 8, radius * 2, 20)
+      this.bars.lineStyle(1, color, 0.45 + pulse * 0.25).strokeEllipse(zone.x, ground - 8, radius * 2, 20)
+      if (emitMist) {
+        for (let i = 0; i < 3; i++) {
+          const sx = zone.x + Phaser.Math.Between(-radius, radius - 20)
+          const sy = ground - Phaser.Math.Between(6, 40)
+          const streak = this.add.image(sx, sy, 'fx-px').setDepth(9_065).setBlendMode(Phaser.BlendModes.ADD)
+            .setTint(i % 2 ? 0xffffff : color).setScale(Phaser.Math.Between(7, 12), 1).setAlpha(0.8)
+          this.tweens.add({
+            targets: streak,
+            x: sx + Phaser.Math.Between(26, 44),
+            alpha: 0,
+            duration: Phaser.Math.Between(320, 480),
+            ease: 'Quad.Out',
+            onComplete: () => streak.destroy(),
+          })
+        }
+      }
+    }
 
     // 피안개 — 걸린 유닛 발밑에 붉은 그림자를 깔고, 가끔 핏방울을 피워 올린다
     for (const [id, mark] of this.battle.bloodMarks) {
