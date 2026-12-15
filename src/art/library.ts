@@ -3,13 +3,12 @@ import type * as Phaser from 'phaser'
 import { makeCanvas, sheetFrom } from './pixel.ts'
 import type { Sheet } from './pixel.ts'
 import gargoyleCardUrl from '../assets/gargoyle-card.png'
-import gargoyleFlightUrl from '../assets/gargoyle-flight.png'
 import {
   buildUnitSheets, drawEffects,
   paintBattleBackground,
 } from './sprites.ts'
 import { drawHumanBaseArt, drawMonsterBaseArt } from './bases.ts'
-import { buildGargoyleSheet } from './gargoyle-rig.ts'
+import { buildGargoyleRigSheet, gargoyleRigA } from './gargoyle-rig.ts'
 import { vampireRig } from './vampire-rig.ts'
 import { witchRig } from './witch-rig.ts'
 import { buildWitchCodexSheet } from './witch-codex-sheet.ts'
@@ -62,9 +61,6 @@ const mercPortraitCrops: Partial<Record<UnitId, [x: number, y: number, size: num
 }
 
 export async function initArt(): Promise<Art> {
-  const flight = new Image()
-  flight.src = gargoyleFlightUrl
-  await flight.decode()
   const unitSheets = buildUnitSheets()
   unitSheets.vampire = vampireRig.buildSheet()
   unitSheets.witch = witchRig.buildSheet()
@@ -76,7 +72,7 @@ export async function initArt(): Promise<Art> {
   unitSheets.mage = clericRig.buildSheet()
   unitSheets.mimic = await buildMimicSheet()
   unitSheets.demonQueen = await buildDemonQueenSheet()
-  unitSheets.gargoyle = buildGargoyleSheet(flight)
+  unitSheets.gargoyle = buildGargoyleRigSheet(gargoyleRigA)
   const portraits = {} as Record<UnitId, string>
   for (const id of Object.keys(units) as UnitId[]) portraits[id] = id === 'gargoyle' ? gargoyleCardUrl : portrait(unitSheets[id], id === 'witch' && witchCodex ? [31, 25, 36] : mercPortraitCrops[id])
 

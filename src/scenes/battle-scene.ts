@@ -374,8 +374,8 @@ export class BattleScene extends Phaser.Scene {
           spriteX = direction * Math.min(direction * spriteX, Math.round(direction * faceX - reachX))
         }
       }
-      const flightLift = unit.type === 'gargoyle' ? 13 : 0
-      if (flightLift) this.bars.fillStyle(0x130e21, 0.62).fillEllipse(spriteX, y, 26, 5)
+      const flightLift = unit.type === 'gargoyle' ? 10 : 0
+      if (flightLift) this.bars.fillStyle(0x130e21, 0.48).fillEllipse(spriteX, y, 22, 4)
       sprite.setPosition(spriteX, y - flightLift).setDepth(y)
 
       sprite.setFrame(frame)
@@ -401,7 +401,7 @@ export class BattleScene extends Phaser.Scene {
       else if (stunned) sprite.setTint(0xffa8d8)
       else sprite.clearTint()
 
-      const top = sprite.y - view.height + 6
+      const top = sprite.y - view.height + (unit.type === 'gargoyle' ? 14 : 6)
       if (unit.health < unit.maxHealth) {
         const w = 16
         const x = Math.round(unit.x) - w / 2
