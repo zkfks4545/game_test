@@ -1,0 +1,118 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>마왕 · 공속 오라 비교</title>
+<style>
+body{max-width:800px;margin:18px auto;padding:0 10px;background:#17131f;color:#fef5eb;font:14px system-ui}
+h2{font-size:20px;margin:0 0 10px}nav{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0}button,select{font:inherit;background:#30293e;color:inherit;border:1px solid #645478;border-radius:6px;padding:6px 9px;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#ffd48b;color:#221423}main{position:relative}canvas{display:block;width:100%;image-rendering:pixelated}b{position:absolute;background:#17131fdb;padding:4px 9px;border-radius:5px;left:6px;top:6px}b+b{top:calc(50% + 6px);color:#ffd48b}p{color:#cabbd6;line-height:1.55;margin:8px 0}output{color:#ffdf9a}
+</style>
+<h2>마왕의 공격속도 오라</h2>
+<nav><select id="mode"><option>오라 수혜 아군</option><option>40기 교전</option><option>40기 + 마법</option></select><select id="region"></select></nav>
+<main id="arena"><b>이전 · 072dec6</b><b>현재</b></main>
+<nav><button id="play">재생</button><button id="again">처음부터</button><button id="slow">0.5배속</button><button id="freeze" aria-pressed="true">명중 후 정지</button></nav>
+<output id="info">전투 준비 중…</output>
+<p>위아래 모두 같은 배치에서 시작합니다. 마왕의 공격은 양쪽 모두 이전 버전입니다. 아래 화면에서 공속 +10%를 받는 아군의 몸을 금빛 오라가 감쌉니다. 마법을 켜면 피안개·저주의 안개에 이어 마력 파열과 격퇴의 바람을 시전합니다.</p>
+<script type="module">
+import Phaser from 'phaser'
+import {Battle} from '/src/game/battle.ts'
+import {world,stages} from '/src/game/data.ts'
+import {initArt,registerTextures} from '/src/art/library.ts'
+import {paintRegion} from '/src/art/regions.ts'
+import {sheetFrom} from '/src/art/pixel.ts'
+
+const layout=new DOMParser().parseFromString(await (await fetch('/index.html')).text(),'text/html')
+for(const root of layout.querySelectorAll('#title-ui,#battle-ui,#result-ui')){
+ root.hidden=true
+ document.body.append(root)
+}
+const {BattleScene}=await import('/src/scenes/battle-scene.ts')
+const el=id=>document.getElementById(id)
+stages.forEach(s=>el('region').add(new Option(s.name,s.region)))
+let speed=1,freeze=true,paused=false,game
+const mode=()=>el('mode').selectedIndex
+const params=new URLSearchParams(location.search)
+el('mode').selectedIndex=Number(params.get('mode')||0)
+el('region').selectedIndex=Number(params.get('stage')||1)-1
+const W=640,H=256
+const pairs=[]
+class Sample extends BattleScene{
+ constructor(index){
+  super()
+  this.index=index
+  this.sys.settings.key='sample'+index
+  this.sys.settings.active=true
+  pairs.push(this)
+ }
+ create(){
+  registerTextures(this.textures)
+  this.cameras.main.setViewport(0,H*this.index,W,H).setOrigin(0,0).setZoom(2).setScroll(160,158)
+  this.views=new Map()
+  this.bars=this.add.graphics().setDepth(10000)
+  const key=el('region').value
+  if(!this.textures.exists(key))this.textures.addCanvas(key,sheetFrom([paintRegion(key)]).canvas)
+  this.add.image(0,0,key).setOrigin(0)
+  this.time.timeScale=this.tweens.timeScale=speed
+  el('play').textContent='일시정지'
+  this.tick=0;this.accumulator=0;this.chain=0;this.hitTick=0
+  this.lastMistEmitAt=this.lastAssaultEmitAt=-Infinity
+  let seed=177
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const battle=this.battle=new Battle({...stages[0],waves:[]},rand)
+  battle.lines.length=0
+  const place=(type,x,delay)=>{
+   const u=battle.spawn(type)
+   u.x=x;u.nextAttackAt=delay
+   return u
+  }
+  place('demonQueen',246,mode()?300:600)
+  if(mode()===0){
+    place('witch',193,2200)
+    place('imp',282,2200)
+    place('goblin',308,2200)
+    for(let i=0;i<4;i++)place('shieldbearer',340+i*28,9000)
+  }else{
+   const front=['mimic','slime','goblin','werecat','gargoyle','vampire']
+   const back=['imp','witch','succubus']
+   for(let i=0;i<19;i++)place(i<12?front[i%6]:back[i%3],i<12?312-i*4:250-(i-12)*10,rand()*1250)
+   for(let i=0;i<20;i++)place(i<12?(i%2?'swordsman':'shieldbearer'):i%3?'archer':'mage',328+i*6,rand()*1150)
+  }
+  battle.drainEvents()
+  this.syncUnits()
+ }
+ drawHaste(...args){if(this.index)super.drawHaste(...args)}
+ update(_,dt){
+  this.accumulator+=Math.min(dt,50)*speed
+  while(this.accumulator>=world.stepMs){
+   this.accumulator-=world.stepMs
+   this.tick++
+   if(mode()===2){
+    const spell={4:'bloodMist',10:'curseMist',39:'arcaneBurst',64:'repellingWind'}[this.tick]
+    if(spell)this.battle.castSpell(spell,spell==='bloodMist'?303:343)
+   }
+   this.battle.step()
+   for(const e of this.battle.drainEvents()){
+    const queen=e.attackerType==='demonQueen'||e.attacker?.type==='demonQueen'
+    if(queen&&e.kind==='impact'){this.chain=e.victims.length;if(this.chain>1)this.hitTick=this.tick}
+    this.handle(e)
+   }
+  }
+  this.syncUnits()
+  if(this.index){
+   el('info').textContent=(this.tick/30).toFixed(2)+'초 · 생존 '+this.battle.units.length+'기 · 오라 수혜 '+this.battle.units.filter(u=>u.auraBuffed).length+'기 · 마왕 적중 '+this.chain+'기'
+   if(freeze&&this.hitTick&&this.tick>=this.hitTick+4){this.hitTick=0;setPaused(true)}
+   if(this.tick>=110)restart()
+  }
+ }
+}
+function setPaused(value){
+ paused=value
+ for(const s of pairs)if(s.scene)value?s.scene.pause():s.scene.resume()
+ el('play').textContent=value?'재생':'일시정지'
+}
+function restart(){setPaused(false);for(const s of pairs)if(s.scene)s.scene.restart()}
+el('play').onclick=()=>setPaused(!paused)
+el('again').onclick=el('mode').onchange=el('region').onchange=restart
+el('slow').onclick=()=>{speed=speed===1?.5:1;el('slow').setAttribute('aria-pressed',speed<1);for(const s of pairs)s.time.timeScale=s.tweens.timeScale=speed}
+el('freeze').onclick=()=>{freeze=!freeze;el('freeze').setAttribute('aria-pressed',freeze);if(!freeze)setPaused(false)}
+await initArt()
+game=new Phaser.Game({parent:'arena',width:W,height:H*2,pixelArt:true,roundPixels:true,audio:{noAudio:true},scene:[new Sample(0),new Sample(1)]})
+</script></html>
