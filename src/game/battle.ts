@@ -160,11 +160,16 @@ export class Battle {
 
   /** 저주의 안개처럼 자리에 남는 안개 */
   mistZones: MistZone[] = []
+  /** 격퇴의 바람: 5초간 머물며 범위 안 적을 계속 밀어내는 돌풍 */
+  windZones: { x: number; until: number; nextTick: number }[] = []
+  /** 이번 스텝에 바람에 밀린 유닛. 쫓아가는 쪽이 밀린 거리만큼 사거리 여유를 받는다. */
+  private readonly windPushed = new Set<number>()
   /** 피안개: 발동 순간 전장에 있던 유닛 id → 효과 종료 시각과 다음 안개 피해 시각 */
   bloodMarks = new Map<number, { until: number; nextTick: number }>()
   assaultUntil = -Infinity
   private readonly slowedUntil = new Map<number, number>()
   private readonly curseMistDamageAt = new Map<number, number>()
+  private readonly windDamageAt = new Map<number, number>()
   private echoes: { target: Unit; at: number }[] = []
   private nextId = 1
   private pending: PendingHit[] = []
@@ -287,17 +292,9 @@ export class Battle {
         }
         break
       }
-      case 'repellingWind': {
-        const card = spells[spell]
-        const victims = this.units.filter((unit) => this.inSpellRange(unit, x, card.radius))
-        this.spellDamage(spell, victims, card.damage)
-        for (const unit of victims) {
-          if (unit.health <= 0) continue
-          unit.x = Math.min(world.baseX.human, unit.x + card.push)
-          this.slowedUntil.set(unit.id, this.elapsedMs + card.durationMs)
-        }
+      case 'repellingWind':
+        this.windZones.push({ x, until: this.elapsedMs + spells[spell].durationMs, nextTick: this.elapsedMs + 1000 })
         break
-      }
     }
   }
 
@@ -339,6 +336,29 @@ export class Battle {
       for (const zone of due) zone.nextTick += 1000
     }
     this.mistZones = this.mistZones.filter((zone) => zone.until > this.elapsedMs + 1e-6)
+
+    // 격퇴의 바람: 범위 안 적을 매 스텝 조금씩 밀고 둔화, 1초마다 피해 (겹쳐도 유닛당 초당 한 번)
+    // 실제 이동 = 이동속도 × (1 − slow) − push. 걷는 적은 천천히 다가오고, 멈춰 싸우는 적은 밀려난다.
+    const wind = spells.repellingWind
+    const windActive = this.windZones.filter((zone) => zone.until > this.elapsedMs - world.stepMs + 1e-6)
+    this.windPushed.clear()
+    if (windActive.length > 0) {
+      for (const unit of this.units) {
+        if (!windActive.some((zone) => this.inSpellRange(unit, zone.x, wind.radius))) continue
+        unit.x = Math.min(world.baseX.human, unit.x + wind.push * world.stepMs / 1000)
+        this.slowedUntil.set(unit.id, this.elapsedMs + world.stepMs + 1)
+        this.windPushed.add(unit.id)
+      }
+      const windDue = windActive.filter((zone) => zone.nextTick <= this.elapsedMs + 1e-6 && zone.nextTick <= zone.until + 1e-6)
+      if (windDue.length > 0) {
+        const victims = this.units.filter((unit) => windDue.some((zone) => this.inSpellRange(unit, zone.x, wind.radius))
+          && (this.windDamageAt.get(unit.id) ?? -Infinity) <= this.elapsedMs - 1000 + 1e-6)
+        for (const unit of victims) this.windDamageAt.set(unit.id, this.elapsedMs)
+        this.spellDamage('repellingWind', victims, wind.damage)
+        for (const zone of windDue) zone.nextTick += 1000
+      }
+    }
+    this.windZones = this.windZones.filter((zone) => zone.until > this.elapsedMs + 1e-6)
 
     // 피안개: 걸린 적에게 초당 피해
     const bloodVictims: Unit[] = []
@@ -477,7 +497,9 @@ export class Battle {
         continue
       }
 
-      if (gap <= stats.range) {
+      // 바람에 밀린 적은 이번 스텝에 밀린 거리만큼 여유를 줘서, 쫓아가기만 하고 공격을 못 하는 일을 막는다.
+      const pushSlack = !targetIsBase && this.windPushed.has(enemy!.id) ? spells.repellingWind.push * dt / 1000 + 1e-6 : 0
+      if (gap <= stats.range + pushSlack) {
         if (this.elapsedMs >= unit.nextAttackAt) this.attack(unit, stats, targetIsBase ? 'base' : enemy!, gap)
         continue
       }
@@ -497,6 +519,7 @@ export class Battle {
       else {
         this.slowedUntil.delete(unit.id)
         this.curseMistDamageAt.delete(unit.id)
+        this.windDamageAt.delete(unit.id)
         this.bloodMarks.delete(unit.id)
         if (unit.side === 'monster' && unitStats[unit.type].tier === 'basic' && economy.basicDeathGold > 0) {
           this.gold += economy.basicDeathGold

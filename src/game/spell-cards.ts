@@ -2,7 +2,8 @@ import { mercCards } from './data.ts'
 
 export const spells = {
   arcaneBurst: { name: '마력 파열', cost: 140, radius: 24, damage: 80, echoDamage: 30, echoMs: 1000, color: 0xe0a0ff, description: '범위 피해 80. 적중한 적에게 1초 후 추가 피해 30.' },
-  repellingWind: { name: '격퇴의 바람', cost: 75, radius: 28, damage: 10, push: 20, slow: 0.4, durationMs: 2000, color: 0x73efdc, description: '범위 피해 10. 적을 20px 밀고 2초간 이동속도를 40% 낮춘다.' },
+  // 2026-12-15: 한 번 밀기 → 5초간 머무는 돌풍. damage 는 1초마다, push 는 초당 px. 범위 28 → 56
+  repellingWind: { name: '격퇴의 바람', cost: 75, radius: 56, damage: 2, push: 5, slow: 0.4, durationMs: 5000, color: 0x73efdc, description: '5초간 돌풍. 범위 안 적에게 초당 피해 2, 초당 5px씩 밀어내고 이동속도 −40%.' },
   curseMist: { name: '저주의 안개', cost: 110, radius: 60, damage: 12, durationMs: 5000, color: 0xb381f4, description: '5초간 적에게 초당 피해 12. 안개 속 적의 공격력 −20%.' },
   grandAssault: { name: '총공세!', cost: 105, radius: 0, durationMs: 8000, color: 0xffcf71, description: '8초간 생산 간격 −20%, 생산비 −50%, 골드 수입 +50%, 아군 이동속도 +25%.' },
   // 2026-12-15: 피안개는 범위 없이 발동 순간 전장에 있던 모든 유닛에게 적용한다 (이후 나온 유닛은 제외)
