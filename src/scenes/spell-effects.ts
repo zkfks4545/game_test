@@ -42,7 +42,8 @@ export class SpellEffects {
   }
 
   cast(spell: SpellId, x: number, at: number) {
-    if (spell === 'arcaneBurst' || spell === 'repellingWind') {
+    // 격퇴의 바람은 지속 시간 동안 battle.windZones를 보고 draw()에서 돌풍을 반복 재생한다
+    if (spell === 'arcaneBurst') {
       this.flashes.push({ spell, x, y: floor - 26, at })
     }
   }
@@ -73,6 +74,12 @@ export class SpellEffects {
       else this.rupture(f, t, reduced)
       return true
     })
+    // 격퇴의 바람: 기존 돌풍 연출(760ms)을 지속 시간 내내 반복 재생한다
+    for (const zone of battle.windZones) {
+      const age = now - (zone.until - spells.repellingWind.durationMs)
+      if (age < 0) continue
+      this.wind(zone.x, (age % 760) / 760, reduced)
+    }
     for (const zone of battle.mistZones) {
       const spec = spells[zone.spell]
       const remaining = zone.until - now
