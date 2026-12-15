@@ -85,8 +85,6 @@ export class SpellEffects {
       if (blood) this.blood(zone.x, radius, time, opacity)
       else this.curse(zone.x, radius, time, opacity)
     }
-    // 격퇴의 바람: 머무는 동안 범위에 계속 바람이 흐른다
-    for (const zone of battle.windZones) this.windZone(zone.x, zone.until - now, reduced)
     // 피안개: 범위가 없어져서, 기존 피안개 연출(fog + blood)을 걸린 유닛들이 퍼져 있는 구간 전체에 깐다
     const marked = battle.units.filter(unit => unit.health > 0 && (battle.bloodMarks.get(unit.id)?.until ?? -Infinity) > now)
     if (marked.length > 0) {
@@ -102,34 +100,6 @@ export class SpellEffects {
       this.blood((left + right) / 2, radius, time, opacity)
     }
     if (battle.assaultUntil > now) this.assault(battle.assaultUntil - now, reduced)
-  }
-
-  private windZone(x: number, remaining: number, reduced: boolean) {
-    const { radius, durationMs } = spells.repellingWind
-    const age = durationMs - remaining
-    const a = clamp(remaining / 400) * clamp(age / 200)
-    const t = reduced ? .4 : age / 1000
-    const y = floor - 7
-    this.back.fillStyle(0x12949e, a * .24).fillEllipse(x, y, radius * 2, 14)
-    for (const side of [-1, 1]) {
-      this.front.fillStyle(0x24c9bc, a).fillRect(round(x + side * radius), y - 7, 2, 11)
-      glint(this.front, x + side * radius, y - 7, 3, 0xd5fff5, a)
-    }
-    // 적 기지 쪽으로 흐르는 바람 줄기와 굴러가는 잎
-    for (let i = 0; i < 12; i++) {
-      const phase = (t * 1.1 + i * .618) % 1
-      const px = x - radius + phase * radius * 2
-      const py = floor - 6 - (i * 9 % 36) - sin(phase * PI + i) * 3
-      const len = 8 + i % 3 * 5
-      const alpha = a * sin(phase * PI)
-      ribbon(i % 2 ? this.front : this.back, [{ x: px - len, y: py }, { x: px, y: py }], 2, 0x24c9bc, alpha * .8)
-      ribbon(this.front, [{ x: px - len * .6, y: py }, { x: px, y: py }], 1, 0xe9ffff, alpha)
-      if (i % 4 === 0) {
-        const tilt = sin(i + t * 9) * 3
-        shape(this.front, 0x14554c, alpha, [px - 5, py - tilt, px, py - 3, px + 5, py + tilt, px, py + 3])
-        shape(this.front, 0xbafb97, alpha, [px - 5, py - tilt, px, py - 2, px + 5, py + tilt])
-      }
-    }
   }
 
   private crystal(x: number, y: number, angle: number, length: number, alpha: number) {
