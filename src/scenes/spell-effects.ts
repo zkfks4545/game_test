@@ -42,7 +42,8 @@ export class SpellEffects {
   }
 
   cast(spell: SpellId, x: number, at: number) {
-    if (spell === 'arcaneBurst' || spell === 'repellingWind') {
+    // 격퇴의 바람은 지속 시간 동안 battle.windZones를 보고 draw()에서 돌풍을 반복 재생한다
+    if (spell === 'arcaneBurst') {
       this.flashes.push({ spell, x, y: floor - 26, at })
     }
   }
@@ -73,6 +74,12 @@ export class SpellEffects {
       else this.rupture(f, t, reduced)
       return true
     })
+    // 격퇴의 바람: 기존 돌풍 연출(760ms)을 지속 시간 내내 반복 재생한다
+    for (const zone of battle.windZones) {
+      const age = now - (zone.until - spells.repellingWind.durationMs)
+      if (age < 0) continue
+      this.wind(zone.x, (age % 760) / 760, reduced)
+    }
     for (const zone of battle.mistZones) {
       const spec = spells[zone.spell]
       const remaining = zone.until - now
@@ -84,6 +91,20 @@ export class SpellEffects {
       this.fog(zone.x, radius, time, opacity, blood)
       if (blood) this.blood(zone.x, radius, time, opacity)
       else this.curse(zone.x, radius, time, opacity)
+    }
+    // 피안개: 범위가 없어져서, 기존 피안개 연출(fog + blood)을 걸린 유닛들이 퍼져 있는 구간 전체에 깐다
+    const marked = battle.units.filter(unit => unit.health > 0 && (battle.bloodMarks.get(unit.id)?.until ?? -Infinity) > now)
+    if (marked.length > 0) {
+      const until = Math.max(...marked.map(unit => battle.bloodMarks.get(unit.id)!.until))
+      const left = Math.min(...marked.map(unit => unit.x)), right = Math.max(...marked.map(unit => unit.x))
+      const remaining = until - now
+      const age = spells.bloodMist.durationMs - remaining
+      const opacity = clamp(remaining / 300)
+      const time = reduced ? 0.4 : age / 1000
+      const span = Math.max(24, (right - left) / 2 + 14)
+      const radius = span * (reduced ? 1 : 0.4 + 0.6 * out(age / 240))
+      this.fog((left + right) / 2, radius, time, opacity, true)
+      this.blood((left + right) / 2, radius, time, opacity)
     }
     if (battle.assaultUntil > now) this.assault(battle.assaultUntil - now, reduced)
   }

@@ -3,7 +3,7 @@
 //   예: node scripts/sim-check.ts 3   → 3스테이지(어려움). 생략하면 1스테이지(쉬움)
 import { Battle } from '../src/game/battle.ts'
 import { productionLines, stages } from '../src/game/data.ts'
-import { battleCards } from '../src/game/spell-cards.ts'
+import { battleCards, spellNeedsTarget } from '../src/game/spell-cards.ts'
 import type { UnitId } from '../src/game/data.ts'
 
 const stageArg = Number(process.argv[2] ?? 1)
@@ -52,7 +52,7 @@ function playCards(reserve = 0): Strategy {
     for (let slot = 0; slot < battle.hand.length; slot++) {
       const card = battleCards[battle.hand[slot]]
       if (battle.gold - card.cost < reserve) continue
-      if (card.kind === 'merc' || card.spell === 'grandAssault') {
+      if (card.kind === 'merc' || !spellNeedsTarget(card.spell)) {
         battle.playCard(slot)
       } else {
         const target = battle.units.find((unit) => unit.side === 'human' && unit.health > 0)

@@ -5,7 +5,7 @@ import { paintRegion } from '../art/regions.ts'
 import { CANVAS_SCALE, sheetFrom } from '../art/pixel.ts'
 import type { SheetAnims } from '../art/pixel.ts'
 import { Battle } from '../game/battle.ts'
-import { battleCards, spells } from '../game/spell-cards.ts'
+import { battleCards, spellNeedsTarget, spells } from '../game/spell-cards.ts'
 import { SpellEffects } from './spell-effects.ts'
 import type { BattleEvent, Unit } from '../game/battle.ts'
 import { stages, unitStats, world } from '../game/data.ts'
@@ -157,7 +157,7 @@ export class BattleScene extends Phaser.Scene {
   private selectCard(slot: number) {
     if (this.paused || this.ended || !this.battle.canPlayCard(slot)) return
     const card = battleCards[this.battle.hand[slot]]
-    if (card.kind === 'spell' && card.spell !== 'grandAssault') {
+    if (card.kind === 'spell' && spellNeedsTarget(card.spell)) {
       this.aim = this.aim?.slot === slot ? undefined : {
         slot,
         x: this.battle.units.find((unit) => unit.side === 'human' && unit.health > 0)?.x
