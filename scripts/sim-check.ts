@@ -37,6 +37,16 @@ function buildLines(...unitsToBuild: UnitId[]): Strategy {
   }
 }
 
+/** 기본 슬라임 라인을 끄고 다른 두 라인을 가동한다 (슬라임을 버리는 운용) */
+function withoutSlime(...unitsToBuild: UnitId[]): Strategy {
+  const build = buildLines(...unitsToBuild)
+  return (battle) => {
+    const slime = lineIndex('slime')
+    if (battle.isLineBuilt(slime)) battle.cancelLine(slime)
+    build(battle)
+  }
+}
+
 function playCards(reserve = 0): Strategy {
   return (battle) => {
     for (let slot = 0; slot < battle.hand.length; slot++) {
@@ -64,6 +74,9 @@ const strategies: Record<string, Strategy> = {
   '라인만 (슬라임+고블린)': buildLines('goblin'),
   '라인만 (슬라임+미믹)': buildLines('mimic'),
   '라인만 (슬라임+임프)': buildLines('imp'),
+  '라인만 (고블린+임프, 슬라임 정지)': withoutSlime('goblin', 'imp'),
+  '라인만 (미믹+임프, 슬라임 정지)': withoutSlime('mimic', 'imp'),
+  '라인만 (고블린+미믹, 슬라임 정지)': withoutSlime('goblin', 'mimic'),
   '카드만 (슬라임 기본+용병·마법)': playCards(),
   '라인(슬라임+고블린) → 카드': both(buildLines('goblin'), playCards()),
   '라인(슬라임+미믹) → 카드': both(buildLines('mimic'), playCards()),
