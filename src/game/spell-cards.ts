@@ -7,7 +7,7 @@ export const spells = {
   curseMist: { name: '저주의 안개', cost: 110, radius: 80, damage: 12, durationMs: 5000, color: 0xb381f4, description: '5초간 적에게 초당 피해 12. 안개 속 적의 공격력 −20%.' },
   grandAssault: { name: '총공세!', cost: 105, radius: 0, durationMs: 8000, color: 0xffcf71, description: '8초간 생산 간격 −20%, 생산비 −50%, 골드 수입 +50%, 아군 이동속도 +25%.' },
   // 2026-12-15: 피안개는 범위 없이 발동 순간 전장에 있던 모든 유닛에게 적용한다 (이후 나온 유닛은 제외)
-  bloodMist: { name: '피안개', cost: 120, radius: 0, damage: 1, durationMs: 5000, color: 0xff6583, description: '발동 순간 전장의 모든 유닛에게 5초간: 아군 공격속도 +20%, 직접 공격 흡혈 10%. 적은 초당 피해 1.' },
+  bloodMist: { name: '피안개', cost: 120, radius: 0, damage: 1, durationMs: 10000, color: 0xff6583, description: '발동 순간 전장의 모든 유닛에게 10초간: 아군 공격속도 +50%, 공격력 +6, 초당 체력 3 회복. 적은 초당 피해 1.' },
 } as const
 
 export const spellModifiers = {
@@ -16,8 +16,12 @@ export const spellModifiers = {
   assaultLineCost: 0.5,
   assaultGold: 1.5,
   assaultMove: 1.25,
-  bloodAttackRate: 1.2,
-  bloodLifesteal: 0.1,
+  // 2026-12-15: 피안개 흡혈 제거 → 공격속도·고정 공격력 증가 + 천천히 회복
+  bloodAttackRate: 1.5,
+  /** 피안개가 걸린 아군의 공격 1회당 추가 피해 (고정값) */
+  bloodDamageBonus: 6,
+  /** 피안개가 걸린 아군의 초당 체력 회복 */
+  bloodRegenPerSecond: 3,
 } as const
 
 export type SpellId = keyof typeof spells

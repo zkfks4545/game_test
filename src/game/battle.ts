@@ -360,11 +360,17 @@ export class Battle {
     }
     this.windZones = this.windZones.filter((zone) => zone.until > this.elapsedMs + 1e-6)
 
-    // 피안개: 걸린 적에게 초당 피해
+    // 피안개: 걸린 아군은 천천히 회복, 걸린 적에게는 초당 피해
     const bloodVictims: Unit[] = []
     for (const unit of this.units) {
       const mark = this.bloodMarks.get(unit.id)
-      if (!mark || unit.side !== 'human' || unit.health <= 0) continue
+      if (!mark || unit.health <= 0) continue
+      if (unit.side === 'monster') {
+        if (mark.until > this.elapsedMs - world.stepMs + 1e-6) {
+          unit.health = Math.min(unit.maxHealth, unit.health + spellModifiers.bloodRegenPerSecond * world.stepMs / 1000)
+        }
+        continue
+      }
       if (mark.nextTick <= this.elapsedMs + 1e-6 && mark.nextTick <= mark.until + 1e-6) {
         bloodVictims.push(unit)
         mark.nextTick += 1000
@@ -606,7 +612,9 @@ export class Battle {
       const berserkMult = berserk && hit.attacker.health > 0
         ? 1 + berserk.maxDamageBonus * Math.max(0, 1 - hit.attacker.health / hit.attacker.maxHealth)
         : 1
-      const damage = Math.round(hit.stats.damage * berserkMult * (crit ? combat.critMultiplier : 1))
+      const bloodBonus = hit.attackerSide === 'monster' && hit.stats.projectile !== 'heal'
+        && this.insideMist(hit.attacker, 'bloodMist') ? spellModifiers.bloodDamageBonus : 0
+      const damage = Math.round((hit.stats.damage + bloodBonus) * berserkMult * (crit ? combat.critMultiplier : 1))
         * (weakened ? spellModifiers.curseDamage : 1)
       const victims: Unit[] = []
       if (hit.stats.projectile === 'heal') {
@@ -695,13 +703,9 @@ export class Battle {
       }
 
       if (dealt > 0 && hit.attacker.health > 0) {
-        const unitLifesteal = hit.stats.lifesteal ?? 0
-        const mistLifesteal = hit.attackerSide === 'monster' && this.insideMist(hit.attacker, 'bloodMist')
-          ? spellModifiers.bloodLifesteal
-          : 0
-        const totalLifesteal = unitLifesteal + mistLifesteal
-        if (totalLifesteal > 0) {
-          hit.attacker.health = Math.min(hit.attacker.maxHealth, hit.attacker.health + dealt * totalLifesteal)
+        const lifesteal = hit.stats.lifesteal ?? 0
+        if (lifesteal > 0) {
+          hit.attacker.health = Math.min(hit.attacker.maxHealth, hit.attacker.health + dealt * lifesteal)
         }
       }
 
