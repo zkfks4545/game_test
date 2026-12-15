@@ -5,7 +5,7 @@ import { spells, type SpellId } from '../game/spell-cards.ts'
 
 type Ink = Phaser.GameObjects.Graphics
 type Point = { x: number; y: number }
-type Flash = { spell: 'arcaneBurst' | 'repellingWind' | 'bloodMist' | 'echo'; x: number; y: number; at: number; targets?: Unit[] }
+type Flash = { spell: 'arcaneBurst' | 'repellingWind' | 'echo'; x: number; y: number; at: number; targets?: Unit[] }
 const floor = world.groundY
 const { sin, cos, PI, round } = Math
 const turn = PI * 2
@@ -42,7 +42,7 @@ export class SpellEffects {
   }
 
   cast(spell: SpellId, x: number, at: number) {
-    if (spell === 'arcaneBurst' || spell === 'repellingWind' || spell === 'bloodMist') {
+    if (spell === 'arcaneBurst' || spell === 'repellingWind') {
       this.flashes.push({ spell, x, y: floor - 26, at })
     }
   }
@@ -65,12 +65,10 @@ export class SpellEffects {
     this.front.clear()
     this.flashes = this.flashes.filter(f => {
       const age = now - f.at
-      const duration = f.spell === 'echo' ? 400 : f.spell === 'arcaneBurst' ? spells.arcaneBurst.echoMs
-        : f.spell === 'bloodMist' ? 640 : 760
+      const duration = f.spell === 'echo' ? 400 : f.spell === 'arcaneBurst' ? spells.arcaneBurst.echoMs : 760
       if (age >= duration) return false
       const t = age / duration
       if (f.spell === 'repellingWind') this.wind(f.x, t, reduced)
-      else if (f.spell === 'bloodMist') this.bloodWave(t, reduced)
       else if (f.spell === 'echo') this.aftershock(f.x, f.y, t, reduced)
       else this.rupture(f, t, reduced)
       return true
@@ -89,38 +87,21 @@ export class SpellEffects {
     }
     // 격퇴의 바람: 머무는 동안 범위에 계속 바람이 흐른다
     for (const zone of battle.windZones) this.windZone(zone.x, zone.until - now, reduced)
-    // 피안개: 범위 없이 걸린 유닛마다 발밑 핏빛 고리와 떠오르는 핏방울
-    for (const unit of battle.units) {
-      const mark = battle.bloodMarks.get(unit.id)
-      if (mark && mark.until > now && unit.health > 0) this.bloodAura(unit, mark.until - now, now / 1000, reduced)
+    // 피안개: 범위가 없어져서, 기존 피안개 연출(fog + blood)을 걸린 유닛들이 퍼져 있는 구간 전체에 깐다
+    const marked = battle.units.filter(unit => unit.health > 0 && (battle.bloodMarks.get(unit.id)?.until ?? -Infinity) > now)
+    if (marked.length > 0) {
+      const until = Math.max(...marked.map(unit => battle.bloodMarks.get(unit.id)!.until))
+      const left = Math.min(...marked.map(unit => unit.x)), right = Math.max(...marked.map(unit => unit.x))
+      const remaining = until - now
+      const age = spells.bloodMist.durationMs - remaining
+      const opacity = clamp(remaining / 300)
+      const time = reduced ? 0.4 : age / 1000
+      const span = Math.max(24, (right - left) / 2 + 14)
+      const radius = span * (reduced ? 1 : 0.4 + 0.6 * out(age / 240))
+      this.fog((left + right) / 2, radius, time, opacity, true)
+      this.blood((left + right) / 2, radius, time, opacity)
     }
     if (battle.assaultUntil > now) this.assault(battle.assaultUntil - now, reduced)
-  }
-
-  // 피안개 발동: 전장 전체가 붉게 번지고 땅에서 핏방울이 솟는다
-  private bloodWave(t: number, reduced: boolean) {
-    const a = 1 - t * t
-    const rise = reduced ? .5 : out(t)
-    this.back.fillStyle(0x850b31, a * .32).fillRect(0, floor - 74, world.width, 78)
-    this.back.fillStyle(0xff4561, a * .18).fillRect(0, floor - 12, world.width, 14)
-    for (let i = 0; i < 26; i++) {
-      const cx = (i + .5) * world.width / 26 + sin(i * 3) * 6
-      const cy = floor - 8 - rise * (18 + (i * 7 % 5) * 7)
-      shape(this.front, 0xff2a50, a, [cx, cy - 6, cx + 3, cy, cx + 2, cy + 3, cx - 2, cy + 3, cx - 3, cy])
-      glint(this.front, cx - 1, cy, 1, 0xffeee3, a)
-    }
-  }
-
-  private bloodAura(unit: Unit, remaining: number, time: number, reduced: boolean) {
-    const a = clamp(remaining / 300)
-    const x = unit.x, y = floor - unit.lane
-    this.back.fillStyle(0x850b31, a * .55).fillEllipse(x, y, 20, 6)
-    this.front.lineStyle(1, 0xff4561, a * .85).strokeEllipse(x, y, 20, 6)
-    if (reduced) return
-    const phase = (time * .9 + unit.id * .37) % 1
-    const cx = x + sin(unit.id + time * 2) * 4, cy = y - 4 - phase * 24
-    const opacity = a * sin(phase * PI)
-    shape(this.front, 0xff2a50, opacity, [cx, cy - 5, cx + 2.5, cy, cx + 1.5, cy + 2.5, cx - 1.5, cy + 2.5, cx - 2.5, cy])
   }
 
   private windZone(x: number, remaining: number, reduced: boolean) {
