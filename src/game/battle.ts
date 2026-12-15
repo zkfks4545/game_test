@@ -3,10 +3,16 @@ import {
   combat, economy, handSize, productionLines, unitStats, world,
 } from './data.ts'
 import type { Projectile, Side, Stage, UnitId, UnitStats } from './data.ts'
-import { battleCards, spellModifiers, spells } from './spell-cards.ts'
+import { battleCards, spellModifiers, spellNeedsTarget, spells } from './spell-cards.ts'
 import type { MistId, SpellId } from './spell-cards.ts'
 
 export type BattleStatus = 'fighting' | 'victory' | 'defeat'
+
+/** 기본 생산 유닛이 전사할 때 돌려받는 골드: 생산가(총공세 할인 전 기본가) × 비율, 반올림 */
+export function basicDeathGold(unit: UnitId) {
+  const line = productionLines.find((candidate) => candidate.unit === unit)
+  return line ? Math.round(line.cost * economy.basicDeathGoldRate) : 0
+}
 
 /** 의사 랜덤 확률의 한 걸음 C: 확률을 C, 2C, 3C … 로 올릴 때 평균 치명타 비율이 p 가 되는 C 를 찾는다 */
 function prdStep(p: number) {
@@ -54,6 +60,16 @@ export interface Unit {
   dotUntil: number
   dotNextAt: number
   dotDamage: number
+  /** 공격 누적 가속(가고일 등): 현재 중첩 수, 초기화 시각 */
+  rampStacks: number
+  rampUntil: number
+  /** 마왕 등 주변 아군 오라 버프를 받는 중인지 여부 */
+  auraBuffed: boolean
+  /** 격퇴의 바람 등 이동속도 감속 종료 시각 */
+  slowedUntil: number
+  /** 미믹 등 킬 관여 추가 골드: 지급량과 유효 시각 */
+  bountyGold: number
+  bountyUntil: number
 }
 
 export interface Base {
@@ -75,11 +91,17 @@ export interface LineState {
 export type BattleEvent =
   | { kind: 'spawn'; unit: Unit }
   | { kind: 'attack'; attacker: Unit; target: Unit | 'base'; fromX: number; toX: number; targetLane: number | null; projectile: Projectile; travelMs: number }
-  | { kind: 'impact'; attackerType: UnitId; side: Side; x: number; targetLane: number | null; projectile: Projectile; splash: number; damage: number; crit: boolean; victims: number[]; hitBase: boolean }
+  | {
+    kind: 'impact'; attackerType: UnitId; side: Side; x: number; targetLane: number | null; projectile: Projectile
+    splash: number; damage: number; crit: boolean; victims: number[]; hitBase: boolean
+    chainPoints?: { id: number; x: number; lane: number; damage: number }[]
+  }
+  | { kind: 'poisonTick'; unit: Unit }
   | { kind: 'death'; unit: Unit }
   | { kind: 'baseHit'; side: Side }
   | { kind: 'spellCast'; spell: SpellId; x: number }
-  | { kind: 'spellHit'; spell: SpellId; victims: number[]; damage: number }
+  | { kind: 'spellHit'; spell: SpellId; victims: number[]; damage: number; echo?: boolean }
+  | { kind: 'goldGain'; x: number; lane: number; amount: number; bonus?: boolean }
 
 interface MistZone {
   spell: MistId
@@ -143,10 +165,18 @@ export class Battle {
   events: BattleEvent[] = []
   stats = { spawned: 0, mercsHired: 0, killed: 0 }
 
+  /** 저주의 안개처럼 자리에 남는 안개 */
   mistZones: MistZone[] = []
+  /** 격퇴의 바람: 5초간 머물며 범위 안 적을 계속 밀어내는 돌풍 */
+  windZones: { x: number; until: number; nextTick: number }[] = []
+  /** 이번 스텝에 바람에 밀린 유닛. 쫓아가는 쪽이 밀린 거리만큼 사거리 여유를 받는다. */
+  private readonly windPushed = new Set<number>()
+  /** 피안개: 발동 순간 전장에 있던 유닛 id → 효과 종료 시각과 다음 안개 피해 시각 */
+  bloodMarks = new Map<number, { until: number; nextTick: number }>()
   assaultUntil = -Infinity
   private readonly slowedUntil = new Map<number, number>()
-  private readonly mistDamageAt: Record<MistId, Map<number, number>> = { curseMist: new Map(), bloodMist: new Map() }
+  private readonly curseMistDamageAt = new Map<number, number>()
+  private readonly windDamageAt = new Map<number, number>()
   private echoes: { target: Unit; at: number }[] = []
   private nextId = 1
   private pending: PendingHit[] = []
@@ -218,7 +248,7 @@ export class Battle {
     if (card.kind === 'merc') {
       this.spawn(card.unit)
       this.stats.mercsHired++
-    } else if (card.spell === 'grandAssault') {
+    } else if (!spellNeedsTarget(card.spell)) {
       this.castSpell(card.spell, world.baseX.monster)
     } else {
       if (targetX === undefined || !Number.isFinite(targetX) ||
@@ -236,6 +266,11 @@ export class Battle {
     return economy.goldPerSecond * (this.elapsedMs < this.assaultUntil ? spellModifiers.assaultGold : 1)
   }
 
+  lineCost(index: number) {
+    const base = productionLines[index].cost
+    return this.elapsedMs < this.assaultUntil ? Math.round(base * spellModifiers.assaultLineCost) : base
+  }
+
   private castSpell(spell: SpellId, x: number) {
     this.events.push({ kind: 'spellCast', spell, x })
     switch (spell) {
@@ -243,9 +278,18 @@ export class Battle {
         this.assaultUntil = this.elapsedMs + spells[spell].durationMs
         break
       case 'curseMist':
-      case 'bloodMist':
         this.mistZones.push({ spell, x, until: this.elapsedMs + spells[spell].durationMs, nextTick: this.elapsedMs + 1000 })
         break
+      case 'bloodMist': {
+        // 범위 없이 발동 순간 전장에 있던 모든 유닛에 건다. 다시 걸면 지속시간만 갱신하고 피해 주기는 이어 간다.
+        const until = this.elapsedMs + spells[spell].durationMs
+        for (const unit of this.units) {
+          if (unit.health <= 0) continue
+          const mark = this.bloodMarks.get(unit.id)
+          this.bloodMarks.set(unit.id, { until, nextTick: mark && mark.until > this.elapsedMs ? mark.nextTick : this.elapsedMs + 1000 })
+        }
+        break
+      }
       case 'arcaneBurst': {
         const card = spells[spell]
         const victims = this.units.filter((unit) => this.inSpellRange(unit, x, card.radius))
@@ -255,17 +299,9 @@ export class Battle {
         }
         break
       }
-      case 'repellingWind': {
-        const card = spells[spell]
-        const victims = this.units.filter((unit) => this.inSpellRange(unit, x, card.radius))
-        this.spellDamage(spell, victims, card.damage)
-        for (const unit of victims) {
-          if (unit.health <= 0) continue
-          unit.x = Math.min(world.baseX.human, unit.x + card.push)
-          this.slowedUntil.set(unit.id, this.elapsedMs + card.durationMs)
-        }
+      case 'repellingWind':
+        this.windZones.push({ x, until: this.elapsedMs + spells[spell].durationMs, nextTick: this.elapsedMs + 1000 })
         break
-      }
     }
   }
 
@@ -274,39 +310,95 @@ export class Battle {
   }
 
   private insideMist(unit: Unit, spell: MistId) {
+    if (spell === 'bloodMist') return (this.bloodMarks.get(unit.id)?.until ?? -Infinity) > this.elapsedMs
     return this.mistZones.some((zone) => zone.spell === spell && zone.until > this.elapsedMs
       && Math.abs(unit.x - zone.x) <= spells[spell].radius)
   }
 
-  private spellDamage(spell: SpellId, victims: Unit[], damage: number) {
+  private spellDamage(spell: SpellId, victims: Unit[], damage: number, echo = false) {
     if (victims.length === 0) return
     for (const unit of victims) {
       unit.health = Math.max(0, unit.health - damage)
       unit.hitAt = this.elapsedMs
     }
-    this.events.push({ kind: 'spellHit', spell, victims: victims.map((unit) => unit.id), damage })
+    this.events.push({ kind: 'spellHit', spell, victims: victims.map((unit) => unit.id), damage, echo })
   }
 
   private resolveSpells() {
     for (const { target, at } of this.echoes) {
       if (at <= this.elapsedMs + 1e-6 && target.health > 0) {
-        this.spellDamage('arcaneBurst', [target], spells.arcaneBurst.echoDamage)
+        this.spellDamage('arcaneBurst', [target], spells.arcaneBurst.echoDamage, true)
       }
     }
     this.echoes = this.echoes.filter(({ at, target }) => at > this.elapsedMs + 1e-6 && target.health > 0)
 
-    // 같은 종류의 안개는 겹쳐도 유닛당 초당 한 번만 피해를 준다.
-    for (const spell of ['curseMist', 'bloodMist'] as const) {
-      const due = this.mistZones.filter((zone) => zone.spell === spell && zone.nextTick <= this.elapsedMs + 1e-6
-        && zone.nextTick <= zone.until + 1e-6)
-      if (due.length === 0) continue
-      const victims = this.units.filter((unit) => due.some((zone) => this.inSpellRange(unit, zone.x, spells[spell].radius))
-        && (this.mistDamageAt[spell].get(unit.id) ?? -Infinity) <= this.elapsedMs - 1000 + 1e-6)
-      for (const unit of victims) this.mistDamageAt[spell].set(unit.id, this.elapsedMs)
-      this.spellDamage(spell, victims, spells[spell].damage)
+    // 저주의 안개는 겹쳐도 유닛당 초당 한 번만 피해를 준다.
+    const due = this.mistZones.filter((zone) => zone.nextTick <= this.elapsedMs + 1e-6 && zone.nextTick <= zone.until + 1e-6)
+    if (due.length > 0) {
+      const radius = spells.curseMist.radius
+      const victims = this.units.filter((unit) => due.some((zone) => this.inSpellRange(unit, zone.x, radius))
+        && (this.curseMistDamageAt.get(unit.id) ?? -Infinity) <= this.elapsedMs - 1000 + 1e-6)
+      for (const unit of victims) this.curseMistDamageAt.set(unit.id, this.elapsedMs)
+      this.spellDamage('curseMist', victims, spells.curseMist.damage)
       for (const zone of due) zone.nextTick += 1000
     }
     this.mistZones = this.mistZones.filter((zone) => zone.until > this.elapsedMs + 1e-6)
+
+    // 격퇴의 바람: 범위 안 적을 매 스텝 조금씩 밀고 둔화, 1초마다 피해 (겹쳐도 유닛당 초당 한 번)
+    // 실제 이동 = 이동속도 × (1 − slow) − push. 걷는 적은 천천히 다가오고, 멈춰 싸우는 적은 밀려난다.
+    const wind = spells.repellingWind
+    const windActive = this.windZones.filter((zone) => zone.until > this.elapsedMs - world.stepMs + 1e-6)
+    this.windPushed.clear()
+    if (windActive.length > 0) {
+      for (const unit of this.units) {
+        if (!windActive.some((zone) => this.inSpellRange(unit, zone.x, wind.radius))) continue
+        unit.x = Math.min(world.baseX.human, unit.x + wind.push * world.stepMs / 1000)
+        this.slowedUntil.set(unit.id, this.elapsedMs + world.stepMs + 1)
+        this.windPushed.add(unit.id)
+      }
+      const windDue = windActive.filter((zone) => zone.nextTick <= this.elapsedMs + 1e-6 && zone.nextTick <= zone.until + 1e-6)
+      if (windDue.length > 0) {
+        const victims = this.units.filter((unit) => windDue.some((zone) => this.inSpellRange(unit, zone.x, wind.radius))
+          && (this.windDamageAt.get(unit.id) ?? -Infinity) <= this.elapsedMs - 1000 + 1e-6)
+        for (const unit of victims) this.windDamageAt.set(unit.id, this.elapsedMs)
+        this.spellDamage('repellingWind', victims, wind.damage)
+        for (const zone of windDue) zone.nextTick += 1000
+      }
+    }
+    this.windZones = this.windZones.filter((zone) => zone.until > this.elapsedMs + 1e-6)
+
+    // 피안개: 걸린 아군은 천천히 회복, 걸린 적에게는 초당 피해
+    const bloodVictims: Unit[] = []
+    for (const unit of this.units) {
+      const mark = this.bloodMarks.get(unit.id)
+      if (!mark || unit.health <= 0) continue
+      if (unit.side === 'monster') {
+        if (mark.until > this.elapsedMs - world.stepMs + 1e-6) {
+          unit.health = Math.min(unit.maxHealth, unit.health + spellModifiers.bloodRegenPerSecond * world.stepMs / 1000)
+        }
+        continue
+      }
+      if (mark.nextTick <= this.elapsedMs + 1e-6 && mark.nextTick <= mark.until + 1e-6) {
+        bloodVictims.push(unit)
+        mark.nextTick += 1000
+      }
+    }
+    this.spellDamage('bloodMist', bloodVictims, spells.bloodMist.damage)
+    for (const [id, mark] of this.bloodMarks) {
+      if (mark.until <= this.elapsedMs + 1e-6) this.bloodMarks.delete(id)
+    }
+  }
+
+  /** 주변 아군 오라 중 가장 높은 공격속도 배율을 반환한다 (본인 제외, 같은 오라 비중첩). */
+  private allyAuraAttackRate(unit: Unit): number {
+    let best = 1
+    for (const other of this.units) {
+      if (other.health <= 0 || other.side !== unit.side || other.id === unit.id) continue
+      const aura = unitStats[other.type].aura
+      if (!aura || aura.attackRate <= best) continue
+      if (Math.abs(other.x - unit.x) <= aura.radius) best = aura.attackRate
+    }
+    return best
   }
 
   /** 지속 피해: 걸린 뒤 1초마다 한 번씩, 끝나는 시각까지 피해를 준다. */
@@ -315,6 +407,7 @@ export class Battle {
       while (unit.health > 0 && unit.dotNextAt <= this.elapsedMs + 1e-6 && unit.dotNextAt <= unit.dotUntil + 1e-6) {
         unit.health = Math.max(0, unit.health - unit.dotDamage)
         unit.hitAt = this.elapsedMs
+        this.events.push({ kind: 'poisonTick', unit })
         unit.dotNextAt += 1000
       }
     }
@@ -343,12 +436,13 @@ export class Battle {
       const line = productionLines[state.line]
       state.waiting = false
       while (state.nextAt <= this.elapsedMs) {
-        if (this.gold < line.cost) {
+        const cost = this.lineCost(state.line)
+        if (this.gold < cost) {
           state.nextAt = this.elapsedMs
           state.waiting = true
           break
         }
-        this.gold -= line.cost
+        this.gold -= cost
         this.spawn(line.unit)
         state.nextAt += line.intervalMs
       }
@@ -363,10 +457,26 @@ export class Battle {
     const moves: { unit: Unit; x: number }[] = []
     for (const unit of this.units) {
       unit.moving = false
+      unit.auraBuffed = false
       if (unit.health <= 0) continue
-      if (unit.side === 'monster' && this.insideMist(unit, 'bloodMist') && unit.nextAttackAt > this.elapsedMs - dt) {
-        unit.nextAttackAt -= dt * (spellModifiers.bloodAttackRate - 1)
+      if (unit.rampStacks > 0 && this.elapsedMs > unit.rampUntil) {
+        unit.rampStacks = 0
       }
+      const auraRate = this.allyAuraAttackRate(unit)
+      unit.auraBuffed = auraRate > 1
+      if (unit.nextAttackAt > this.elapsedMs - dt) {
+        const mistBonus = unit.side === 'monster' && this.insideMist(unit, 'bloodMist')
+          ? spellModifiers.bloodAttackRate - 1
+          : 0
+        const auraBonus = auraRate - 1
+        const berserk = unitStats[unit.type].berserk
+        const berserkBonus = berserk
+          ? berserk.maxSpeedBonus * Math.max(0, 1 - unit.health / unit.maxHealth)
+          : 0
+        const speedBonus = mistBonus + auraBonus + berserkBonus
+        if (speedBonus > 0) unit.nextAttackAt -= dt * speedBonus
+      }
+      unit.slowedUntil = this.slowedUntil.get(unit.id) ?? -Infinity
       if (unit.stunUntil > this.elapsedMs) continue
       const stats = unitStats[unit.type]
       const moveSpeed = stats.speed
@@ -401,7 +511,9 @@ export class Battle {
         continue
       }
 
-      if (gap <= stats.range) {
+      // 바람에 밀린 적은 이번 스텝에 밀린 거리만큼 여유를 줘서, 쫓아가기만 하고 공격을 못 하는 일을 막는다.
+      const pushSlack = !targetIsBase && this.windPushed.has(enemy!.id) ? spells.repellingWind.push * dt / 1000 + 1e-6 : 0
+      if (gap <= stats.range + pushSlack) {
         if (this.elapsedMs >= unit.nextAttackAt) this.attack(unit, stats, targetIsBase ? 'base' : enemy!, gap)
         continue
       }
@@ -420,8 +532,21 @@ export class Battle {
       if (unit.health > 0) alive.push(unit)
       else {
         this.slowedUntil.delete(unit.id)
-        this.mistDamageAt.curseMist.delete(unit.id)
-        this.mistDamageAt.bloodMist.delete(unit.id)
+        this.curseMistDamageAt.delete(unit.id)
+        this.windDamageAt.delete(unit.id)
+        this.bloodMarks.delete(unit.id)
+        const deathGold = unit.side === 'monster' && unitStats[unit.type].tier === 'basic' ? basicDeathGold(unit.type) : 0
+        if (deathGold > 0) {
+          this.gold += deathGold
+          this.events.push({ kind: 'goldGain', x: unit.x, lane: unit.lane, amount: deathGold, bonus: false })
+        } else if (unit.side === 'human') {
+          const mimicBonus = unit.bountyGold > 0 && this.elapsedMs <= unit.bountyUntil ? unit.bountyGold : 0
+          const totalGain = economy.enemyKillGold + mimicBonus
+          if (totalGain > 0) {
+            this.gold += totalGain
+            this.events.push({ kind: 'goldGain', x: unit.x, lane: unit.lane, amount: totalGain, bonus: mimicBonus > 0 })
+          }
+        }
         this.events.push({ kind: 'death', unit })
         if (unit.side === 'human') this.stats.killed++
       }
@@ -434,7 +559,13 @@ export class Battle {
 
   private attack(unit: Unit, stats: UnitStats, target: Unit | 'base', gap: number, healTargetIds?: number[]) {
     unit.attackAt = this.elapsedMs
-    unit.nextAttackAt = this.elapsedMs + stats.attackInterval
+    let interval = stats.attackInterval
+    if (stats.ramp) {
+      unit.rampStacks = Math.min(stats.ramp.maxStacks, unit.rampStacks + 1)
+      unit.rampUntil = this.elapsedMs + stats.ramp.decayMs
+      interval = Math.round(stats.attackInterval * (1 - stats.ramp.perStack * unit.rampStacks))
+    }
+    unit.nextAttackAt = this.elapsedMs + interval
     const toX = target === 'base' ? this.bases[opponent[unit.side]].x : target.x
     const targetLane = target === 'base' ? null : target.lane
     const ranged = stats.projectile !== 'melee'
@@ -486,7 +617,15 @@ export class Battle {
       const crit = hit.crit
       const weakened = hit.attackerSide === 'human' && hit.stats.projectile !== 'heal'
         && this.insideMist(hit.attacker, 'curseMist')
-      const damage = hit.stats.damage * (crit ? combat.critMultiplier : 1)
+      const berserk = hit.stats.berserk
+      const berserkMult = berserk && hit.attacker.health > 0
+        ? 1 + berserk.maxDamageBonus * Math.max(0, 1 - hit.attacker.health / hit.attacker.maxHealth)
+        : 1
+      const bloodBonus = hit.attackerSide === 'monster' && hit.stats.projectile !== 'heal'
+        && this.insideMist(hit.attacker, 'bloodMist')
+        ? spellModifiers.bloodDamageFlat + hit.stats.damage * spellModifiers.bloodDamageRate
+        : 0
+      const damage = Math.round((hit.stats.damage + bloodBonus) * berserkMult * (crit ? combat.critMultiplier : 1))
         * (weakened ? spellModifiers.curseDamage : 1)
       const victims: Unit[] = []
       if (hit.stats.projectile === 'heal') {
@@ -527,6 +666,14 @@ export class Battle {
         victim.health -= damage
         victim.hitAt = this.elapsedMs
         if (hit.stats.stunMs) victim.stunUntil = Math.max(victim.stunUntil, this.elapsedMs + hit.stats.stunMs)
+        if (hit.stats.knockback && victim.health > 0) {
+          const pushDir = direction[hit.attackerSide]
+          victim.x = Math.max(world.baseX.monster, Math.min(world.baseX.human, victim.x + pushDir * hit.stats.knockback))
+        }
+        if (hit.stats.assistGold) {
+          victim.bountyGold = Math.max(victim.bountyGold, hit.stats.assistGold)
+          victim.bountyUntil = this.elapsedMs + 4000
+        }
         if (hit.stats.dot && victim.health > 0) {
           // 중첩하지 않고 지속시간만 갱신한다. 이미 걸려 있으면 틱 주기는 그대로 둔다.
           if (victim.dotUntil <= this.elapsedMs) victim.dotNextAt = this.elapsedMs + 1000
@@ -535,8 +682,42 @@ export class Battle {
         }
       }
 
-      if (dealt > 0 && hit.attackerSide === 'monster' && hit.attacker.health > 0 && this.insideMist(hit.attacker, 'bloodMist')) {
-        hit.attacker.health = Math.min(hit.attacker.maxHealth, hit.attacker.health + dealt * spellModifiers.bloodLifesteal)
+      // 연쇄 확산(마왕 등): 첫 대상 적중 후 가까운 미적중 적에게 순차 전파
+      let chainPoints: { id: number; x: number; lane: number; damage: number }[] | undefined
+      if (hit.stats.chain && victims.length > 0) {
+        const { maxJumps, range, falloff } = hit.stats.chain
+        const hitIds = new Set(victims.map((v) => v.id))
+        let last = victims[0]
+        let jumpDamage = damage
+        chainPoints = [{ id: last.id, x: last.x, lane: last.lane, damage }]
+        for (let jump = 0; jump < maxJumps; jump++) {
+          jumpDamage = Math.max(1, Math.round(jumpDamage * falloff))
+          let next: Unit | undefined
+          let bestDist = Infinity
+          for (const candidate of this.units) {
+            if (candidate.side !== enemySide || candidate.health <= 0 || hitIds.has(candidate.id)) continue
+            const dist = Math.abs(candidate.x - last.x)
+            if (dist <= range && dist < bestDist) {
+              bestDist = dist
+              next = candidate
+            }
+          }
+          if (!next) break
+          hitIds.add(next.id)
+          dealt += Math.min(next.health, jumpDamage)
+          next.health -= jumpDamage
+          next.hitAt = this.elapsedMs
+          victims.push(next)
+          chainPoints.push({ id: next.id, x: next.x, lane: next.lane, damage: jumpDamage })
+          last = next
+        }
+      }
+
+      if (dealt > 0 && hit.attacker.health > 0) {
+        const lifesteal = hit.stats.lifesteal ?? 0
+        if (lifesteal > 0) {
+          hit.attacker.health = Math.min(hit.attacker.maxHealth, hit.attacker.health + dealt * lifesteal)
+        }
       }
 
       const base = this.bases[enemySide]
@@ -555,6 +736,7 @@ export class Battle {
         kind: 'impact', attackerType: hit.attackerType, side: hit.attackerSide, x, targetLane: hit.targetLane,
         projectile: hit.stats.projectile, splash,
         damage, crit, victims: victims.map((v) => v.id), hitBase: hitsBase,
+        chainPoints,
       })
     }
   }
@@ -625,6 +807,12 @@ export class Battle {
       dotUntil: -Infinity,
       dotNextAt: Infinity,
       dotDamage: 0,
+      rampStacks: 0,
+      rampUntil: -Infinity,
+      auraBuffed: false,
+      slowedUntil: -Infinity,
+      bountyGold: 0,
+      bountyUntil: -Infinity,
     }
     this.units.push(unit)
     this.stats.spawned++

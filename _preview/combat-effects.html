@@ -1,0 +1,140 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>전투 이펙트 비교</title>
+<style>
+body{margin:3vh auto;width:min(96%,1100px);background:#15111e;color:#fff4e0;font:15px system-ui}header,nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:10px 0}h2{margin:0 auto 0 0}button,select{font:inherit;background:#31273f;border:1px solid #594563;color:inherit;border-radius:6px;padding:6px 10px;cursor:pointer}button:hover,button[aria-pressed=true]{background:#ffda94;color:#2c172c}canvas{width:100%;display:block;image-rendering:pixelated}#stage{overflow:hidden;max-height:min(39vw,444px);border-radius:10px}canvas{margin-top:-15%;transform-origin:50% 65%}#stage.zoom canvas{transform:scale(2)}#stage.assault canvas{transform-origin:16% 65%}small{color:#c8b9db}b{min-width:62px;color:#dab1ff}
+</style>
+<header><h2>전투 이펙트 비교</h2><select id="region"></select><button id="zoom" aria-pressed="true">2배 확대</button><button id="slow">0.5배속</button><button id="pause">일시정지</button></header>
+<div id="stage" class="zoom"></div><div id="controls"></div>
+<small>선택한 효과를 반복합니다. 전투 배경과 공격 효과는 게임과 같으며, 표적 위치와 재생 간격은 비교용입니다.</small>
+<script type="module">
+import Phaser from 'phaser'
+// BattleScene loads the shared screen module, which initializes title artwork on import.
+const layout=new DOMParser().parseFromString(await (await fetch('/index.html')).text(),'text/html')
+for(const root of layout.querySelectorAll('#title-ui,#battle-ui,#result-ui')){
+ root.hidden=true
+ document.body.append(root)
+}
+const {BattleScene}=await import('/src/scenes/battle-scene.ts')
+import {initArt,registerTextures} from '/src/art/library.ts'
+import {units,stages,world} from '/src/game/data.ts'
+import {Battle} from '/src/game/battle.ts'
+import {spells} from '/src/game/spell-cards.ts'
+import {paintRegion} from '/src/art/regions.ts'
+import {sheetFrom,CANVAS_SCALE} from '/src/art/pixel.ts'
+const el=id=>document.getElementById(id)
+let choice='arcaneBurst',speed=1,scene
+class Review extends BattleScene{
+ create(){
+  scene=this
+  el('stage').classList.toggle('assault',choice==='grandAssault')
+  registerTextures(this.textures)
+  this.cameras.main.setOrigin(0,0).setZoom(CANVAS_SCALE)
+  this.views=new Map()
+  this.battle={elapsedMs:0,mistZones:[],assaultUntil:0}
+  this.bars=this.add.graphics().setDepth(10000)
+  const key=el('region').value
+  if(!this.textures.exists(key))this.textures.addCanvas(key,sheetFrom([paintRegion(key)]).canvas)
+  this.add.image(0,0,key).setOrigin(0)
+  this.time.timeScale=this.tweens.timeScale=speed
+  if(spells[choice]){
+   this.accumulator=0
+   this.battle=new Battle({...stages[0],waves:[]},()=>0.35)
+   this.battle.lines.length=0
+   const lineup=choice==='grandAssault' ? [['imp',139],['goblin',174],['werecat',218]]
+    : choice==='bloodMist' ? [['imp',302],['goblin',323],['shieldbearer',340]]
+    : [['shieldbearer',307],['swordsman',334]]
+   for(const [type,x] of lineup){
+    const unit=this.battle.spawn(type)
+    unit.x=x
+    unit.nextAttackAt=Infinity
+   }
+   this.battle.drainEvents()
+   this.syncUnits()
+   this.time.delayedCall(250,()=>this.battle.castSpell(choice,320))
+   return
+  }
+  if(['witch','vampire','succubus','shieldbearer','archer'].includes(choice)){
+   // Let the battle simulation resolve the splash and all three damage ticks.
+   this.accumulator=0
+   this.battle=new Battle({...stages[0],waves:[]},()=>0.35)
+   this.battle.lines.length=0
+   const lineup=choice==='vampire'
+    ? [['vampire',296],['shieldbearer',344]]
+    : choice==='archer' ? [['archer',373],['goblin',267]]
+    : choice==='shieldbearer' ? [['shieldbearer',332],['goblin',312]]
+    : choice==='succubus' ? [['succubus',273],['shieldbearer',349],['swordsman',370]]
+    : [['witch',256],['shieldbearer',344],['swordsman',360],['shieldbearer',377]]
+   for(const [type,x] of lineup){
+    const actor=this.battle.spawn(type)
+    actor.x=x
+    actor.nextAttackAt=type===choice?600:Infinity
+    if(type==='vampire')actor.health-=200
+   }
+   this.battle.drainEvents()
+   this.syncUnits()
+   return
+  }
+  const stats=units[choice],human=stats?.side==='human',heal=choice==='mage'
+  const side=human?'human':'monster',d=human?-1:1
+  const projectile=stats?.projectile,melee=projectile==='melee'
+  const x=stats?.chain?338:stats?320+d*(melee?19:56):320
+  const actor={type:choice,side,lane:0,id:1,x:x-d*(melee?41:115)}
+  const attacker=stats&&this.ensureView(actor)
+  const points=[0,1,2,3].slice(0,stats?.chain?4:1).map(i=>({id:i+2,lane:i%2*8,x:x+i*36,damage:0}))
+  for(const pt of points)this.ensureView({...pt,type:human&&!heal?'goblin':'swordsman',side:human&&!heal?'monster':'human'})
+  const play=()=>{
+   const travelMs=melee?0:330
+   const {sprite,anims}=attacker
+   const step=anims.attackMs??anims.frameMs
+   const frames=[...anims.windup,...anims.strike]
+   frames.forEach((f,i)=>this.time.delayedCall(i*step,()=>sprite.setFrame(f)))
+   this.time.delayedCall(frames.length*step,()=>sprite.setFrame(0))
+   this.time.delayedCall(anims.windup.length*step,()=>{
+    if(!melee)this.handle({kind:'attack',projectile,attacker:actor,fromX:actor.x,toX:x,targetLane:0,travelMs})
+    this.time.delayedCall(travelMs,()=>this.showImpact({projectile,attackerType:choice,side,x,targetLane:0,victims:points.map(p=>p.id),chainPoints:stats.chain?points:undefined,splash:stats.splash??0,damage:stats.damage??0}))
+   })
+  }
+  this.time.delayedCall(200,play)
+  this.time.addEvent({delay:1500,loop:true,callback:play})
+ }
+ update(_,dt){
+  if(!(this.battle instanceof Battle)){
+   this.battle.elapsedMs+=dt*speed;this.bars.clear();this.drawSpellAreas()
+   return
+  }
+  this.accumulator+=Math.min(dt,100)*speed
+  while(this.accumulator>=world.stepMs){
+   const pinned=spells[choice]&&choice!=='grandAssault'
+   const positions=pinned?this.battle.units.map(u=>[u,u.x]):[]
+   this.battle.step()
+   if(pinned)positions.forEach(([u,x])=>{u.x=x;u.moving=false})
+   this.accumulator-=world.stepMs
+   if(choice==='witch'&&this.battle.elapsedMs>650)this.battle.units[0].nextAttackAt=Infinity
+  }
+  for(const event of this.battle.drainEvents())this.handle(event)
+  this.syncUnits()
+  const duration=spells[choice]?.durationMs
+  const repeat=duration?duration+650:choice==='witch'?4500:1800
+  if(this.battle.elapsedMs>repeat)this.scene.restart()
+ }
+}
+function restart(){if(scene){scene.scene.resume();scene.scene.restart();el('pause').textContent='일시정지'}}
+stages.forEach(s=>el('region').add(new Option(s.name,s.region)))
+el('region').onchange=restart
+el('zoom').onclick=()=>el('zoom').setAttribute('aria-pressed',el('stage').classList.toggle('zoom'))
+for(const [label,items] of [['마법',spells],['몬스터',Object.fromEntries(Object.entries(units).filter(([,u])=>u.side==='monster'))],['인간',Object.fromEntries(Object.entries(units).filter(([,u])=>u.side==='human'))]]){
+ const row=document.createElement('nav')
+ row.innerHTML='<b>'+label+'</b>'
+ for(const [id,item] of Object.entries(items)){
+ const btn=document.createElement('button')
+ btn.textContent=item.name;btn.setAttribute('aria-pressed',id===choice)
+ btn.onclick=()=>{choice=id;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b===btn));restart()}
+ row.append(btn)
+ }
+ el('controls').append(row)
+}
+el('slow').onclick=()=>{speed=speed===1?.5:1;el('slow').setAttribute('aria-pressed',speed<1);if(scene)scene.time.timeScale=scene.tweens.timeScale=speed}
+el('pause').onclick=()=>{if(!scene)return;const paused=scene.scene.isPaused();paused?scene.scene.resume():scene.scene.pause();el('pause').textContent=paused?'일시정지':'재생'}
+await initArt()
+new Phaser.Game({parent:'stage',width:640*CANVAS_SCALE,height:360*CANVAS_SCALE,pixelArt:true,roundPixels:true,audio:{noAudio:true},scene:[Review]})
+</script></html>

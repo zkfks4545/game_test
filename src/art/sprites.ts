@@ -521,20 +521,36 @@ export function drawEffects() {
     d.outline('#3a0a3a')
     fx[`digit${n}`] = d
   })
-  const arrow = new Pix(7, 3)
-  arrow.line(0, 1, 5, 1, '#d9c8a0').set(6, 1, STEEL).set(0, 0, '#ffffff').set(0, 2, '#ffffff')
-  fx.arrow = arrow
+  fx.arrow = new Pix(23, 5)
+    .line(0, 2, 19, 2, '#e8b26c')
+    .line(0, 0, 4, 0, '#fff6df').line(1, 1, 5, 1, '#97c0ee')
+    .line(0, 4, 4, 4, '#87a3dc').line(1, 3, 5, 3, '#5675b1')
+    .set(6, 2, '#8b4933').set(17, 2, '#7e5140')
+    .poly([[18, 0], [22, 2], [18, 4], [19, 2]], '#94a7c5')
+    .line(18, 0, 22, 2, '#f5ffff').set(20, 2, '#d4eafb')
   const fire = new Pix(6, 6)
   fire.ellipse(3, 3, 2.2, 2.2, '#ff7a2a').ellipse(3, 3, 1, 1, '#ffe08a')
   fx.fire = fire
-  const curse = new Pix(8, 9)
-  curse
-    .rect(3, 0, 2, 1, '#6e4634').rect(2, 1, 4, 1, '#1b0e20').set(3, 1, '#a6c8b8').set(4, 1, '#a6c8b8')
-    .ellipse(3.5, 5, 3.2, 3.2, '#1b0e20')
-    .ellipse(3.5, 5, 2.3, 2.3, '#1f845c')
-    .ellipse(3.5, 5.3, 1.8, 1.8, '#3fbf86')
-    .set(2, 4, '#7ef0b0').set(3, 4, '#c9ffe2')
-  fx.curse = curse
+
+  // A corked flask with a glass shoulder and a bright liquid line.
+  fx.curse = new Pix(13, 16)
+    .rect(5, 1, 3, 4, '#b67aff').rect(5, 1, 3, 2, '#e99645')
+    .rect(4, 3, 5, 1, '#e2d2ff').rect(5, 4, 1, 3, '#ffffff')
+    .ellipse(6, 9, 5, 5, '#7546ae').ellipse(6, 9, 4, 4, '#b9fcf6')
+    .ellipse(6, 10, 4, 3, '#097457').ellipse(6, 9, 4, 2, '#45f078')
+    .rect(3, 8, 7, 1, '#dcff78').rect(3, 7, 1, 3, '#ffffff')
+    .set(7, 11, '#bfff42').set(5, 6, '#ffffff').outline()
+  fx.venom = new Pix(7, 7)
+    .ellipse(3, 3, 2.4, 2.4, '#066749').ellipse(3, 2.5, 1.7, 1.6, '#75ff48')
+    .set(2, 2, '#ffffff').set(4, 4, '#caff83').outline('#102838')
+  fx.glassShard = new Pix(7, 9)
+    .poly([[1, 1], [5, 3], [3, 7]], '#a77bef').line(1, 1, 3, 6, '#f1fdff').outline()
+  fx.venomSplash = new Pix(37, 23)
+    .poly([[1, 7], [10, 13], [7, 3], [15, 11], [19, 1], [21, 12], [30, 4],
+      [27, 14], [35, 9], [29, 19], [17, 21], [7, 18]], '#00735b')
+    .poly([[4, 10], [13, 16], [10, 8], [17, 14], [19, 5], [21, 15], [28, 8],
+      [25, 17], [32, 13], [26, 19], [12, 19]], '#54f34e')
+    .ellipse(18, 17, 7, 2, '#dfff58').line(15, 17, 20, 16, '#ffffff').outline('#1a193a')
   const heart = new Pix(7, 6)
   heart.rect(1, 1, 2, 2, '#ff6fa8').rect(4, 1, 2, 2, '#ff6fa8').rect(1, 2, 5, 2, '#ff6fa8').rect(2, 4, 3, 1, '#ff6fa8').set(3, 5, '#ff6fa8').set(1, 1, '#ffd0e4')
   fx.charm = heart
@@ -649,6 +665,113 @@ export function drawEffects() {
   const px = new Pix(1, 1)
   px.set(0, 0, '#ffffff')
   fx.px = px
+
+  // ── 마법 & 용병 상태 전용 픽셀 이펙트 스프라이트 ──
+  // 2) 원근 마법진 (48x18) — 마력 파열 & 마왕 지휘 오라용
+  const arcaneRune = new Pix(48, 18)
+  arcaneRune.ellipse(24, 9, 23, 8, '#c978ff').ellipse(24, 9, 20, 6.2, null)
+    .ellipse(24, 9, 15, 4.6, '#ffe28a').ellipse(24, 9, 13, 3.4, null)
+    .line(6, 9, 42, 9, '#e7b2ff')
+    .line(24, 2, 24, 16, '#ffe28a')
+    .rect(22, 7, 5, 4, '#ffffff')
+  fx.arcaneRune = arcaneRune
+
+  // 6) 픽셀 핏방울 (9x13) — 피안개 & 드라큘라 흡혈
+  const bloodDrop = new Pix(9, 13)
+  bloodDrop.poly([[4, 0], [8, 7], [7, 11], [4, 12], [1, 11], [0, 7]], '#4a0818')
+    .poly([[4, 2], [7, 7], [6, 10], [4, 11], [2, 10], [1, 7]], '#e62246')
+    .rect(3, 6, 3, 4, '#ff5c7c')
+    .set(3, 5, '#ffd4de').set(3, 6, '#ffffff')
+  fx.bloodDrop = bloodDrop
+
+  // 8) 타오르는 픽셀 화염 (15x17) — 가고일 최대 중첩 & 웨어캣 광폭
+  const rageFlame = new Pix(15, 17)
+  rageFlame.poly([[7, 0], [11, 5], [14, 10], [12, 15], [7, 16], [2, 15], [0, 10], [3, 5]], '#8a1414')
+    .poly([[7, 2], [10, 6], [12, 10], [10, 14], [7, 15], [4, 14], [2, 10], [4, 6]], '#ff542e')
+    .poly([[7, 5], [9, 9], [10, 12], [7, 14], [4, 12], [5, 9]], '#ffcf4d')
+    .rect(6, 10, 3, 3, '#fff7cc')
+  fx.rageFlame = rageFlame
+
+  // 9) 선명한 픽셀 하트 표식 (13x11) — 서큐버스 매혹
+  const heartMark = new Pix(13, 11)
+  heartMark.ellipse(3.5, 3.5, 3.5, 3.2, '#4a0d2e')
+    .ellipse(9.5, 3.5, 3.5, 3.2, '#4a0d2e')
+    .poly([[0, 4], [12, 4], [6, 10]], '#4a0d2e')
+    .ellipse(3.5, 3.5, 2.3, 2.1, '#ff5ca4')
+    .ellipse(9.5, 3.5, 2.3, 2.1, '#ff5ca4')
+    .poly([[2, 4], [10, 4], [6, 9]], '#ff5ca4')
+    .rect(3, 2, 2, 2, '#ffd6ea').set(3, 2, '#ffffff')
+  fx.heartMark = heartMark
+
+  // 10) 붉은 이빨 깨물기 (상악/하악 2파츠, 26x13) — 드라큘라 흡혈 & 미믹 타격 공용
+  const biteTop = new Pix(26, 13)
+  biteTop.poly([
+    [1, 1], [24, 1], [25, 4], [22, 12], [18, 5], [15, 9], [13, 5], [10, 9], [7, 5], [3, 12], [0, 4],
+  ], '#520618')
+    .poly([
+      [2, 2], [23, 2], [24, 4], [21, 10], [18, 4], [15, 8], [13, 4], [10, 8], [7, 4], [4, 10], [1, 4],
+    ], '#e61e45')
+    .poly([[3, 3], [6, 3], [4, 9]], '#ffd4df')
+    .poly([[19, 3], [22, 3], [21, 9]], '#ffd4df')
+    .poly([[9, 3], [11, 3], [10, 7]], '#ff9eb5')
+    .poly([[14, 3], [16, 3], [15, 7]], '#ff9eb5')
+    .set(4, 8, '#ffffff').set(21, 8, '#ffffff')
+  fx.biteTop = biteTop
+
+  const biteBottom = new Pix(26, 13)
+  biteBottom.poly([
+    [1, 11], [24, 11], [25, 8], [22, 0], [18, 7], [15, 3], [13, 7], [10, 3], [7, 7], [3, 0], [0, 8],
+  ], '#520618')
+    .poly([
+      [2, 10], [23, 10], [24, 8], [21, 2], [18, 8], [15, 4], [13, 8], [10, 4], [7, 8], [4, 2], [1, 8],
+    ], '#e61e45')
+    .poly([[3, 9], [6, 9], [4, 3]], '#ffd4df')
+    .poly([[19, 9], [22, 9], [21, 3]], '#ffd4df')
+    .poly([[9, 9], [11, 9], [10, 5]], '#ff9eb5')
+    .poly([[14, 9], [16, 9], [15, 5]], '#ff9eb5')
+    .set(4, 4, '#ffffff').set(21, 4, '#ffffff')
+  fx.biteBottom = biteBottom
+
+  // Neutral light preserves the hue of each tint. The imp keeps its violet glow.
+  fx.halo = new Pix(21, 21)
+    .ellipse(10, 10, 9.6, 9.6, '#242424').ellipse(10, 10, 7, 7, '#555555')
+    .ellipse(10, 10, 4.4, 4.4, '#ababab')
+
+  // Opaque centers survive bright terrain and the white hit flash on units.
+  fx.splash = new Pix(19, 15)
+    .poly([[1, 4], [7, 7], [10, 1], [12, 7], [18, 5], [14, 12], [5, 12]], '#427bdc')
+    .ellipse(9, 10, 6, 3, '#6addff').ellipse(9, 9, 3, 2, '#ffffff')
+    .set(4, 3, '#bbffff').set(15, 2, '#bbffff')
+  // Feather both arms and their tips into the shield light.
+  const cross = new Pix(25, 31)
+  for (let y = 0; y < cross.h; y++) {
+    for (let x = 0; x < cross.w; x++) {
+      const dx = Math.abs(x - 12)
+      const dy = Math.abs(y - 11)
+      const horizontal = dy ** 2 + Math.max(0, dx - 7) ** 2
+      const vertical = dx ** 2 + Math.max(0, Math.abs(y - 15) - 10) ** 2
+      const alpha = 0.86 * Math.exp(-Math.min(horizontal, vertical) / 6)
+      if (alpha > 0.01) cross.set(x, y, `rgba(255, 237, 144, ${alpha})`)
+    }
+  }
+  fx.bash = cross
+  fx.pierce = new Pix(17, 13)
+    .poly([[0, 6], [7, 4], [9, 0], [11, 4], [16, 6], [11, 8], [9, 12], [7, 8]], '#e28436')
+    .line(2, 6, 14, 6, '#fffbd0').line(9, 3, 9, 9, '#ffffff')
+  fx.fire.set(3, 3, '#ffffff')
+  // Pad before inking so tips at the edge keep a full pixel of outline.
+  for (const key of [
+    'arrow', 'fire', 'heal', 'charm', 'slash', 'thrust', 'downClaw', 'impact',
+    'vampirePunchImpact', 'biteTop', 'biteBottom',
+    'splash', 'pierce',
+  ]) {
+    const source = fx[key]
+    const ink = new Pix(source.w + 2, source.h + 2)
+    for (let y = 0; y < source.h; y++) {
+      for (let x = 0; x < source.w; x++) ink.set(x + 1, y + 1, source.get(x, y))
+    }
+    fx[key] = ink.outline()
+  }
   return fx
 }
 
@@ -686,192 +809,6 @@ function paintRidge(ctx: Draw, w: number, base: number, amp: number, seed: numbe
     )
     ctx.fillRect(x, base - h, 1, bottom - base + h)
   }
-}
-
-/** 몬스터 기지(고딕 대성당) 뒤쪽으로 이어지는 원경 고딕 성당 날개·첨탑·성벽 */
-function paintMonsterHinterland(ctx: Draw, ground: number) {
-  const wall = '#44264e'
-  const wallLit = '#5c3664'
-  const roof = '#2e1a3a'
-  const winGlow = '#e8bca6'
-  const winDim = '#a87478'
-
-  // 좌측 대성당 본관 뒤에서 이어지는 고딕 회랑·부속 성당 (x: 24..96)
-  ctx.fillStyle = wall
-  ctx.fillRect(24, ground - 36, 66, 36)
-  ctx.fillStyle = roof
-  ctx.beginPath()
-  ctx.moveTo(22, ground - 36)
-  ctx.lineTo(32, ground - 48)
-  ctx.lineTo(86, ground - 48)
-  ctx.lineTo(92, ground - 36)
-  ctx.fill()
-
-  // 중앙 후방 고딕 종탑 & 쌍둥이 피나클 (x: 52..76)
-  ctx.fillStyle = wall
-  ctx.fillRect(52, ground - 64, 24, 64)
-  ctx.fillStyle = wallLit
-  ctx.fillRect(70, ground - 64, 6, 64)
-  for (const [px, ph] of [[52, 74], [61, 86], [71, 74]] as const) {
-    ctx.fillStyle = wall
-    ctx.fillRect(px, ground - ph, 5, ph - 58)
-    ctx.fillStyle = roof
-    ctx.beginPath()
-    ctx.moveTo(px - 1, ground - ph)
-    ctx.lineTo(px + 2.5, ground - ph - (px === 61 ? 16 : 11))
-    ctx.lineTo(px + 6, ground - ph)
-    ctx.fill()
-  }
-
-  // 오른쪽으로 계단처럼 낮아지며 이어지는 고딕 외벽·작은 첨탑 (x: 84..110)
-  ctx.fillStyle = wall
-  ctx.fillRect(84, ground - 24, 24, 24)
-  for (let bx = 84; bx < 108; bx += 5) ctx.fillRect(bx, ground - 27, 3, 3)
-  ctx.fillRect(92, ground - 40, 8, 16)
-  ctx.fillStyle = roof
-  ctx.beginPath()
-  ctx.moveTo(91, ground - 40)
-  ctx.lineTo(96, ground - 51)
-  ctx.lineTo(101, ground - 40)
-  ctx.fill()
-
-  // 은은하게 빛나는 고딕 첨두 아치 창문들
-  for (const [wx, wy, ww, wh] of [
-    [60, ground - 56, 6, 16],
-    [42, ground - 30, 4, 12],
-    [54, ground - 30, 4, 12],
-    [76, ground - 30, 4, 12],
-    [95, ground - 34, 2, 6],
-  ] as const) {
-    ctx.fillStyle = winDim
-    ctx.fillRect(wx, wy, ww, wh)
-    ctx.fillStyle = winGlow
-    ctx.fillRect(wx + 1, wy + 2, Math.max(1, ww - 2), Math.max(2, wh - 4))
-  }
-}
-
-/** 인간 기지(성채) 뒤쪽에서 타이틀 화면처럼 이어져 나오는 원경 성벽·망루·첨탑 */
-function paintHumanHinterland(ctx: Draw, ground: number) {
-  const stone = '#62385c'
-  const stoneLit = '#8c5872'
-  const stoneDark = '#472646'
-  const roof = '#3a345c'
-  const banner = '#8e2d44'
-  const gold = '#dfa84c'
-
-  // 왼쪽 평원 쪽으로 길게 뻗어나온 원경 성벽 (x: 340..450)
-  for (let x = 340; x < 450; x++) {
-    const t = (x - 340) / 110
-    const wallH = Math.round(18 + t * 14)
-    ctx.fillStyle = stone
-    ctx.fillRect(x, ground - wallH, 1, wallH)
-    ctx.fillStyle = stoneLit
-    ctx.fillRect(x, ground - wallH, 1, 2)
-    if ((x - 340) % 5 < 3) {
-      ctx.fillStyle = stoneLit
-      ctx.fillRect(x, ground - wallH - 3, 1, 3)
-    }
-  }
-  // 성벽 뒤쪽 어두운 내성벽/지붕 실루엣
-  ctx.fillStyle = stoneDark
-  ctx.fillRect(388, ground - 44, 62, 16)
-
-  // 성벽을 따라 이어지는 원경 망루 3기 + 푸른 첨탑 + 붉은 금십자 군기
-  const towers: { x: number; w: number; h: number; spire: number; hasBanner: boolean }[] = [
-    { x: 348, w: 12, h: 28, spire: 0, hasBanner: false },
-    { x: 374, w: 14, h: 38, spire: 12, hasBanner: true },
-    { x: 404, w: 16, h: 48, spire: 16, hasBanner: true },
-  ]
-  for (const t of towers) {
-    ctx.fillStyle = stone
-    ctx.fillRect(t.x, ground - t.h, t.w, t.h)
-    ctx.fillStyle = stoneLit
-    ctx.fillRect(t.x, ground - t.h, 4, t.h)
-    for (let bx = t.x; bx < t.x + t.w; bx += 4) {
-      ctx.fillRect(bx, ground - t.h - 3, 2, 3)
-    }
-    if (t.spire > 0) {
-      const mx = t.x + t.w / 2
-      ctx.fillStyle = roof
-      ctx.beginPath()
-      ctx.moveTo(t.x - 1, ground - t.h - 3)
-      ctx.lineTo(mx, ground - t.h - 3 - t.spire)
-      ctx.lineTo(t.x + t.w + 1, ground - t.h - 3)
-      ctx.fill()
-      // 작은 붉은 깃발
-      ctx.fillStyle = stoneDark
-      ctx.fillRect(mx, ground - t.h - 9 - t.spire, 1, 6)
-      ctx.fillStyle = banner
-      ctx.fillRect(mx + 1, ground - t.h - 9 - t.spire, 5, 3)
-    }
-    if (t.hasBanner) {
-      const bx = t.x + Math.floor(t.w / 2) - 3
-      const by = ground - t.h + 5
-      ctx.fillStyle = banner
-      ctx.fillRect(bx, by, 6, 12)
-      ctx.fillStyle = gold
-      ctx.fillRect(bx + 2, by + 2, 2, 7)
-      ctx.fillRect(bx + 1, by + 4, 4, 2)
-    }
-  }
-}
-
-export function paintBattleBackground(nativeW: number, nativeH: number, nativeGroundY: number) {
-  // 설계 좌표는 480x270 기준, 실제 캔버스는 nativeW x nativeH
-  const k = nativeW / 480
-  const w = 480
-  const h = 270
-  const groundY = nativeGroundY / k
-  const { canvas, ctx: raw } = makeCanvas(nativeW, nativeH)
-  const ctx = scaled(raw, k)
-  const horizon = 150
-  paintSky(raw, nativeW, Math.round(horizon * k))
-  ctx.fillStyle = sky[sky.length - 1]
-  ctx.fillRect(0, horizon, w, h - horizon)
-  // 해
-  ctx.fillStyle = '#ffd9a0'
-  ctx.beginPath(); ctx.arc(300, 128, 18, 0, Math.PI * 2); ctx.fill()
-  ctx.fillStyle = '#fff0c8'
-  ctx.beginPath(); ctx.arc(300, 128, 12, 0, Math.PI * 2); ctx.fill()
-  for (const [x, y, len] of [[20, 40, 80], [150, 62, 110], [330, 34, 90], [250, 96, 70], [400, 80, 60]] as const) {
-    paintCloud(ctx, x, y, len, '#9a5a86')
-  }
-  paintRidge(ctx, w, 132, 9, 1.2, '#7a3f66', h)
-  paintRidge(ctx, w, 150, 6, 3.7, '#5a2f58', h)
-  paintRidge(ctx, w, 166, 5, 5.1, '#3e2246', h)
-  // 양 진영 기지 뒤로 이어지는 성채·성벽 배경 (지평선 y=174에 닿게 배치)
-  paintMonsterHinterland(ctx, 174)
-  paintHumanHinterland(ctx, 174)
-  // 숲 실루엣
-  ctx.fillStyle = '#2e1a38'
-  for (let i = 0; i < 40; i++) {
-    const x = (i * 53 + 7) % w
-    const th = 8 + (i * 7) % 9
-    const by = 176
-    for (let k = 0; k < th; k++) ctx.fillRect(x - Math.floor(k / 3), by - th + k, Math.floor(k / 3) * 2 + 1, 1)
-  }
-  // 땅
-  ctx.fillStyle = '#3a2434'
-  ctx.fillRect(0, 172, w, h - 172)
-  ctx.fillStyle = '#5a3a48'
-  ctx.fillRect(0, groundY - 14, w, 18)
-  ctx.fillStyle = '#6e4a52'
-  ctx.fillRect(0, groundY - 14, w, 1)
-  ctx.fillStyle = '#2a1826'
-  ctx.fillRect(0, groundY + 4, w, h - groundY - 4)
-  for (let i = 0; i < 70; i++) {
-    const x = (i * 97 + 13) % w
-    const y = groundY - 12 + (i * 29) % 15
-    ctx.fillStyle = i % 3 ? '#4a2e3e' : '#7a5660'
-    ctx.fillRect(x, y, 2 + i % 3, 1)
-  }
-  for (let i = 0; i < 50; i++) {
-    const x = (i * 61 + 31) % w
-    const y = groundY + 6 + (i * 17) % (h - groundY - 8)
-    ctx.fillStyle = '#382234'
-    ctx.fillRect(x, y, 3, 1)
-  }
-  return canvas
 }
 
 function paintCastleSilhouette(ctx: Draw, x: number, ground: number, scale: number, color: string, banner?: string) {

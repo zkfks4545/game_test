@@ -93,7 +93,7 @@ async function buildFrameSheet(spec: FrameSheetSpec): Promise<Sheet> {
   }
 }
 
-/** 미믹 66x62: 대기 6F(115ms) · 이동 6F(75ms) · 물기 13F(59ms, 4번째 칸부터 뚜껑이 닫히며 문다). 배율 1 */
+/** 미믹 66x62: 대기 6F(115ms) · 이동 6F(75ms) · 물기 13F(59ms, 4번째 칸부터 뚜껑이 닫히며 문다). 배율 0.65 */
 export async function buildMimicSheet() {
   const [idle, move, attack, fx] = await Promise.all([mimicIdleUrl, mimicMoveUrl, mimicAttackUrl, mimicAttackFxUrl].map(load))
   return buildFrameSheet({
@@ -103,7 +103,7 @@ export async function buildMimicSheet() {
     attack: { image: attack, cellW: 66, fx: { image: fx, cellW: 66 } },
     strikeFrom: 4,
     frameMs: 115, walkMs: 75, attackMs: 59,
-    scale: 1,
+    scale: 0.65,
   })
 }
 

@@ -312,16 +312,16 @@
     import { spells } from '/src/game/spell-cards.ts'
 
     const summaries = {
-      werecat: '근접 연타 · 빠른 공격 속도',
-      vampire: '근접 돌격 · 높은 체력',
-      demonQueen: '원거리 · 단일 고화력',
+      werecat: '하급 광전사 · 체력↓ 공·공속↑',
+      vampire: '고급 근접 돌격 · 넉백 · 흡혈 15%',
+      demonQueen: '확산 마력 · 주변 아군 공속 +10%',
       witch: '광역 저주 · 3초 지속 피해',
-      succubus: '광역 매혹 · 0.4초 정지',
-      gargoyle: '근접 강타 · 피해 70',
+      succubus: '광역 매혹 · 0.6초 정지',
+      gargoyle: '하급 근접 중타 · 공격 가속 3중첩',
       arcaneBurst: '범위 피해 80 · 1초 후 30',
       repellingWind: `피해 ${spells.repellingWind.damage} · 20px 밀치기 · 이속 −40%`,
       curseMist: '5초간 초당 피해 12 · 적 공격력 −20%',
-      grandAssault: '8초간 생산·골드 수입·이속 강화',
+      grandAssault: '8초간 생산비 −50% · 생산·골드·이속↑',
       bloodMist: '5초간 공속 +20% · 흡혈 10%',
     }
 
@@ -340,7 +340,7 @@
     }))
     const magic = Object.entries(spells).map(([id, spell]) => ({
       id, kind: 'spell', cost: spell.cost, name: spell.name,
-      art: id === 'bloodMist' ? './card-blood-mist-painted.png' : spellPortraits[id],
+      art: id === 'bloodMist' ? './card-blood-mist-portrait-variant.png' : spellPortraits[id],
     }))
     const cards = [...mercenaries, ...magic]
 
@@ -409,6 +409,12 @@
       if (u.splash) extra.push(`반경 ${u.splash} 광역 공격`)
       if (u.dot) extra.push(`맞은 적에게 ${seconds(u.dot.durationMs)}간 초당 피해 ${u.dot.damagePerSecond}`)
       if (u.stunMs) extra.push(`맞은 적을 ${seconds(u.stunMs)} 매혹(정지)`)
+      if (u.aura) extra.push(`주변 ${u.aura.radius}px 아군 공격속도 +${Math.round((u.aura.attackRate - 1) * 100)}%`)
+      if (u.chain) extra.push(`적중 시 주변 ${u.chain.range}px 내 최대 ${u.chain.maxJumps}회 연쇄 확산`)
+      if (u.ramp) extra.push(`공격 시 공속 가속 중첩(최대 ${u.ramp.maxStacks}중첩)`)
+      if (u.berserk) extra.push(`잃은 체력 비례 공격력 최대 +${Math.round(u.berserk.maxDamageBonus * 100)}% · 공속 최대 +${Math.round(u.berserk.maxSpeedBonus * 100)}%`)
+      if (u.knockback) extra.push(`적중 시 ${u.knockback}px 넉백`)
+      if (u.lifesteal) extra.push(`준 피해의 ${Math.round(u.lifesteal * 100)}% 흡혈`)
       return { tag: `용병 · ${u.role}`, facts, desc: [summaries[card.id], ...extra].join('. ') + '.' }
     }
     function createDetail(card) {

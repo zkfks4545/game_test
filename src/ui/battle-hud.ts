@@ -111,6 +111,7 @@ export class BattleHud {
       const full = battle.lines.length >= economy.maxLines
       const mode = state ? 'built' : full ? 'locked' : 'ready'
       this.attr(`line-${i}`, button, mode)
+      this.text(`line-cost-${i}`, button.querySelector('.cost')!, String(battle.lineCost(i)))
       this.text(`line-state-${i}`, button.querySelector('.state')!, state ? (state.waiting ? '골드 대기' : isDefault ? '기본 가동' : '가동 중') : full ? '슬롯 없음' : '')
       button.disabled = mode === 'locked'
       if (state) {
