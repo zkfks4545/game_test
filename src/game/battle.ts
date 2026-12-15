@@ -613,7 +613,9 @@ export class Battle {
         ? 1 + berserk.maxDamageBonus * Math.max(0, 1 - hit.attacker.health / hit.attacker.maxHealth)
         : 1
       const bloodBonus = hit.attackerSide === 'monster' && hit.stats.projectile !== 'heal'
-        && this.insideMist(hit.attacker, 'bloodMist') ? spellModifiers.bloodDamageBonus : 0
+        && this.insideMist(hit.attacker, 'bloodMist')
+        ? spellModifiers.bloodDamageFlat + hit.stats.damage * spellModifiers.bloodDamageRate
+        : 0
       const damage = Math.round((hit.stats.damage + bloodBonus) * berserkMult * (crit ? combat.critMultiplier : 1))
         * (weakened ? spellModifiers.curseDamage : 1)
       const victims: Unit[] = []
