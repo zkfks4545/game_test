@@ -68,15 +68,17 @@ export const units = {
     maxHealth: 40, damage: 6, range: 3, attackInterval: 1000, speed: 23, radius: 7,
     projectile: 'melee',
   },
+  // 2026-12-15 상향: 체력 75 → 85, 공격 간격 1.2 → 1.15초. 공격력 9 → 10은 2~3스테이지 승률이 급변해 보류
   goblin: {
     name: '고블린', side: 'monster', tier: 'basic', role: '근접',
-    maxHealth: 75, damage: 9, range: 4, attackInterval: 1200, speed: 21, radius: 7,
+    maxHealth: 85, damage: 9, range: 4, attackInterval: 1150, speed: 21, radius: 7,
     projectile: 'melee',
   },
   // 미믹: 탱커 + 킬 관여 시 추가 골드(+10G) 획득
+  // 2026-12-15 상향: 체력 210 → 230, 공격력 13 → 15, 이동속도 13 → 16 (느린 속도가 근접 조합 패배의 주원인)
   mimic: {
     name: '미믹', side: 'monster', tier: 'basic', role: '탱커',
-    maxHealth: 210, damage: 13, range: 4, attackInterval: 1500, speed: 13, radius: 9,
+    maxHealth: 230, damage: 15, range: 4, attackInterval: 1500, speed: 16, radius: 9,
     projectile: 'melee', assistGold: 10,
   },
   imp: {
