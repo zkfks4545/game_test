@@ -5,7 +5,7 @@ import { paintRegion } from '../art/regions.ts'
 import { CANVAS_SCALE, sheetFrom } from '../art/pixel.ts'
 import type { SheetAnims } from '../art/pixel.ts'
 import { Battle } from '../game/battle.ts'
-import { battleCards, spells } from '../game/spell-cards.ts'
+import { battleCards, spellNeedsTarget, spells } from '../game/spell-cards.ts'
 import type { SpellId } from '../game/spell-cards.ts'
 import type { BattleEvent, Unit } from '../game/battle.ts'
 import { stages, unitStats, world } from '../game/data.ts'
@@ -148,7 +148,7 @@ export class BattleScene extends Phaser.Scene {
   private selectCard(slot: number) {
     if (this.paused || this.ended || !this.battle.canPlayCard(slot)) return
     const card = battleCards[this.battle.hand[slot]]
-    if (card.kind === 'spell' && card.spell !== 'grandAssault') {
+    if (card.kind === 'spell' && spellNeedsTarget(card.spell)) {
       this.aim = this.aim?.slot === slot ? undefined : {
         slot,
         x: this.battle.units.find((unit) => unit.side === 'human' && unit.health > 0)?.x
@@ -898,12 +898,34 @@ export class BattleScene extends Phaser.Scene {
         }
         break
       }
-      case 'curseMist':
       case 'bloodMist': {
-        // 밝게 발광하는 다층 픽셀 안개 구름 + 중앙 ADD 발광 + 해골/핏방울 상승
-        const isBlood = spell === 'bloodMist'
-        const cloudTint = isBlood ? 0xff2e58 : 0x9b54f5
-        const subTint = isBlood ? 0xff7a96 : 0xd3a6ff
+        // 범위가 없으므로 전장 전체를 붉게 한 번 물들이고, 걸린 유닛마다 피 구름과 핏방울을 피운다.
+        const flash = this.add.rectangle(world.width / 2, ground - 40, world.width, 120, 0xff2e58, 0.22)
+          .setDepth(9_130).setBlendMode(add)
+        this.tweens.add({ targets: flash, alpha: 0, duration: 520, ease: 'Quad.Out', onComplete: () => flash.destroy() })
+        for (const id of this.battle.bloodMarks.keys()) {
+          const view = this.views.get(id)
+          if (!view) continue
+          const ux = view.sprite.x
+          const uy = view.sprite.y
+          const cloud = this.add.image(ux, uy - 8, 'fx-mistCloud')
+            .setDepth(9_140).setBlendMode(add).setTint(0xff2e58).setAlpha(0.8).setScale(0.55)
+          this.tweens.add({
+            targets: cloud, y: uy - 18, scaleX: 1.05, scaleY: 0.9, alpha: 0,
+            duration: 640, ease: 'Quad.Out', onComplete: () => cloud.destroy(),
+          })
+          const drop = this.add.image(ux, uy - view.height, 'fx-bloodDrop').setDepth(9_175).setScale(0.9)
+          this.tweens.add({
+            targets: drop, y: drop.y - 14, alpha: 0,
+            duration: 620, delay: Phaser.Math.Between(0, 120), ease: 'Quad.Out', onComplete: () => drop.destroy(),
+          })
+        }
+        break
+      }
+      case 'curseMist': {
+        // 밝게 발광하는 다층 픽셀 안개 구름 + 중앙 ADD 발광 + 해골 상승
+        const cloudTint = 0x9b54f5
+        const subTint = 0xd3a6ff
         const burstGlow = this.add.image(x, ground - 14, 'fx-glow')
           .setDepth(9_135).setBlendMode(add).setTint(cloudTint).setScale(0.8)
         this.tweens.add({ targets: burstGlow, scale: 2.8, alpha: 0, duration: 420, ease: 'Quad.Out', onComplete: () => burstGlow.destroy() })
@@ -924,7 +946,7 @@ export class BattleScene extends Phaser.Scene {
             onComplete: () => cloud.destroy(),
           })
         }
-        const iconKey = isBlood ? 'fx-bloodDrop' : 'fx-skullMark'
+        const iconKey = 'fx-skullMark'
         for (let i = 0; i < 5; i++) {
           const ix = x + Phaser.Math.Between(-radius + 4, radius - 4)
           const icon = this.add.image(ix, ground - 12, iconKey).setDepth(9_175).setScale(1.0)
@@ -993,7 +1015,26 @@ export class BattleScene extends Phaser.Scene {
 
     // 1) 저주의 안개 / 피안개 — 지속 중 실제 픽셀 안개 구름 & 해골/핏방울을 계속 피워올림
     const emitMist = !this.reducedMotion && elapsed - this.lastMistEmitAt >= 260
-    if (emitMist && this.battle.mistZones.length > 0) this.lastMistEmitAt = elapsed
+    if (emitMist && (this.battle.mistZones.length > 0 || this.battle.bloodMarks.size > 0)) this.lastMistEmitAt = elapsed
+
+    // 피안개 — 걸린 유닛 발밑에 붉은 그림자를 깔고, 가끔 핏방울을 피워 올린다
+    for (const [id, mark] of this.battle.bloodMarks) {
+      if (mark.until <= elapsed) continue
+      const view = this.views.get(id)
+      if (!view) continue
+      const ux = view.sprite.x
+      const uy = view.sprite.y
+      this.bars.fillStyle(0x8a0f2e, 0.28).fillEllipse(ux, uy, 20, 6)
+      this.bars.lineStyle(1, spells.bloodMist.color, 0.45 + pulse * 0.25).strokeEllipse(ux, uy, 20, 6)
+      if (emitMist && Math.random() < 0.35) {
+        const drop = this.add.image(ux + Phaser.Math.Between(-5, 5), uy - 6, 'fx-bloodDrop')
+          .setDepth(9_060).setScale(0.7).setAlpha(0.9)
+        this.tweens.add({
+          targets: drop, y: uy - view.height - Phaser.Math.Between(2, 10), alpha: 0,
+          duration: 700, ease: 'Quad.Out', onComplete: () => drop.destroy(),
+        })
+      }
+    }
 
     for (const zone of this.battle.mistZones) {
       const { radius, color } = spells[zone.spell]
