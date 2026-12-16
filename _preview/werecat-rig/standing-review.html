@@ -1,0 +1,7 @@
+﻿<!doctype html><meta charset="utf-8"><title>웨어캣 · 통상 공격 비교</title>
+<style>body{background:#1b1524;color:#ffe6ef;text-align:center;font:16px system-ui;margin:3vh auto;width:min(94vw,920px)}img{image-rendering:pixelated;max-width:100%}div{display:flex;justify-content:space-around;color:#ffabd1;font-weight:bold}button{background:#412c50;color:white;border:1px solid #795978;border-radius:10px;padding:10px 18px;cursor:pointer}button.active{background:#863766}h1{font-size:22px}</style>
+<h1>웨어캣 · 통상 자세에서 할퀴기</h1><div><span>A　높게 내려긋기</span><span>B　낮게 휘두르기</span></div>
+<img id="clip" src="stance-claw.gif" width="100%"><br>
+<button class="active" onclick="play(this,'')">기본 속도</button> <button onclick="play(this,'-slow')">느리게 ×0.5</button>
+<p>전투 배율</p><img src="stance-claw-battle.gif"><p>위 두 줄 A · 아래 두 줄 B</p><img src="stance-claw.png">
+<script>function play(b,s){document.querySelector('.active').className='';b.className='active';document.querySelector('#clip').src='stance-claw'+s+'.gif'}</script>

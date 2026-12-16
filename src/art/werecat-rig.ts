@@ -29,22 +29,84 @@ function walkPoses(): Pose<WerecatPart>[] {
   }))
 }
 
-/**
- * 할퀴기: 몸 전진량(bodyDx)과 앞팔 각도·전진량을 따로 잡는다.
- * 다리는 골반을 몸통 전진량에 맞추고, 발은 [앞발, 뒷발] 위치(음수 = 앞으로)와 들림으로 디딘다.
- */
-function claw(
-  dy: number, bodyDx: number, armRot: number, armDx: number,
-  feet: [number, number], lift: [number, number], extra: Pose<WerecatPart>['parts'] = {},
-): Pose<WerecatPart> {
+// 통상 자세의 어깨(26,31)를 기준으로 위팔과 장갑을 원래 도트 크기로 회전한다.
+const upperArm = [
+  '..aaaaa.........',
+  '.afffffaaaaaa...',
+  'affffffffffffa..',
+  'afffffffffffffa.',
+  'aeeeffffffffeea.',
+  '.aaaeeeeeeeeaa..',
+  '....aaaaaaaa....',
+]
+const glove = [
+  '..........afja..',
+  '.aaaaaaa.affaa..',
+  'ahhhhhhaaifaa...',
+  'aihhhhhhiiffja..',
+  'aiiihhhhiifaa...',
+  '.addiiddadaffa..',
+  '...aaaaa...aaja.',
+]
+
+type StrikeKey = [number, number, number, number, number, number, number]
+// 골반 이동, 높이, 상체 기울기, 반대팔, 꼬리, 위팔, 아래팔
+const keys: StrikeKey[] = [
+  [-1,1,-3,8,5,161,92], [-2,1,-5,14,10,184,195],
+  [-2,1,-6,17,13,210,229], [0,0,0,3,6,-85,-43],
+  [1,0,4,-8,0,-21,-24], [2,0,6,-15,-9,3,12],
+  [2,1,5,-10,-11,38,54], [1,1,3,-5,-8,76,71],
+  [0,1,0,1,-4,126,93], [0,0,0,3,0,151,66],
+]
+
+const radians = (angle: number) => angle * Math.PI / 180
+type StrikePose = Pose<WerecatPart> & { swing: { x: number; y: number; arm: number; forearm: number; frame: number } }
+
+function strikePose([advance, dip, lean, guard, tail, arm, forearm]: StrikeKey, index: number): StrikePose {
+  const x = advance + Math.round(15 * Math.sin(radians(lean)))
+  const y = dip + Math.round(15 * (1 - Math.cos(radians(lean))))
   return {
-    parts: upper(dy, { ...extra, armFront: { rot: armRot, dx: bodyDx + armDx } }, bodyDx),
-    stride: {
-      front: { foot: feet[0], lift: lift[0], hip: bodyDx },
-      back: { foot: feet[1], lift: lift[1], hip: bodyDx },
+    parts: {
+      body: { dx: -advance, dy: dip, rot: -lean },
+      head: { dx: -x, dy: y },
+      armFront: { dx: -x, dy: y, rot: guard },
+      tail: { dx: -advance, dy: dip, rot: tail },
     },
+    customParts: { armBack() {} }, // 허리 위 손 대신 외곽선 처리 뒤에 공격 팔을 그린다.
+    swing: { x: 26 - x, y: 31 + y, arm: radians(arm), forearm: radians(forearm), frame: index + 1 },
   }
 }
+
+type Paint = (x: number, y: number, color: string) => void
+
+function stamp(paint: Paint, rows: string[], x: number, y: number, angle: number) {
+  const c = Math.cos(angle), s = Math.sin(angle)
+  for (let j = -16; j <= 16; j++) {
+    for (let i = -16; i <= 16; i++) {
+      const ch = rows[3 + Math.round(j*c - i*s)]?.[2 + Math.round(i*c + j*s)]
+      if (ch && ch !== '.') paint(x - i, y + j, werecatPalette[ch.charCodeAt(0) - 97])
+    }
+  }
+}
+
+function drawTrail(paint: Paint, { x, y, frame }: StrikePose['swing']) {
+  if (frame < 5 || frame > 8) return
+  const start = [-1.29, -1.15, -0.49, 0.18][frame - 5]
+  const end = [-0.26, 0.42, 1.08, 1.29][frame - 5]
+  for (let lane = 0; lane < 3; lane++) {
+    const color = werecatPalette[lane === 1 || frame === 8 ? 1 : 9]
+    for (let j = 0; j <= 96; j++) {
+      const t = j / 96, angle = start + (end - start) * t
+      const thickness = frame === 8 ? 0 : Math.sin(t * Math.PI) * 1.45
+      for (let d = -thickness; d <= thickness; d += 0.4) {
+        const r = 31 - 3 * lane + d
+        paint(x - Math.round(r * Math.cos(angle)), y + Math.round(r * Math.sin(angle)), color)
+      }
+    }
+  }
+}
+
+const rest: Pose<WerecatPart> = { parts: upper(0, { tail: { rot: 1 } }) }
 
 export const werecatDef: RigDef<WerecatPart> = {
   name: 'werecat',
@@ -117,14 +179,14 @@ export const werecatDef: RigDef<WerecatPart> = {
   preserveOutline: true,
   pad: { left: 12, right: 6, top: 6, bottom: 2 },
   legs: { front: 'legFront', back: 'legBack', hipRow: 50, kneeRow: 58, footRow: 71, hipFollow: 0.3 },
-  windupFrames: 2,
+  windupFrames: 5,
   scale: 60 / 72, // 기존 40px 웨어캣 슬롯 높이의 1.5배
   animations: [
     {
       name: 'idle', label: '대기', frameMs: 160,
       // 외곽선 보강은 회전이 있는 프레임에만 걸린다. 1프레임도 꼬리를 1도 돌려 네 프레임 모두 보강이 걸리게 한다 (깜빡임 방지)
       poses: [
-        { parts: upper(0, { tail: { rot: 1 } }) },
+        rest,
         { parts: upper(0, { tail: { rot: 4 }, armFront: { rot: 2 } }) },
         { parts: upper(1, { tail: { rot: 7 }, armFront: { rot: 4 }, armBack: { rot: -2 }, head: { rot: 1 } }) },
         { parts: upper(1, { tail: { rot: 3 }, armFront: { rot: 2 } }) },
@@ -132,19 +194,35 @@ export const werecatDef: RigDef<WerecatPart> = {
     },
     { name: 'walk', label: '걷기', frameMs: 140, poses: walkPoses() },
     {
-      name: 'attack', label: '공격 (할퀴기)', frameMs: 100,
-      poses: [
-        // 준비: 체중을 뒷발로 옮기며 앞팔을 들고, 앞발을 살짝 끌어당겨 든다
-        claw(0, 1, 20, 1, [1, 1], [0, 0], { tail: { rot: 6 }, head: { rot: -2 } }),
-        claw(-1, 2, 34, 1, [3, 2], [2, 0], { tail: { rot: 10 }, head: { rot: -3 }, armBack: { rot: 4 } }),
-        // 할퀴기: 앞발을 크게 내디디며 뛰어들어 내려긋는다. 뒷발은 밀어내며 뒤꿈치를 든다
-        claw(0, -3, -10, -2, [-7, -1], [0, 1], { tail: { rot: -4 }, head: { rot: 3 }, armBack: { rot: -6 } }),
-        claw(1, -4, -24, -2, [-8, -2], [0, 1], { tail: { rot: -8 }, head: { rot: 4 }, armBack: { rot: -8 } }),
-        // 복귀: 뒷발을 끌어오며 원래 자세로
-        claw(0, -1, -8, 0, [-3, -2], [0, 1], { tail: { rot: -3 }, head: { rot: 1 } }),
-      ],
+      name: 'attack', label: '공격 (할퀴기)', frameMs: 40,
+      poses: [...keys.map(strikePose), rest],
     },
   ],
 }
 
-export const werecatRig = new Rig(werecatDef)
+// 공격에서만 드러나는 허리띠를 채운다. 대기·보행 레이어에는 영향을 주지 않는다.
+const strikeRig = new Rig(werecatDef)
+for (const [y, row] of [[40,'a'], [41,'da'], [42,'ida'], [43,'ihhda'], [44,'ihidd']] as const) {
+  for (const [i, ch] of [...row].entries()) {
+    strikeRig.layers.body[y * strikeRig.w + 31 + i] = werecatPalette[ch.charCodeAt(0) - 97]
+  }
+}
+
+class WerecatRig extends Rig<WerecatPart> {
+  override render(pose: Pose<WerecatPart>, highlight?: WerecatPart | null) {
+    if (!('swing' in pose)) return super.render(pose, highlight)
+    const swing = (pose as StrikePose).swing
+    const { x, y, arm, forearm } = swing
+    const pixels = strikeRig.render(pose, highlight)
+    const { left, top } = this.def.pad
+    const paint: Paint = (px, py, color) => {
+      pixels[(py + top) * this.frameW + px + left] = color
+    }
+    stamp(paint, upperArm, x, y, arm)
+    stamp(paint, glove, x - Math.round(12 * Math.cos(arm)), y + Math.round(12 * Math.sin(arm)), forearm)
+    drawTrail(paint, swing)
+    return pixels
+  }
+}
+
+export const werecatRig = new WerecatRig(werecatDef)
