@@ -696,41 +696,52 @@ kbd {
 #battle-ui.paused .paused-banner { display: block; }
 
 /* ── 전투 하단 패널 ── */
+/* 라인(흙길) 바로 아래(266칸)부터 화면 끝까지. 왼쪽 골드 | 가운데 부채꼴 손패 | 오른쪽 카드 정보 */
 .panel {
+  --panel-edge-brass: #805533;
+  --panel-glint: #d5a469;
+  --panel-shadow: #130a16;
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: calc(72 * var(--u));
-  display: grid;
-  grid-template-columns: calc(62 * var(--u)) 1fr calc(62 * var(--u));
-  justify-content: space-between;
-  gap: calc(5 * var(--u));
-  padding: calc(4 * var(--u)) calc(5 * var(--u)) calc(4 * var(--u));
-  background: var(--panel);
-  border-top: var(--u) solid var(--outline);
-  box-shadow: inset 0 var(--u) 0 var(--panel-edge), 0 calc(-2 * var(--u)) 0 #0006;
+  height: calc(94 * var(--u));
+  background:
+    repeating-linear-gradient(120deg, #f8cca204 0 var(--u), transparent var(--u) calc(4 * var(--u))),
+    radial-gradient(ellipse at 43% 0, #532342, transparent 68%),
+    linear-gradient(#32182f, #1d1025);
+  border-top: var(--u) solid var(--panel-glint);
+  box-shadow: inset 0 calc(2 * var(--u)) 0 #120812a6, 0 calc(-1 * var(--u)) 0 var(--outline);
+}
+.panel .gold, .panel .detail-box {
+  position: absolute;
+  top: calc(6 * var(--u));
+  bottom: calc(6 * var(--u));
+  background: linear-gradient(150deg, #361831, #1c1025 72%);
+  border: var(--u) solid var(--panel-edge-brass);
+  border-radius: calc(4 * var(--u));
+  box-shadow: inset 0 0 0 var(--u) var(--panel-shadow), 0 var(--u) calc(2 * var(--u)) #10071192;
 }
 
 .gold {
+  left: calc(6 * var(--u));
+  width: calc(64 * var(--u));
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: var(--u);
-  background: #1b1020;
-  border: var(--u) solid var(--panel-edge);
+  gap: calc(2 * var(--u));
 }
-.gold .label { color: var(--ink-dim); font-size: calc(6 * var(--u)); }
+.gold .label { color: #c9b6d8; font-size: calc(6 * var(--u)); }
 #gold {
   font-size: calc(16 * var(--u));
   line-height: 1;
-  color: #d8a8ff;
+  color: #ffd58e;
   text-shadow: var(--u) var(--u) 0 var(--outline);
   font-variant-numeric: tabular-nums;
 }
-#gold-rate { color: var(--ink-dim); font-size: calc(6 * var(--u)); }
-.gold .bar { flex: none; width: calc(50 * var(--u)); height: calc(4 * var(--u)); }
-.gold .bar i { background: #b066ff; }
+#gold-rate { color: #c9b6d8; font-size: calc(6 * var(--u)); }
+.gold .bar { flex: none; width: 80%; height: calc(3 * var(--u)); background: var(--panel-shadow); border: 0; }
+.gold .bar i { background: linear-gradient(90deg, #aa6141, #edb968); }
 
 .group { display: grid; grid-template-rows: auto 1fr; gap: calc(2 * var(--u)); min-width: 0; }
 .group-title { font-size: calc(6 * var(--u)); color: var(--ink-dim); }
@@ -843,32 +854,171 @@ kbd {
   font-size: calc(5 * var(--u));
 }
 
-/* ── 엑스트라 유닛(용병): 아래쪽 카드 손패 (클래시 로얄 식) ── */
-.hand-area {
+/* ── 용병·마법 카드 손패: 부채꼴 (시안 _preview/card-frame-redesign.html) ── */
+.hand-area { position: absolute; inset: 0; pointer-events: none; }
+.cards { position: absolute; inset: 0; }
+.hand-slot {
+  position: absolute;
+  left: calc(var(--x) * var(--u));
+  bottom: calc(2 * var(--u));
+  height: calc(89 * var(--u));
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transform-origin: 50% 100%;
+  transform: translateX(-50%) translateY(calc(var(--drop) * var(--u))) rotate(var(--rot));
+  transition: transform .14s ease-out;
+  z-index: var(--z);
+}
+.hand-slot:hover, .hand-slot:focus-visible {
+  transform: translateX(-50%) translateY(calc(-5 * var(--u))) scale(1.06);
+  z-index: 50;
+  outline: none;
+}
+.hand-slot[aria-pressed="true"] { transform: translateX(-50%) translateY(calc(-8 * var(--u))); z-index: 40; }
+.hand-slot[aria-pressed="true"] .hand-card { filter: drop-shadow(0 0 calc(3 * var(--u)) #ffba52); }
+.hand-slot.fresh .hand-card { animation: deal 0.25s steps(3); }
+@keyframes deal {
+  from { transform: translateY(calc(10 * var(--u))); opacity: 0.2; }
+}
+
+.hand-card {
+  --frame-x: 7.1264%;
+  position: relative;
+  display: block;
+  isolation: isolate;
+  height: 100%;
+  aspect-ratio: 666 / 996;
+  container-type: inline-size;
+  color: #fff0d6;
+  filter: drop-shadow(0 var(--u) calc(2 * var(--u)) #090409d0);
+}
+.hand-card.spell { --frame-x: 91.7241%; }
+.hand-card .frame {
+  position: absolute;
+  inset: 0;
+  background: var(--card-frames) var(--frame-x) 50% / 230.6306% 102.8112% no-repeat;
+  clip-path: polygon(0 7%, 7% 3.4%, 11% 3.4%, 14.3% .7%, 18% 3.4%, 22% 3.4%, 24% 4.4%, 31% 4.4%, 28.5% 1.7%, 36% 4.4%, 40% 4.5%, 40% 2.8%, 50% 0, 56% 0, 62.5% 2.8%, 62.5% 4.7%, 68% 4.4%, 74% 1.7%, 73% 4.4%, 94% 4.4%, 100% 8.5%, 100% 94%, 94% 98%, 54% 98%, 51% 100%, 48% 98%, 7% 98%, 1.2% 94%, 1.2% 13.5%, 0 13%);
+}
+.portrait {
+  position: absolute;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 38%, #66324d, #220f26 68%, #110b14);
+}
+.portrait.merc { background-image: var(--merc-portraits); background-repeat: no-repeat; }
+.portrait img { width: 100%; height: 100%; object-fit: cover; object-position: center 38%; }
+.hand-card .portrait {
+  inset: 9.2% 4.1% 37.5% 6.6%;
+  clip-path: polygon(24% 0, 34% 0, 36% 3%, 39% 3%, 40% 4%, 41% 3%, 50% 8%, 58% 11%, 63% 7%, 71% 3%, 74% 1%, 87% 1%, 100% 12%, 100% 95%, 95% 100%, 6% 100%, 0 95%, 0 14%, 5% 14%, 8% 17%, 11% 13%, 18% 13%, 23% 6%);
+}
+.hand-card .portrait::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 -8cqw 12cqw #0c060f8c, inset 0 0 4cqw #180914b8;
+  pointer-events: none;
+}
+.hand-card .cost {
+  position: absolute;
+  top: 5.6%;
+  left: 4.2%;
+  width: 20.3%;
+  height: 8.7%;
+  display: grid;
+  place-items: center;
+  color: #3d1319;
+  font: 900 10.7cqw/1 Georgia, serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  background: radial-gradient(ellipse at 50% 15%, #fff0a1, #ffcd66 67%, #e99030);
+  clip-path: polygon(15% 0, 85% 0, 100% 23%, 100% 77%, 85% 100%, 15% 100%, 0 77%, 0 23%);
+  text-shadow: 0 .3cqw #ffefae;
+}
+.hand-slot[data-mode="poor"] .cost {
+  color: #fff2d6;
+  background: linear-gradient(#b3444b, #721a30);
+  text-shadow: 0 .3cqw #4a1220;
+}
+.hand-slot[data-mode="poor"] .portrait { filter: saturate(0.55) brightness(0.8); }
+.hand-card .details {
+  position: absolute;
+  inset: 63.6% 17.4% auto;
+  height: 5.2%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(#5a1d48, #2c112f);
+  text-shadow: 0 1px 2px #1e0718;
+}
+.hand-card.spell .details { background: linear-gradient(#642630, #32101d); }
+.hand-card .name { color: #ffe7b6; font-size: 10.5cqw; font-weight: 900; line-height: 1.2; letter-spacing: -.05em; white-space: nowrap; }
+.hand-card kbd {
+  position: absolute;
+  top: 3.2%;
+  right: 4.4%;
+  display: grid;
+  place-items: center;
+  min-width: 1.35em;
+  height: 1.35em;
+  font: 700 11cqw/1 monospace;
+  border: max(1px, .5cqw) solid #a06742;
+  background: #20101d;
+  color: #ffe5b4;
+}
+
+/* 오른쪽 카드 정보 칸: 마우스를 올린 카드 → 조준 중인 카드 → 첫 카드 */
+.detail-box {
+  right: calc(6 * var(--u));
+  width: calc(176 * var(--u));
+  padding: calc(4 * var(--u));
+  font-size: calc(8 * var(--u));
+  line-height: 1.16;
+  color: #ead8e6;
+  overflow: hidden;
+}
+.detail-content {
+  display: grid;
+  grid-template-columns: calc(35 * var(--u)) minmax(0, 1fr);
+  align-content: start;
+  align-items: start;
+  column-gap: calc(4 * var(--u));
+  row-gap: calc(2 * var(--u));
+}
+.detail-box .thumb {
+  grid-row: 1 / 3;
+  width: calc(35 * var(--u));
+  height: calc(32 * var(--u));
+  position: relative;
+  overflow: hidden;
+  border: var(--u) solid #805533;
+  border-radius: calc(3 * var(--u));
+}
+.detail-box .thumb .portrait { inset: 0; }
+.detail-box .thumb .spell img { object-fit: contain; }
+.detail-box .title { display: flex; align-items: baseline; gap: calc(3 * var(--u)); white-space: nowrap; }
+.detail-box .title strong { font-size: calc(9 * var(--u)); color: #ffe7b0; }
+.detail-box .tag { font-size: calc(6.4 * var(--u)); padding: 0 calc(2 * var(--u)); color: #ffd98a; border: var(--u) solid #8a5a35; }
+.detail-box .price { margin-left: auto; font: 900 calc(8 * var(--u))/1 Georgia, serif; color: #ffcd66; }
+.detail-box .stats { display: flex; flex-wrap: wrap; gap: calc(2 * var(--u)); margin: 0; }
+.detail-box .stats div {
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: calc(6 * var(--u));
-  min-width: 0;
+  gap: calc(1.5 * var(--u));
+  padding: calc(.65 * var(--u)) calc(2 * var(--u));
+  border: var(--u) solid #694354;
+  border-radius: calc(2 * var(--u));
+  background: #1e1024;
+  white-space: nowrap;
 }
-.cards { display: flex; gap: calc(4 * var(--u)); }
-.cards .slot.card {
-  width: calc(50 * var(--u));
-  height: calc(64 * var(--u));
-  grid-template-columns: 1fr;
-  grid-template-rows: calc(42 * var(--u)) auto 1fr;
-  justify-items: center;
-  padding: calc(2 * var(--u)) calc(2 * var(--u)) calc(3 * var(--u));
-}
-.cards .slot img { grid-row: 1; width: calc(42 * var(--u)); height: calc(42 * var(--u)); }
-.cards .slot .name { font-size: calc(6 * var(--u)); }
-.cards .slot.spell img { object-fit: cover; }
-.cards .slot.spell .cost { background: #842e79; }
-.cards .slot[aria-pressed="true"] { outline: calc(2 * var(--u)) solid var(--gold); }
+.detail-box dt { color: #d3b9cb; }
+.detail-box dd { margin: 0; color: #fff0d6; font-weight: 750; }
+.detail-box .desc { grid-column: 1 / -1; color: #f2d4ce; word-break: keep-all; }
+.detail-box .desc:empty { display: none; }
+
 #spell-hint {
   position: absolute;
   left: 50%;
-  bottom: calc(78 * var(--u));
+  bottom: calc(100 * var(--u));
   transform: translateX(-50%);
   white-space: nowrap;
   padding: calc(3 * var(--u)) calc(5 * var(--u));
@@ -877,27 +1027,11 @@ kbd {
   background: var(--panel);
   border: var(--u) solid var(--gold);
 }
-/* 비용은 카드 아래쪽 가운데 둥근 방울 */
-.cards .slot .cost {
-  position: absolute;
-  left: 50%;
-  bottom: calc(-1 * var(--u));
-  transform: translateX(-50%);
-  min-width: calc(16 * var(--u));
-  padding: 0 calc(2 * var(--u));
-  font-size: calc(7 * var(--u));
-  text-align: center;
-  color: #fff;
-  background: #a040e0;
-  border: var(--u) solid var(--outline);
-  border-radius: calc(8 * var(--u));
-}
-.cards .slot .cost::before { content: none; }
 
-.slot.fresh { animation: deal 0.25s steps(3); }
-@keyframes deal {
-  from { transform: translateY(calc(10 * var(--u))); opacity: 0.2; }
+@media (prefers-reduced-motion: reduce) {
+  .hand-slot { transition: none; }
 }
+:root[data-reduced-motion="true"] .hand-slot { transition: none; }
 
 /* ── 결과 ── */
 #result-ui {
