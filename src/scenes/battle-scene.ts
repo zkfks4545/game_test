@@ -402,6 +402,8 @@ export class BattleScene extends Phaser.Scene {
     const elapsed = this.battle.elapsedMs
     this.bars.clear()
     this.drawSpellAreas()
+    const assaultAge = spells.grandAssault.durationMs - (this.battle.assaultUntil - elapsed)
+    const rally = !this.reducedMotion && assaultAge < 100
     for (const unit of this.battle.units) {
       const view = this.ensureView(unit)
       const { sprite } = view
@@ -460,6 +462,7 @@ export class BattleScene extends Phaser.Scene {
         if (this.reducedMotion) sprite.setTint(0xffe1d2)
         else sprite.setTintFill(0xffffff)
       }
+      else if (rally && unit.side === 'monster') sprite.setTintFill(0xffe795)
       else if (stunned) sprite.setTint(0xffa8d8)
       else if (cursed) sprite.setTint(0xa6ffad)
       else if (berserkHigh) sprite.setTint(0xffb4a2)
