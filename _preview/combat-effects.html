@@ -30,7 +30,7 @@ class Review extends BattleScene{
   registerTextures(this.textures)
   this.cameras.main.setOrigin(0,0).setZoom(CANVAS_SCALE)
   this.views=new Map()
-  this.battle={elapsedMs:0,mistZones:[],assaultUntil:0}
+  this.battle={elapsedMs:0,mistZones:[],windZones:[],units:[],bloodMarks:new Map(),assaultUntil:0}
   this.bars=this.add.graphics().setDepth(10000)
   const key=el('region').value
   if(!this.textures.exists(key))this.textures.addCanvas(key,sheetFrom([paintRegion(key)]).canvas)
