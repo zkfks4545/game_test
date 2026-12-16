@@ -2,7 +2,7 @@
 import { getArt } from '../art/library.ts'
 import { economy, productionLines, stages, unitStats } from '../game/data.ts'
 import { battleCards, spells } from '../game/spell-cards.ts'
-import { spellPortraits } from '../art/spell-portraits.ts'
+import { cardDetail, cardFace, cardName, installCardArt, layoutFan } from './hand-cards.ts'
 import type { Battle } from '../game/battle.ts'
 import type { Side } from '../game/data.ts'
 import { formatTime, setKeyHandler } from './screens.ts'
@@ -25,6 +25,8 @@ export class BattleHud {
   private readonly lineButtons: HTMLButtonElement[] = []
   private readonly cardButtons: HTMLButtonElement[] = []
   private shownHand: number[] = []
+  private hoveredSlot: number | undefined
+  private detailKey = ''
   private readonly cache = new Map<string, string>()
 
   constructor(battle: Battle, handlers: HudHandlers) {
@@ -48,24 +50,31 @@ export class BattleHud {
         <span class="cost">${line.cost}</span>
         <span class="state"></span>
         <span class="progress"><i></i></span>`
-      button.title = `${stats.name} 생산라인${isDefault ? ' (기본 가동)' : ''} — ${line.intervalMs / 1000}초마다 1기 생산, 1기당 ${line.cost}골드`
-        + '\n누르면 가동/정지 (무료). 골드가 모자라면 모일 때까지 생산을 기다린다'
+      button.title = `${stats.name} 생산라인${isDefault ? ' (기본 가동)' : ''} — ${line.intervalMs / 1000}초마다 1기 생산, 1기당 마력 ${line.cost}`
+        + '\n누르면 가동/정지 (무료). 마력이 모자라면 모일 때까지 생산을 기다린다'
       button.onclick = () => handlers.buildLine(i)
       lineBox.append(button)
       this.lineButtons.push(button)
     })
 
+    installCardArt(root)
     const cardBox = $('#hand-cards')
     cardBox.replaceChildren()
     for (let slot = 0; slot < battle.hand.length; slot++) {
       const button = document.createElement('button')
       button.type = 'button'
-      button.className = 'slot card'
+      button.className = 'hand-slot'
       button.onclick = () => handlers.playCard(slot)
+      button.onmouseenter = button.onfocus = () => { this.hoveredSlot = slot }
+      button.onmouseleave = button.onblur = () => { if (this.hoveredSlot === slot) this.hoveredSlot = undefined }
       cardBox.append(button)
       this.cardButtons.push(button)
     }
+    layoutFan(this.cardButtons)
     this.shownHand = []
+    this.hoveredSlot = undefined
+    this.detailKey = ''
+    $('#card-detail').replaceChildren()
 
     $<HTMLButtonElement>('#pause').onclick = handlers.togglePause
     $<HTMLButtonElement>('#speed').onclick = handlers.toggleSpeed
@@ -112,7 +121,7 @@ export class BattleHud {
       const mode = state ? 'built' : full ? 'locked' : 'ready'
       this.attr(`line-${i}`, button, mode)
       this.text(`line-cost-${i}`, button.querySelector('.cost')!, String(battle.lineCost(i)))
-      this.text(`line-state-${i}`, button.querySelector('.state')!, state ? (state.waiting ? '골드 대기' : isDefault ? '기본 가동' : '가동 중') : full ? '슬롯 없음' : '')
+      this.text(`line-state-${i}`, button.querySelector('.state')!, state ? (state.waiting ? '마력 대기' : isDefault ? '기본 가동' : '가동 중') : full ? '슬롯 없음' : '')
       button.disabled = mode === 'locked'
       if (state) {
         const progress = 1 - (state.nextAt - battle.elapsedMs) / line.intervalMs
@@ -120,23 +129,16 @@ export class BattleHud {
       }
     })
 
-    const { portraits } = getArt()
     battle.hand.forEach((cardIndex, slot) => {
       const button = this.cardButtons[slot]
       const card = battleCards[cardIndex]
       if (this.shownHand[slot] !== cardIndex) {
-        const name = card.kind === 'merc' ? unitStats[card.unit].name : spells[card.spell].name
-        const art = card.kind === 'merc' ? portraits[card.unit] : spellPortraits[card.spell]
-        button.classList.toggle('spell', card.kind === 'spell')
-        // 클래시 로얄 처럼 세로 카드: 큰 초상, 이름, 아래쪽 비용 방울
-        button.innerHTML = `
-          <kbd>${cardKeys[slot]}</kbd>
-          <img alt="" src="${art}">
-          <span class="name">${name}</span>
-          <span class="cost">${card.cost}</span>`
+        const name = cardName(card)
+        // 시안 B안 카드: 틀, 초상, 이름 띠, 왼쪽 위 비용. 마우스를 올리면 오른쪽 정보 칸에 상세가 나온다
+        button.replaceChildren(cardFace(card, cardKeys[slot]))
         button.title = card.kind === 'merc'
-          ? `${name} 고용 (${card.cost}) · ${unitStats[card.unit].role}`
-          : `${name} (${card.cost}) · ${spells[card.spell].description}`
+          ? `${name} 고용 (마력 ${card.cost}) · ${unitStats[card.unit].role}`
+          : `${name} (마력 ${card.cost}) · ${spells[card.spell].description}`
         button.setAttribute('aria-label', button.title)
         if (this.shownHand[slot] !== undefined) {
           button.classList.remove('fresh')
@@ -148,6 +150,15 @@ export class BattleHud {
       button.setAttribute('aria-pressed', String(aimingSlot === slot))
       this.attr(`card-${slot}`, button, battle.canPlayCard(slot) ? 'ready' : 'poor')
     })
+
+    // 정보 칸: 마우스를 올린 카드, 없으면 조준 중인 카드, 없으면 첫 카드
+    const detailSlot = this.hoveredSlot ?? aimingSlot ?? 0
+    const detailCard = battle.hand[detailSlot]
+    const detailKey = detailCard === undefined ? '' : String(detailCard)
+    if (detailKey !== this.detailKey) {
+      this.detailKey = detailKey
+      $('#card-detail').replaceChildren(...(detailCard === undefined ? [] : [cardDetail(battleCards[detailCard])]))
+    }
   }
 
   private text(key: string, el: Element, value: string) {
