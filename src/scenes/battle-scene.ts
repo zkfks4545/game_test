@@ -38,7 +38,7 @@ const meleeEffect: Partial<Record<UnitId, MeleeEffect>> = {
   slime: { mark: 'splash', color: 0x8abaff, lunge: 3 },
   goblin: { mark: 'thrust', color: 0xffd995, lunge: 3 },
   mimic: { mark: 'impact', color: 0xffd27a, lunge: 3, heavy: true },
-  werecat: { mark: 'downClaw', color: 0xffb3e5, lunge: 4, heavy: true },
+  werecat: { mark: 'downClaw', color: 0xffb3e5, lunge: 0, heavy: true },
   gargoyle: { mark: 'downClaw', color: 0xffb3e5, lunge: 2, heavy: true },
   vampire: { mark: 'vampirePunchImpact', color: 0xf0aecb, lunge: 2, heavy: true },
   shieldbearer: { mark: 'bash', color: 0xffc23c, lunge: 5, heavy: true },
@@ -675,7 +675,8 @@ export class BattleScene extends Phaser.Scene {
     const style = meleeEffect[event.attackerType] ?? swordEffect
     const color = melee ? style.color : projectileTint[projectile]
 
-    if (melee) {
+    // 웨어캣은 손끝 궤적을 공격 프레임에 그린다. 피격 자국은 아래에서 공통 처리한다.
+    if (melee && event.attackerType !== 'werecat') {
       if (event.attackerType === 'vampire' && !this.reducedMotion) {
         this.vampirePunchTrail(x, y, event.side)
         if (hit) {
