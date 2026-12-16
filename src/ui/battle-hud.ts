@@ -50,8 +50,8 @@ export class BattleHud {
         <span class="cost">${line.cost}</span>
         <span class="state"></span>
         <span class="progress"><i></i></span>`
-      button.title = `${stats.name} 생산라인${isDefault ? ' (기본 가동)' : ''} — ${line.intervalMs / 1000}초마다 1기 생산, 1기당 ${line.cost}골드`
-        + '\n누르면 가동/정지 (무료). 골드가 모자라면 모일 때까지 생산을 기다린다'
+      button.title = `${stats.name} 생산라인${isDefault ? ' (기본 가동)' : ''} — ${line.intervalMs / 1000}초마다 1기 생산, 1기당 마력 ${line.cost}`
+        + '\n누르면 가동/정지 (무료). 마력이 모자라면 모일 때까지 생산을 기다린다'
       button.onclick = () => handlers.buildLine(i)
       lineBox.append(button)
       this.lineButtons.push(button)
@@ -121,7 +121,7 @@ export class BattleHud {
       const mode = state ? 'built' : full ? 'locked' : 'ready'
       this.attr(`line-${i}`, button, mode)
       this.text(`line-cost-${i}`, button.querySelector('.cost')!, String(battle.lineCost(i)))
-      this.text(`line-state-${i}`, button.querySelector('.state')!, state ? (state.waiting ? '골드 대기' : isDefault ? '기본 가동' : '가동 중') : full ? '슬롯 없음' : '')
+      this.text(`line-state-${i}`, button.querySelector('.state')!, state ? (state.waiting ? '마력 대기' : isDefault ? '기본 가동' : '가동 중') : full ? '슬롯 없음' : '')
       button.disabled = mode === 'locked'
       if (state) {
         const progress = 1 - (state.nextAt - battle.elapsedMs) / line.intervalMs
@@ -137,8 +137,8 @@ export class BattleHud {
         // 시안 B안 카드: 틀, 초상, 이름 띠, 왼쪽 위 비용. 마우스를 올리면 오른쪽 정보 칸에 상세가 나온다
         button.replaceChildren(cardFace(card, cardKeys[slot]))
         button.title = card.kind === 'merc'
-          ? `${name} 고용 (${card.cost}) · ${unitStats[card.unit].role}`
-          : `${name} (${card.cost}) · ${spells[card.spell].description}`
+          ? `${name} 고용 (마력 ${card.cost}) · ${unitStats[card.unit].role}`
+          : `${name} (마력 ${card.cost}) · ${spells[card.spell].description}`
         button.setAttribute('aria-label', button.title)
         if (this.shownHand[slot] !== undefined) {
           button.classList.remove('fresh')

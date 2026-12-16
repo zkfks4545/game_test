@@ -56,12 +56,24 @@ export function cardFace(card: BattleCard, key: string) {
     <span class="frame" aria-hidden="true"></span>
     <span class="cost" aria-hidden="true">${card.cost}</span>
     <span class="details"><span class="name">${cardName(card)}</span></span>
+    <span class="sub">${cardSub(card)}</span>
     <kbd>${key}</kbd>`
   face.querySelector('.frame')!.after(portrait(card, 595 / 531))
   return face
 }
 
 const seconds = (ms: number) => `${+(ms / 1000).toFixed(2)}초`
+
+// 카드 아래 칸의 두 줄 요약: 용병은 역할과 체력·공격, 마법은 범위와 지속
+function cardSub(card: BattleCard) {
+  if (card.kind === 'merc') {
+    const u = unitStats[card.unit]
+    return `<b>${u.role}</b><span>체력 ${u.maxHealth} · 공격 ${u.damage}</span>`
+  }
+  const spell = spells[card.spell]
+  const reach = spell.radius ? `범위 ${spell.radius * 2}px` : '전장 전체'
+  return `<b>${reach}</b><span>${'durationMs' in spell ? `${seconds(spell.durationMs)} 지속` : '즉시 발동'}</span>`
+}
 
 function cardFacts(card: BattleCard) {
   if (card.kind === 'spell') {
@@ -93,14 +105,14 @@ export function cardDetail(card: BattleCard) {
   const { tag, facts, desc } = cardFacts(card)
   content.innerHTML = `
     <div class="thumb"></div>
-    <div class="title"><strong>${cardName(card)}</strong><span class="tag">${tag}</span><span class="price">${card.cost}G</span></div>
+    <div class="title"><strong>${cardName(card)}</strong><span class="tag">${tag}</span><span class="price"><i class="gem" aria-hidden="true"></i>${card.cost}</span></div>
     <dl class="stats">${facts.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
     <div class="desc">${desc}</div>`
   content.querySelector('.thumb')!.append(portrait(card, 33 / 30))
   return content
 }
 
-// 부채꼴 손패 배치 (게임픽셀). 골드 칸(6~70)과 정보 칸(458~634) 사이 가운데
+// 부채꼴 손패 배치 (게임픽셀). 마력 칸(6~70)과 정보 칸(458~634) 사이 가운데
 const fan = { centerX: 264, maxStep: 52, maxSpan: 255, maxTilt: 5, maxFanTilt: 18, arc: 0.65 }
 
 export function layoutFan(slots: HTMLElement[]) {
