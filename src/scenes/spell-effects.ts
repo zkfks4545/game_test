@@ -92,19 +92,14 @@ export class SpellEffects {
       if (blood) this.blood(zone.x, radius, time, opacity)
       else this.curse(zone.x, radius, time, opacity)
     }
-    // 피안개: 범위가 없어져서, 기존 피안개 연출(fog + blood)을 걸린 유닛들이 퍼져 있는 구간 전체에 깐다
-    const marked = battle.units.filter(unit => unit.health > 0 && (battle.bloodMarks.get(unit.id)?.until ?? -Infinity) > now)
-    if (marked.length > 0) {
-      const until = Math.max(...marked.map(unit => battle.bloodMarks.get(unit.id)!.until))
-      const left = Math.min(...marked.map(unit => unit.x)), right = Math.max(...marked.map(unit => unit.x))
-      const remaining = until - now
-      const age = spells.bloodMist.durationMs - remaining
-      const opacity = clamp(remaining / 300)
-      const time = reduced ? 0.4 : age / 1000
-      const span = Math.max(24, (right - left) / 2 + 14)
-      const radius = span * (reduced ? 1 : 0.4 + 0.6 * out(age / 240))
-      this.fog((left + right) / 2, radius, time, opacity, true)
-      this.blood((left + right) / 2, radius, time, opacity)
+    // 피안개: 걸린 아군 몬스터 하나하나에 기존 피안개 요소(안개·피 리본·핏방울)를 작고 은은하게 감는다
+    for (const unit of battle.units) {
+      if (unit.health <= 0 || unit.side !== 'monster') continue
+      const mark = battle.bloodMarks.get(unit.id)
+      if (!mark || mark.until <= now) continue
+      const age = spells.bloodMist.durationMs - (mark.until - now)
+      const opacity = clamp(Math.min(age / 400, (mark.until - now) / 300))
+      this.bloodAura(unit.x, floor - unit.lane, reduced ? 0.4 : now / 1000 + unit.id * 0.37, opacity)
     }
     if (battle.assaultUntil > now) this.assault(battle.assaultUntil - now, reduced)
   }
@@ -323,6 +318,34 @@ export class SpellEffects {
       const py = floor - 5 - phase * 42
       this.front.fillStyle(i % 3 ? 0xd995ff : 0xffe4ff, a * sin(phase * PI))
         .fillRect(round(px), round(py), 1, 2 + round(pulse * 2))
+    }
+  }
+
+  private bloodAura(x: number, feet: number, t: number, a: number) {
+    // 발밑에 옅은 핏빛 안개
+    this.back.fillStyle(0x850b31, a * .32).fillEllipse(x, feet - 1, 20, 5)
+    this.back.fillStyle(0xff4561, a * .12).fillEllipse(x, feet - 3, 14, 4)
+    // 몸을 천천히 감아 오르는 가는 피 리본 두 가닥
+    for (let i = 0; i < 2; i++) {
+      let prev: Point | undefined
+      for (let j = 0; j <= 18; j++) {
+        const u = j / 18, theta = u * turn * .9 - t * 1.6 + i * PI
+        const pt = { x: x + cos(theta) * (9 - u * 3), y: feet - 2 - u * 22 + sin(theta) * 2 }
+        if (prev) {
+          const g = sin(theta) > 0 ? this.front : this.back
+          const alpha = a * .38 * sin(u * PI)
+          ribbon(g, [prev, pt], 2, 0xa30632, alpha)
+          ribbon(g, [prev, pt], 1, 0xff8790, alpha * .8)
+        }
+        prev = pt
+      }
+    }
+    // 천천히 떠오르는 핏방울
+    for (let i = 0; i < 2; i++) {
+      const phase = (i * .5 + t * .35) % 1
+      const cx = x + sin(i * 3 + t * 1.3) * 7, cy = feet - 6 - phase * 22
+      const opacity = a * .55 * sin(phase * PI)
+      shape(this.front, 0xff2a50, opacity, [cx, cy - 3, cx + 1.5, cy, cx + 1, cy + 1.5, cx - 1, cy + 1.5, cx - 1.5, cy])
     }
   }
 
