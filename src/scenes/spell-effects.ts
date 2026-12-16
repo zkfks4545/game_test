@@ -34,6 +34,7 @@ export class SpellEffects {
   private back: Ink
   private front: Ink
   private flashes: Flash[] = []
+  private lastAdvance = new WeakMap<Unit, number>()
   private last = -1
 
   constructor(scene: Phaser.Scene) {
@@ -106,7 +107,7 @@ export class SpellEffects {
       this.fog((left + right) / 2, radius, time, opacity, true)
       this.blood((left + right) / 2, radius, time, opacity)
     }
-    if (battle.assaultUntil > now) this.assault(battle.assaultUntil - now, reduced)
+    if (battle.assaultUntil > now) this.assault(battle, reduced)
   }
 
   private crystal(x: number, y: number, angle: number, length: number, alpha: number) {
@@ -351,7 +352,8 @@ export class SpellEffects {
     }
   }
 
-  private assault(remaining: number, reduced: boolean) {
+  private assault(battle: Battle, reduced: boolean) {
+    const remaining = battle.assaultUntil - battle.elapsedMs
     const g = this.front
     const t = reduced ? 1 : (spells.grandAssault.durationMs - remaining) / 1000
     const a = clamp(remaining / 350)
@@ -380,20 +382,68 @@ export class SpellEffects {
     shape(g, 0xfff8ce, crest, [x + 20, cy - 8, x + 24, cy, x + 20, cy + 9, x + 16, cy])
     glint(g, x, y - 2, 6, 0xffea8b, a)
     g.fillStyle(0xffc747, a).fillRect(x - 4, floor + 3, 52 * remaining / spells.grandAssault.durationMs, 2)
-    if (reduced) return
-    const span = world.baseX.human - x
-    for (let i = 0; i < 3; i++) {
-      const progress = (t * .95 - i * .09) % 1.9
-      if (progress < 0 || progress > 1) continue
-      const cx = x + progress * span, cy = floor - 12 - i * 10
-      const alpha = a * sin(progress * PI)
-      shape(g, 0xffb322, alpha, [cx - 64, cy + 2, cx, cy - 3, cx + 10, cy, cx, cy + 3])
-      glint(g, cx, cy, 4, 0xfffee6, alpha)
+    if (!reduced && t < .85) this.chargeWave(x, t / .85)
+    for (const unit of battle.units) {
+      if (unit.side !== 'monster' || unit.health <= 0) continue
+      const ux = round(unit.x)
+      const uy = floor - unit.lane - (unit.type === 'gargoyle' ? 36 : 0)
+      // A small double chevron stays visible even when the formation stops.
+      for (const offset of [-6, -1]) {
+        const px = ux + offset
+        shape(g, 0xa31b32, a, [px-2,uy-2, px+4,uy+1, px-2,uy+4])
+        shape(g, 0xffdb65, a, [px-2,uy-2, px+3,uy, px-2,uy+2, px,uy])
+      }
+      if (reduced) continue
+      if (t < .45) {
+        const pulse = t / .45
+        const r = 9 + 10 * out(pulse)
+        this.back.fillStyle(0xff811c, .48 * (1 - pulse)).fillCircle(ux, uy-13, r)
+        glint(g, ux, uy-12-24*out(pulse), 7*(1-pulse), 0xfff6ba, 1-pulse)
+      }
+      if (unit.moving) this.lastAdvance.set(unit, battle.elapsedMs)
+      const fade = clamp(1 - (battle.elapsedMs - (this.lastAdvance.get(unit) ?? -Infinity)) / 170)
+      if (fade > 0) this.chargeTrail(ux, uy, t + unit.id * .37, fade * a)
     }
-    for (let i = 0; i < 24; i++) {
-      const u = (t * .31 + i * .618) % 1
-      const px = x + u * span, py = floor - 9 - ((i * 29) % 46) + sin(i + t * 4) * 4
-      glint(g, px, py, 2, 0xffdc67, a * (.6 + .4 * sin(i + t * 6)))
+  }
+
+  private chargeWave(x: number, progress: number) {
+    const g = this.back
+    const a = clamp(progress * 12) * clamp((1 - progress) * 6)
+    const tip = x + (world.baseX.human - x) * progress
+    const y = floor - 36
+    // Swept wings with a hot leading edge, behind the formation.
+    for (const sign of [-1, 1]) {
+      for (let i = 0; i < 5; i++) {
+        const h = y + sign * i * 9
+        const px = tip - i * i * 2
+        const tail = Math.max(x - 12, px - 152 + 17 * i)
+        shape(g, 0xd31839, .68*a, [tail,h+sign*15, px,h, px-7,h+sign*11])
+        shape(g, 0xff8022, a, [tail+18,h+sign*13, px,h, px-4,h+sign*6])
+      }
+      for (const offset of [0, -21]) {
+        const px = tip + offset
+        shape(g, 0xffca38, a, [px,y, px-15,y, px-45,y+sign*43, px-18,y+sign*24])
+        shape(g, 0xfffee1, a, [px,y, px-5,y, px-18,y+sign*24])
+      }
+    }
+    glint(g, tip, y, 11, 0xfff6bd, a)
+    for (let i = 0; i < 32; i++) {
+      const dx = (i * 47 + progress * 240) % 160
+      const py = floor - 3 - (i * 31 % 78)
+      if (tip - dx > x) glint(g, tip-dx, py, i%3, 0xffde65, a*(1-dx/160))
+    }
+  }
+
+  private chargeTrail(x: number, y: number, t: number, a: number) {
+    const g = this.back
+    for (let i = 0; i < 3; i++) {
+      const h = y - 5 - i * 5
+      const tail = x - (29 + 7 * sin(t*23+i*4) - i*4) * a
+      shape(g, 0xdc1834, .86*a, [x,h-4, tail,h-3, x-9,h+4, x,h+3])
+      shape(g, 0xff9222, a, [x,h-2, tail+4,h-2, x,h+3])
+      shape(g, 0xffec91, a, [x,h-1, tail+8,h, x,h+1])
+      const u = (t*3+i/3) % 1
+      g.fillStyle(0xffcc4a, a*(1-u)).fillRect(round(x-16-24*u), round(h-9*u), 3, 2)
     }
   }
 }
