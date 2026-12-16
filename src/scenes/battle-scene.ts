@@ -1122,7 +1122,7 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  /** 골드 획득 숫자 팝업 (bonus=true: 미믹 킬 관여 강조, false: 기본 전사/처치 소형 표시) */
+  /** 마력(코드상 gold) 획득 숫자 팝업 (bonus=true: 미믹 킬 관여 강조, false: 기본 전사/처치 소형 표시) */
   private goldNumber(x: number, y: number, amount: number, bonus = false) {
     const text = String(Math.round(amount))
     const w = text.length * 4 + 1
@@ -1135,7 +1135,7 @@ export class BattleScene extends Phaser.Scene {
     }
     ;[...text].forEach((ch, i) => {
       const digit = this.add.image(i * 4 - w / 2 + (bonus ? 3.5 : 2.5), 0, `fx-digit${ch}`)
-        .setTint(bonus ? 0xffdf66 : 0xf2ca6b)
+        .setTint(bonus ? 0xe6ccff : 0xc59cff)
       box.add(digit)
     })
     box.setScale(bonus ? 1.15 : 0.85).setAlpha(bonus ? 1 : 0.85)
