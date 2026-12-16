@@ -106,7 +106,7 @@ export class SpellEffects {
       this.fog((left + right) / 2, radius, time, opacity, true)
       this.blood((left + right) / 2, radius, time, opacity)
     }
-    if (battle.assaultUntil > now) this.assault(battle.assaultUntil - now, reduced)
+    if (battle.assaultUntil > now) this.assault(battle, reduced)
   }
 
   private crystal(x: number, y: number, angle: number, length: number, alpha: number) {
@@ -351,7 +351,8 @@ export class SpellEffects {
     }
   }
 
-  private assault(remaining: number, reduced: boolean) {
+  private assault(battle: Battle, reduced: boolean) {
+    const remaining = battle.assaultUntil - battle.elapsedMs
     const g = this.front
     const t = reduced ? 1 : (spells.grandAssault.durationMs - remaining) / 1000
     const a = clamp(remaining / 350)
@@ -380,20 +381,75 @@ export class SpellEffects {
     shape(g, 0xfff8ce, crest, [x + 20, cy - 8, x + 24, cy, x + 20, cy + 9, x + 16, cy])
     glint(g, x, y - 2, 6, 0xffea8b, a)
     g.fillStyle(0xffc747, a).fillRect(x - 4, floor + 3, 52 * remaining / spells.grandAssault.durationMs, 2)
-    if (reduced) return
-    const span = world.baseX.human - x
-    for (let i = 0; i < 3; i++) {
-      const progress = (t * .95 - i * .09) % 1.9
-      if (progress < 0 || progress > 1) continue
-      const cx = x + progress * span, cy = floor - 12 - i * 10
-      const alpha = a * sin(progress * PI)
-      shape(g, 0xffb322, alpha, [cx - 64, cy + 2, cx, cy - 3, cx + 10, cy, cx, cy + 3])
-      glint(g, cx, cy, 4, 0xfffee6, alpha)
+    if (!reduced && t < .85) this.chargeWave(x, t / .85)
+    for (const unit of battle.units) {
+      if (unit.side !== 'monster' || unit.health <= 0) continue
+      const ux = round(unit.x)
+      const uy = floor - unit.lane - (unit.type === 'gargoyle' ? 36 : 0)
+      this.goldenAura(unit, ux, uy, t, a, reduced)
+      if (!reduced && t < .45) {
+        const pulse = t / .45
+        glint(g, ux, uy-12-24*out(pulse), 7*(1-pulse), 0xfff6ba, 1-pulse)
+      }
     }
-    for (let i = 0; i < 24; i++) {
-      const u = (t * .31 + i * .618) % 1
-      const px = x + u * span, py = floor - 9 - ((i * 29) % 46) + sin(i + t * 4) * 4
-      glint(g, px, py, 2, 0xffdc67, a * (.6 + .4 * sin(i + t * 6)))
+  }
+
+  private chargeWave(x: number, progress: number) {
+    const g = this.back
+    const a = clamp(progress * 12) * clamp((1 - progress) * 6)
+    const tip = x + (world.baseX.human - x) * progress
+    const y = floor - 36
+    // Swept wings with a hot leading edge, behind the formation.
+    for (const sign of [-1, 1]) {
+      for (let i = 0; i < 5; i++) {
+        const h = y + sign * i * 9
+        const px = tip - i * i * 2
+        const tail = Math.max(x - 12, px - 152 + 17 * i)
+        shape(g, 0xd31839, .68*a, [tail,h+sign*15, px,h, px-7,h+sign*11])
+        shape(g, 0xff8022, a, [tail+18,h+sign*13, px,h, px-4,h+sign*6])
+      }
+      for (const offset of [0, -21]) {
+        const px = tip + offset
+        shape(g, 0xffca38, a, [px,y, px-15,y, px-45,y+sign*43, px-18,y+sign*24])
+        shape(g, 0xfffee1, a, [px,y, px-5,y, px-18,y+sign*24])
+      }
+    }
+    glint(g, tip, y, 11, 0xfff6bd, a)
+    for (let i = 0; i < 32; i++) {
+      const dx = (i * 47 + progress * 240) % 160
+      const py = floor - 3 - (i * 31 % 78)
+      if (tip - dx > x) glint(g, tip-dx, py, i%3, 0xffde65, a*(1-dx/160))
+    }
+  }
+
+  private goldenAura(unit: Unit, x: number, y: number, t: number, a: number, reduced: boolean) {
+    const g = this.back
+    const short = unit.type === 'slime' || unit.type === 'mimic'
+    const flying = unit.type === 'gargoyle'
+    const height = short ? 21 : flying ? 34 : unit.type === 'imp' ? 28 : 46
+    const radius = flying ? 22 : unit.radius + 7
+    const phase = t + unit.id * .37
+    const pulse = reduced ? 0 : sin(phase * 5)
+    const cy = y - round(height * .46)
+    // Keep the halo behind the sprite so it never washes out faces or attacks.
+    for (let i = 3; i >= 0; i--) {
+      const spread = i * 4 + pulse * 2
+      g.fillStyle(i < 2 ? 0xffec72 : 0xffc400, a * (.23 - i * .05))
+        .fillEllipse(x, cy, radius * 2 + spread, height + spread, 20)
+    }
+    g.fillStyle(0xffcc22, .36 * a).fillEllipse(x, y, radius * 2, 6)
+    g.lineStyle(1, 0xffec81, .94 * a).strokeEllipse(x, y, radius * 2, 6, 24)
+    if (reduced) return
+
+    // Motes drift up both edges of the aura, independent of movement direction.
+    for (let i = 0; i < 8; i++) {
+      const u = (phase * .84 + i / 8) % 1
+      const side = i % 2 ? 1 : -1
+      const px = round(x + side * (radius + 2 * sin(u * turn + i)))
+      const py = round(y - height * u)
+      const opacity = a * sin(u * PI)
+      if (i % 3 === 0) glint(g, px, py, 2, 0xfff9b0, opacity)
+      else g.fillStyle(0xffdc38, opacity).fillRect(px, py, 1, 3)
     }
   }
 }
