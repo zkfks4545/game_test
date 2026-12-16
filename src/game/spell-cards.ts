@@ -5,7 +5,7 @@ export const spells = {
   // 2026-12-15: 한 번 밀기 → 머무는 돌풍. damage 는 1초마다, push 는 초당 px. 범위 28 → 72, 지속 10초
   repellingWind: { name: '격퇴의 바람', cost: 75, radius: 72, damage: 2, push: 5, slow: 0.4, durationMs: 10000, color: 0x73efdc, description: '10초간 돌풍. 범위 안 적에게 초당 피해 2, 초당 5px씩 밀어내고 이동속도 −40%.' },
   curseMist: { name: '저주의 안개', cost: 110, radius: 80, damage: 12, durationMs: 5000, color: 0xb381f4, description: '5초간 적에게 초당 피해 12. 안개 속 적의 공격력 −20%.' },
-  grandAssault: { name: '총공세!', cost: 105, radius: 0, durationMs: 8000, color: 0xffcf71, description: '8초간 생산 간격 −20%, 생산비 −50%, 골드 수입 +50%, 아군 이동속도 +25%.' },
+  grandAssault: { name: '총공세!', cost: 105, radius: 0, durationMs: 8000, color: 0xffcf71, description: '8초간 생산 간격 −20%, 생산비 −50%, 마력 수입 +50%, 아군 이동속도 +25%.' },
   // 2026-12-15: 피안개는 범위 없이 발동 순간 전장에 있던 모든 유닛에게 적용한다 (이후 나온 유닛은 제외)
   bloodMist: { name: '피안개', cost: 120, radius: 0, damage: 1, durationMs: 10000, color: 0xff6583, description: '발동 순간 전장의 모든 유닛에게 10초간: 아군 공격속도 +50%, 공격력 +3과 +50%, 초당 체력 3 회복. 적은 초당 피해 1.' },
 } as const
