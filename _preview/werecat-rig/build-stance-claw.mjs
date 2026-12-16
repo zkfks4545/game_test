@@ -74,15 +74,16 @@ const high = [2,0,6,-15,-9,3,12]
 const low = [2,2,19,-22,-11,19,25]
 // Belt shift, dip, lean, guard, tail, upper arm and forearm angles.
 // A carries the hand overhead. B folds into a flatter, lower sweep.
+const windup = [[-1,1,-3,8,5,161,92], [-2,1,-5,14,10,184,195]]
 const keys = [
   [
-    [-1,1,-3,8,5,161,92], [-2,1,-5,14,10,184,195],
+    ...windup,
     [-2,1,-6,17,13,210,229], [0,0,0,3,6,-85,-43],
     [1,0,4,-8,0,-21,-24], high, [2,1,5,-10,-11,38,54],
     [1,1,3,-5,-8,76,71], [0,1,0,1,-4,126,93], [0,0,0,3,0,151,66],
   ],
   [
-    [-1,1,2,10,8,174,114], [-2,2,4,16,14,198,185],
+    ...windup,
     [-2,2,5,20,17,217,211], [0,1,9,3,7,-64,-22],
     [2,2,16,-14,-4,-6,-3], low, [2,2,17,-18,-13,35,35],
     [1,1,11,-10,-9,68,61], [0,1,7,-2,-5,119,88], [0,0,3,4,0,149,65],
@@ -118,6 +119,9 @@ const clips = keys.map((list,k)=>[{px:rest},...list.map(pose),{px:rest}].map((f,
   }
   return {body:f.px,fx,combined:f.px.map((c,j)=>fx[j]??c)}
 }))
+
+// Both variants share idle and the first two anticipation frames.
+for(let i=0;i<=windup.length;i++) assert.deepEqual(clips[0][i],clips[1][i])
 
 function sheet(name,layer,cols,scale,transparent=false) {
   const rows = ms.length/cols
