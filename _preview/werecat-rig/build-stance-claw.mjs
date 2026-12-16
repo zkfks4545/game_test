@@ -123,6 +123,16 @@ const clips = keys.map((list,k)=>[{px:rest},...list.map(pose),{px:rest}].map((f,
 // Both variants share idle and the first two anticipation frames.
 for(let i=0;i<=windup.length;i++) assert.deepEqual(clips[0][i],clips[1][i])
 
+// Runtime starts on preparation frame 1. Contact is the fully extended hand.
+const attack = rig.animation('attack')
+const live = attack.poses.map(pose=>frame(rig,pose,0,0))
+assert.equal(rig.def.windupFrames,5)
+assert.equal(live.length,clips[0].length-1)
+live.forEach((px,i)=>{
+  assert.equal(px.findIndex((c,j)=>c!==clips[0][i+1].combined[j]),-1,'A frame '+(i+1))
+})
+saveTimed('stance-claw-a.gif',[rest,...live],[210,...live.map(()=>attack.frameMs)],W,4)
+
 function sheet(name,layer,cols,scale,transparent=false) {
   const rows = ms.length/cols
   const img = makeImg(W*cols*scale,H*rows*scale*2)
