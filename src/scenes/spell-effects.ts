@@ -34,7 +34,6 @@ export class SpellEffects {
   private back: Ink
   private front: Ink
   private flashes: Flash[] = []
-  private lastAdvance = new WeakMap<Unit, number>()
   private last = -1
 
   constructor(scene: Phaser.Scene) {
@@ -387,22 +386,11 @@ export class SpellEffects {
       if (unit.side !== 'monster' || unit.health <= 0) continue
       const ux = round(unit.x)
       const uy = floor - unit.lane - (unit.type === 'gargoyle' ? 36 : 0)
-      // A small double chevron stays visible even when the formation stops.
-      for (const offset of [-6, -1]) {
-        const px = ux + offset
-        shape(g, 0xa31b32, a, [px-2,uy-2, px+4,uy+1, px-2,uy+4])
-        shape(g, 0xffdb65, a, [px-2,uy-2, px+3,uy, px-2,uy+2, px,uy])
-      }
-      if (reduced) continue
-      if (t < .45) {
+      this.goldenAura(unit, ux, uy, t, a, reduced)
+      if (!reduced && t < .45) {
         const pulse = t / .45
-        const r = 9 + 10 * out(pulse)
-        this.back.fillStyle(0xff811c, .48 * (1 - pulse)).fillCircle(ux, uy-13, r)
         glint(g, ux, uy-12-24*out(pulse), 7*(1-pulse), 0xfff6ba, 1-pulse)
       }
-      if (unit.moving) this.lastAdvance.set(unit, battle.elapsedMs)
-      const fade = clamp(1 - (battle.elapsedMs - (this.lastAdvance.get(unit) ?? -Infinity)) / 170)
-      if (fade > 0) this.chargeTrail(ux, uy, t + unit.id * .37, fade * a)
     }
   }
 
@@ -434,16 +422,34 @@ export class SpellEffects {
     }
   }
 
-  private chargeTrail(x: number, y: number, t: number, a: number) {
+  private goldenAura(unit: Unit, x: number, y: number, t: number, a: number, reduced: boolean) {
     const g = this.back
-    for (let i = 0; i < 3; i++) {
-      const h = y - 5 - i * 5
-      const tail = x - (29 + 7 * sin(t*23+i*4) - i*4) * a
-      shape(g, 0xdc1834, .86*a, [x,h-4, tail,h-3, x-9,h+4, x,h+3])
-      shape(g, 0xff9222, a, [x,h-2, tail+4,h-2, x,h+3])
-      shape(g, 0xffec91, a, [x,h-1, tail+8,h, x,h+1])
-      const u = (t*3+i/3) % 1
-      g.fillStyle(0xffcc4a, a*(1-u)).fillRect(round(x-16-24*u), round(h-9*u), 3, 2)
+    const short = unit.type === 'slime' || unit.type === 'mimic'
+    const flying = unit.type === 'gargoyle'
+    const height = short ? 21 : flying ? 34 : unit.type === 'imp' ? 28 : 46
+    const radius = flying ? 22 : unit.radius + 7
+    const phase = t + unit.id * .37
+    const pulse = reduced ? 0 : sin(phase * 5)
+    const cy = y - round(height * .46)
+    // Keep the halo behind the sprite so it never washes out faces or attacks.
+    for (let i = 3; i >= 0; i--) {
+      const spread = i * 4 + pulse * 2
+      g.fillStyle(i < 2 ? 0xffec72 : 0xffc400, a * (.23 - i * .05))
+        .fillEllipse(x, cy, radius * 2 + spread, height + spread, 20)
+    }
+    g.fillStyle(0xffcc22, .36 * a).fillEllipse(x, y, radius * 2, 6)
+    g.lineStyle(1, 0xffec81, .94 * a).strokeEllipse(x, y, radius * 2, 6, 24)
+    if (reduced) return
+
+    // Motes drift up both edges of the aura, independent of movement direction.
+    for (let i = 0; i < 8; i++) {
+      const u = (phase * .84 + i / 8) % 1
+      const side = i % 2 ? 1 : -1
+      const px = round(x + side * (radius + 2 * sin(u * turn + i)))
+      const py = round(y - height * u)
+      const opacity = a * sin(u * PI)
+      if (i % 3 === 0) glint(g, px, py, 2, 0xfff9b0, opacity)
+      else g.fillStyle(0xffdc38, opacity).fillRect(px, py, 1, 3)
     }
   }
 }
