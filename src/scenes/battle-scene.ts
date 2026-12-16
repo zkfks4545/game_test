@@ -1132,7 +1132,7 @@ export class BattleScene extends Phaser.Scene {
     }
     ;[...text].forEach((ch, i) => {
       const digit = this.add.image(i * 4 - w / 2 + (bonus ? 3.5 : 2.5), 0, `fx-digit${ch}`)
-        .setTint(bonus ? 0xd9c8ff : 0xb4a6ff)
+        .setTint(bonus ? 0xe6ccff : 0xc59cff)
       box.add(digit)
     })
     box.setScale(bonus ? 1.15 : 0.85).setAlpha(bonus ? 1 : 0.85)
