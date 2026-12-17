@@ -114,23 +114,25 @@ const s=stages[i]
 const random=Math.random
 function render(i,roll){
  const s=stages[i]
- Math.random=()=> (roll+.5)/6
+ Math.random=()=> (roll+.5)/20
  showResult({region:s.region,victory:true,allCleared:false,timeText:'03:12',mercsHired:10,killed:114,stageText:(i+1)+'/'+stages.length+' '+s.name+' · '+s.difficulty,nextStageName:stages[i+1].name,onNext:()=>{},onTitle:()=>location.assign('/'),onRetry:()=>location.reload()})
  Math.random=random
 }
 const errors=[]
 const texts=new Set()
-for(let j=0;j<5;j++)for(let k=0;k<6;k++){
+// roll 0~9: 진중한 대사(지역 1 + 공통 2), 10~19: 잡담 5종
+for(let j=0;j<5;j++)for(let k=0;k<20;k++){
  render(j,k)
  const summary=document.querySelector('.summary')
  const target=document.querySelector('.next-target')
  const line=summary.textContent
  texts.add(line)
- if(!((k===5?line:target.textContent).includes(stages[j+1].name))||summary.offsetHeight>2.1*parseFloat(getComputedStyle(summary).lineHeight))errors.push([j,k,line])
+ const oneLine=parseFloat(getComputedStyle(target).lineHeight)
+ if(!target.textContent.includes(stages[j+1].name)||summary.offsetHeight>2.1*parseFloat(getComputedStyle(summary).lineHeight)||target.offsetHeight>1.5*oneLine)errors.push([j,k,line])
 }
 document.title=JSON.stringify({errors,unique:texts.size})
 const roll=new URLSearchParams(location.search).get('roll')
-render(i,roll===null?Math.floor(random()*6):Number(roll))
+render(i,roll===null?Math.floor(random()*20):Number(roll))
 </script>
   </body>
 </html>
