@@ -172,7 +172,10 @@ export class Battle {
   /** 이번 스텝에 바람에 밀린 유닛. 쫓아가는 쪽이 밀린 거리만큼 사거리 여유를 받는다. */
   private readonly windPushed = new Set<number>()
   /** 피안개: 발동 순간 전장에 있던 유닛 id → 효과 종료 시각과 다음 안개 피해 시각 */
-  bloodMarks = new Map<number, { until: number; nextTick: number }>()
+  /** 피안개가 걸린 유닛. since는 걸린 시각(연출 페이드인용) */
+  bloodMarks = new Map<number, { since: number; until: number; nextTick: number }>()
+  /** 피안개 지속 종료 시각. 이때까지 전장에 있는 모든 유닛(나중에 나온 유닛 포함)이 피안개를 받는다 */
+  bloodMistUntil = -Infinity
   assaultUntil = -Infinity
   private readonly slowedUntil = new Map<number, number>()
   private readonly curseMistDamageAt = new Map<number, number>()
@@ -281,13 +284,10 @@ export class Battle {
         this.mistZones.push({ spell, x, until: this.elapsedMs + spells[spell].durationMs, nextTick: this.elapsedMs + 1000 })
         break
       case 'bloodMist': {
-        // 범위 없이 발동 순간 전장에 있던 모든 유닛에 건다. 다시 걸면 지속시간만 갱신하고 피해 주기는 이어 간다.
-        const until = this.elapsedMs + spells[spell].durationMs
-        for (const unit of this.units) {
-          if (unit.health <= 0) continue
-          const mark = this.bloodMarks.get(unit.id)
-          this.bloodMarks.set(unit.id, { until, nextTick: mark && mark.until > this.elapsedMs ? mark.nextTick : this.elapsedMs + 1000 })
-        }
+        // 범위 없이 지속시간 동안 전장에 있는 모든 유닛(양쪽, 나중에 나온 유닛 포함)에 건다.
+        // 다시 걸면 지속시간만 갱신하고 피해 주기는 이어 간다.
+        this.bloodMistUntil = this.elapsedMs + spells[spell].durationMs
+        this.syncBloodMarks()
         break
       }
       case 'arcaneBurst': {
@@ -368,6 +368,7 @@ export class Battle {
     this.windZones = this.windZones.filter((zone) => zone.until > this.elapsedMs + 1e-6)
 
     // 피안개: 걸린 아군은 천천히 회복, 걸린 적에게는 초당 피해
+    this.syncBloodMarks()
     const bloodVictims: Unit[] = []
     for (const unit of this.units) {
       const mark = this.bloodMarks.get(unit.id)
@@ -818,6 +819,17 @@ export class Battle {
     this.stats.spawned++
     this.events.push({ kind: 'spawn', unit })
     return unit
+  }
+
+  // 피안개가 지속 중이면 살아 있는 모든 유닛에 표식을 걸고 종료 시각을 맞춘다. 새로 걸린 유닛은 1초 뒤 첫 피해
+  private syncBloodMarks() {
+    if (this.bloodMistUntil <= this.elapsedMs + 1e-6) return
+    for (const unit of this.units) {
+      if (unit.health <= 0) continue
+      const mark = this.bloodMarks.get(unit.id)
+      if (mark && mark.until > this.elapsedMs) mark.until = this.bloodMistUntil
+      else this.bloodMarks.set(unit.id, { since: this.elapsedMs, until: this.bloodMistUntil, nextTick: this.elapsedMs + 1000 })
+    }
   }
 
   private drawCard(exclude: number[] = this.hand, kind?: (typeof battleCards)[number]['kind']) {
