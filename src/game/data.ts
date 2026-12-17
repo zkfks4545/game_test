@@ -96,7 +96,8 @@ export const units = {
   vampire: {
     name: '드라큘라', side: 'monster', tier: 'merc', role: '근접 돌격',
     maxHealth: 800, damage: 65, range: 33, attackInterval: 1350, speed: 22, radius: 10,
-    projectile: 'melee', knockback: 10, lifesteal: 0.15,
+    // 2026-12-17: 넉백 10 → 20, 적중 시 0.5초 기절 추가
+    projectile: 'melee', knockback: 20, stunMs: 500, lifesteal: 0.15,
   },
   // 2026-12-14: 최상위 용병. 원거리 연쇄 확산 마력(최대 4인) + 주변 아군 몬스터 공격속도 +10% 상시 오라
   demonQueen: {
@@ -204,6 +205,8 @@ export interface MercCard {
 }
 
 export const handSize = 3
+/** 카드를 쓴 뒤 빈 칸에 다음 카드가 들어오기까지의 시간. 여러 칸이 비면 하나씩 차례로 채운다 (2026-12-17) */
+export const handRefillMs = 5000
 
 export const mercCards: MercCard[] = [
   // 2026-12-14: 고급 4종(마왕 280 > 드라큘라 240 > 마녀 210 > 서큐버스 180) / 하급 2종(가고일 130 > 웨어캣 110)
