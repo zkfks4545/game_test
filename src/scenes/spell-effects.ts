@@ -92,12 +92,12 @@ export class SpellEffects {
       if (blood) this.blood(zone.x, radius, time, opacity)
       else this.curse(zone.x, radius, time, opacity)
     }
-    // 피안개: 걸린 아군 몬스터 하나하나에 기존 피안개 요소(안개·피 리본·핏방울)를 작고 은은하게 감는다
+    // 피안개: 걸린 유닛(아군·적 모두) 하나하나에 기존 피안개 요소(안개·피 리본·핏방울)를 작고 은은하게 감는다
     for (const unit of battle.units) {
-      if (unit.health <= 0 || unit.side !== 'monster') continue
+      if (unit.health <= 0) continue
       const mark = battle.bloodMarks.get(unit.id)
       if (!mark || mark.until <= now) continue
-      const age = spells.bloodMist.durationMs - (mark.until - now)
+      const age = now - mark.since
       const opacity = clamp(Math.min(age / 400, (mark.until - now) / 300))
       this.bloodAura(unit.x, floor - unit.lane, reduced ? 0.4 : now / 1000 + unit.id * 0.37, opacity)
     }
