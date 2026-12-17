@@ -126,24 +126,28 @@ export const units = {
   },
 
   // ── 인간 일반 유닛 (COM 스케줄) ──
+  // 2026-12-17: 검사 체력 120 → 100, 공격력 16 → 15
   swordsman: {
     name: '검사', side: 'human', tier: 'enemy', role: '근접',
-    maxHealth: 120, damage: 16, range: 4, attackInterval: 1100, speed: 16, radius: 7,
+    maxHealth: 100, damage: 15, range: 4, attackInterval: 1100, speed: 16, radius: 7,
     projectile: 'melee',
   },
+  // 2026-12-17: 방패병 체력 320 → 300
   shieldbearer: {
     name: '방패병', side: 'human', tier: 'enemy', role: '탱커',
-    maxHealth: 320, damage: 10, range: 4, attackInterval: 1430, speed: 11, radius: 9,
+    maxHealth: 300, damage: 10, range: 4, attackInterval: 1430, speed: 11, radius: 9,
     projectile: 'melee',
   },
+  // 2026-12-17: 궁수 체력 70 → 75, 공격력 14 → 15
   archer: {
     name: '궁수', side: 'human', tier: 'enemy', role: '원거리',
-    maxHealth: 70, damage: 14, range: 96, attackInterval: 1750, speed: 15, radius: 7,
+    maxHealth: 75, damage: 15, range: 96, attackInterval: 1750, speed: 15, radius: 7,
     projectile: 'arrow',
   },
+  // 성직자: damage는 회복량이다. 최대 healTargets명에게 똑같이 나눠 준다. 2026-12-17: 14 → 15
   mage: {
     name: '성직자', side: 'human', tier: 'enemy', role: '회복',
-    maxHealth: 95, damage: 14, range: 76, attackInterval: 2100, speed: 12, radius: 7,
+    maxHealth: 95, damage: 15, range: 76, attackInterval: 2100, speed: 12, radius: 7,
     projectile: 'heal', healTargets: 3,
   },
 } satisfies Record<string, UnitStats>
