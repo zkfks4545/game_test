@@ -58,7 +58,7 @@ Git 훅은 `--no-verify`로 우회될 수 있으므로 서버 쪽 보호를 함�
 
 - PR을 거쳐야만 `main`에 병합된다. 직접 push는 서버에서 거부된다.
 - 승인 수는 0이다. 협업자가 저장소 소유자 한 명뿐이고 GitHub는 자기 PR을 스스로 승인할 수 없어서, 승인을 요구하면 모든 PR이 병합 불가가 된다. 협업자가 늘면 승인 1명으로 올린다.
-- CI 검사 `check`(`.github/workflows/ci.yml`)가 통과해야 하고, 브랜치에 최신 `main`이 반영돼 있어야 한다.
+- CI 검사 `check`(`.github/workflows/ci.yml`)가 통과해야 한다. 브랜치에 최신 `main`을 반영하라는 요구(strict)는 2026-12-17에 껐다. PR마다 "Update branch"를 반복하는 부담을 없애려는 것이다. 충돌이 있으면 GitHub가 여전히 병합을 막고, 병합 뒤 깨짐은 `main` push 때 도는 CI로 확인한다.
 - 해결되지 않은 리뷰 대화가 있으면 병합되지 않는다. 새 push가 오면 이전 승인은 무효가 된다.
 - 병합 방식은 merge commit만 허용한다(카테고리별 커밋 기록 보존).
 - `main`의 force push와 삭제를 막는다.
