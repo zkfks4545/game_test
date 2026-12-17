@@ -8,6 +8,11 @@ import type { MistId, SpellId } from './spell-cards.ts'
 
 export type BattleStatus = 'fighting' | 'victory' | 'defeat'
 
+/** 격퇴의 바람이 이 유닛을 초당 밀어내는 거리: 원래 이동속도 × pushRate */
+function windPush(unit: Unit) {
+  return unitStats[unit.type].speed * spells.repellingWind.pushRate
+}
+
 /** 기본 생산 유닛이 전사할 때 돌려받는 골드: 생산가(총공세 할인 전 기본가) × 비율, 반올림 */
 export function basicDeathGold(unit: UnitId) {
   const line = productionLines.find((candidate) => candidate.unit === unit)
@@ -344,15 +349,15 @@ export class Battle {
     }
     this.mistZones = this.mistZones.filter((zone) => zone.until > this.elapsedMs + 1e-6)
 
-    // 격퇴의 바람: 범위 안 적을 매 스텝 조금씩 밀고 둔화, 1초마다 피해 (겹쳐도 유닛당 초당 한 번)
-    // 실제 이동 = 이동속도 × (1 − slow) − push. 걷는 적은 천천히 다가오고, 멈춰 싸우는 적은 밀려난다.
+    // 격퇴의 바람: 범위 안 적은 앞으로 나아가지 못하고(이동 단계에서 전진 생략), 원래 이동속도 × pushRate로 밀려난다.
+    // 빠른 적일수록 많이 밀리고 방패병이 가장 적게 밀린다. 1초마다 피해 (겹쳐도 유닛당 초당 한 번)
     const wind = spells.repellingWind
     const windActive = this.windZones.filter((zone) => zone.until > this.elapsedMs - world.stepMs + 1e-6)
     this.windPushed.clear()
     if (windActive.length > 0) {
       for (const unit of this.units) {
         if (!windActive.some((zone) => this.inSpellRange(unit, zone.x, wind.radius))) continue
-        unit.x = Math.min(world.baseX.human, unit.x + wind.push * world.stepMs / 1000)
+        unit.x = Math.min(world.baseX.human, unit.x + windPush(unit) * world.stepMs / 1000)
         this.slowedUntil.set(unit.id, this.elapsedMs + world.stepMs + 1)
         this.windPushed.add(unit.id)
       }
@@ -503,6 +508,7 @@ export class Battle {
         const injuredGap = ally ? allyGap(unit, ally) : Infinity
         const safeGap = Math.min(gap, injuredGap)
         if (safeGap <= stats.range) continue
+        if (this.windPushed.has(unit.id)) continue
         const distance = Math.min(moveSpeed * dt / 1000, safeGap - stats.range)
         if (distance > 0) {
           unit.moving = true
@@ -512,11 +518,13 @@ export class Battle {
       }
 
       // 바람에 밀린 적은 이번 스텝에 밀린 거리만큼 여유를 줘서, 쫓아가기만 하고 공격을 못 하는 일을 막는다.
-      const pushSlack = !targetIsBase && this.windPushed.has(enemy!.id) ? spells.repellingWind.push * dt / 1000 + 1e-6 : 0
+      const pushSlack = !targetIsBase && this.windPushed.has(enemy!.id) ? windPush(enemy!) * dt / 1000 + 1e-6 : 0
       if (gap <= stats.range + pushSlack) {
         if (this.elapsedMs >= unit.nextAttackAt) this.attack(unit, stats, targetIsBase ? 'base' : enemy!, gap)
         continue
       }
+      // 바람 속 적은 제자리에 묶여 밀려나기만 한다
+      if (this.windPushed.has(unit.id)) continue
       const distance = Math.min(moveSpeed * dt / 1000, gap - stats.range)
       if (distance > 0) {
         unit.moving = true

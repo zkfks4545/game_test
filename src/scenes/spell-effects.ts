@@ -225,7 +225,8 @@ export class SpellEffects {
   }
 
   private wind(x: number, t: number, reduced: boolean) {
-    const { radius, push } = spells.repellingWind
+    const { radius } = spells.repellingWind
+    const push = 10 // 돌풍 그림이 앞으로 쏠리는 정도 (밀기 수치와 무관한 연출값)
     const p = reduced ? 0.32 : t
     const fade = 1 - clamp((t - 0.48) / 0.52)
     const lead = x + push + radius * (2 * out(p * 1.3) - 1) + 19 * p
