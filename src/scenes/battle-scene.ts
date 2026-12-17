@@ -7,6 +7,8 @@ import type { SheetAnims } from '../art/pixel.ts'
 import { Battle } from '../game/battle.ts'
 import { battleCards, spellNeedsTarget, spells } from '../game/spell-cards.ts'
 import { SpellEffects } from './spell-effects.ts'
+import { CombatEffects, REDESIGNED_COMBAT_FX_UNITS } from './combat-effects.ts'
+import type { CombatImpactParams } from './combat-effects.ts'
 import type { BattleEvent, Unit } from '../game/battle.ts'
 import { stages, unitStats, world } from '../game/data.ts'
 import type { Projectile, Side, UnitId } from '../game/data.ts'
@@ -80,6 +82,7 @@ export class BattleScene extends Phaser.Scene {
   private lastHitStopAt = -Infinity
   private lastCritShakeAt = -Infinity
   private effects?: SpellEffects
+  private combatEffects?: CombatEffects
 
   private get spellFx() {
     if (!this.effects) {
@@ -87,6 +90,14 @@ export class BattleScene extends Phaser.Scene {
       this.events.once('shutdown', () => { this.effects = undefined })
     }
     return this.effects
+  }
+
+  private get combatFx() {
+    if (!this.combatEffects) {
+      this.combatEffects = new CombatEffects(this)
+      this.events.once('shutdown', () => { this.combatEffects = undefined })
+    }
+    return this.combatEffects
   }
   private reducedMotion = false
   private aim?: { slot: number; x: number }
@@ -285,6 +296,18 @@ export class BattleScene extends Phaser.Scene {
         const x = event.fromX + dir[a.side] * muzzle[0]
         const y = this.feetY(a) + muzzle[1]
         const toY = this.contactY(event.targetLane)
+        if (a.type === 'imp') {
+          this.combatFx.fireImpBolt(x, y, event.toX, toY, event.travelMs, this.battle.elapsedMs)
+          break
+        }
+        if (a.type === 'archer') {
+          this.combatFx.fireArrow(x, y, event.toX, toY, event.travelMs, this.battle.elapsedMs)
+          break
+        }
+        if (a.type === 'mage') {
+          this.combatFx.fireHealLight(x, y, event.toX, toY, event.travelMs, this.battle.elapsedMs)
+          break
+        }
         if (projectile === 'orb' && !this.reducedMotion) {
           this.fireOrb(x, y, event.toX, toY, event.travelMs, a.type)
           break
@@ -678,9 +701,13 @@ export class BattleScene extends Phaser.Scene {
     const melee = projectile === 'melee'
     const style = meleeEffect[event.attackerType] ?? swordEffect
     const color = melee ? style.color : projectileTint[projectile]
+    const redesigned = REDESIGNED_COMBAT_FX_UNITS.has(event.attackerType)
 
-    // 웨어캣은 손끝 궤적을 공격 프레임에 그린다. 피격 자국은 아래에서 공통 처리한다.
-    if (melee && event.attackerType !== 'werecat') {
+    if (event.attackerType === 'mimic') {
+      this.playMimicBite(x, y, hit)
+    } else if (redesigned) {
+      this.combatFx.impact(this.redesignedImpactParams(event, x, y, hit))
+    } else if (melee) {
       if (event.attackerType === 'vampire' && !this.reducedMotion) {
         this.vampirePunchTrail(x, y, event.side)
         if (hit) {
@@ -701,10 +728,7 @@ export class BattleScene extends Phaser.Scene {
           if (event.victims.length) this.vampireDrain(x, y, direction)
         }
       }
-      if (event.attackerType === 'mimic' && hit && !this.reducedMotion) {
-        this.playBiteFx(x, y, 0.85)
-      }
-      if (event.attackerType === 'gargoyle' && !this.reducedMotion) {
+      if (style.mark === 'downClaw' && !this.reducedMotion) {
         const direction = dir[event.side]
         const trail = this.add.image(x - direction * 6, y - 9, 'fx-downClaw')
           .setTint(0xd673d4).setFlipX(event.side === 'human')
@@ -750,20 +774,20 @@ export class BattleScene extends Phaser.Scene {
         onComplete: () => mark.destroy(),
       })
       if (thrust && hit && !this.reducedMotion) this.impactRing(x, y, color, 0.8)
-    } else if (!this.reducedMotion && projectile === 'orb') {
+    } else if (!redesigned && !this.reducedMotion && projectile === 'orb') {
       this.orbBurst(x, y)
       if (event.chainPoints && event.chainPoints.length > 1) {
         this.playChainArcs(event.chainPoints)
       }
-    } else if (!this.reducedMotion && projectile === 'charm') {
+    } else if (!redesigned && !this.reducedMotion && projectile === 'charm') {
       this.charmBurst(x, y, event.splash)
-    } else if (!this.reducedMotion && projectile === 'curse') {
+    } else if (!redesigned && !this.reducedMotion && projectile === 'curse') {
       this.curseBurst(x, y, event.splash)
-    } else if (event.splash > 0) {
+    } else if (!redesigned && event.splash > 0) {
       this.impactRing(x, y, color, event.splash * 2 / 17)
     }
 
-    if (melee && style.mark === 'downClaw' && hit) {
+    if (!redesigned && melee && style.mark === 'downClaw' && hit) {
       const marks = this.add.image(x, y + 2, 'fx-clawMarks')
         .setFlipX(event.side === 'human').setDepth(9_150)
       this.tweens.add({ targets: marks, alpha: 0, delay: 80, duration: 200, onComplete: () => marks.destroy() })
@@ -778,7 +802,7 @@ export class BattleScene extends Phaser.Scene {
       const view = this.views.get(id)
       if (!view) continue
       if (projectile === 'heal') {
-        if (!this.reducedMotion) {
+        if (!redesigned && !this.reducedMotion) {
           const plus = this.add.image(view.sprite.x, view.sprite.y - view.height, 'fx-heal').setDepth(9_200).setScale(1.25)
           this.tweens.add({ targets: plus, y: view.sprite.y - view.height - 10, alpha: 0, duration: 520, onComplete: () => plus.destroy() })
         }
@@ -807,38 +831,42 @@ export class BattleScene extends Phaser.Scene {
       }
     }
     if (!hit) return
-    if (projectile === 'arrow') {
-      const nick = this.add.image(x, y, 'fx-pierce').setDepth(9_180).setScale(0.65)
-      this.tweens.add({ targets: nick, delay: 35, duration: 95, alpha: 0, onComplete: () => nick.destroy() })
-    }
-    const queen = event.attackerType === 'demonQueen'
+    if (!redesigned) {
+      if (projectile === 'arrow') {
+        const nick = this.add.image(x, y, 'fx-pierce').setDepth(9_180).setScale(0.65)
+        this.tweens.add({ targets: nick, delay: 35, duration: 95, alpha: 0, onComplete: () => nick.destroy() })
+      }
+      const queen = event.attackerType === 'demonQueen'
 
-    const add = Phaser.BlendModes.ADD
-    if (!this.reducedMotion && projectile !== 'arrow') {
-      const bloomScale = melee ? (style.heavy ? 1.55 : 1.05) : 1.4
-      const bloom = this.add.image(x, y, queen ? 'fx-glow' : 'fx-halo').setDepth(queen ? 9_185 : 9_085).setBlendMode(add).setTint(color).setScale(0.35)
-      this.tweens.add({ targets: bloom, scale: bloomScale, alpha: 0, duration: 220, ease: 'Quad.Out', onComplete: () => bloom.destroy() })
-    }
-    if (projectile !== 'arrow') {
-      const spark = this.add.image(x, y, 'fx-spark').setDepth(9_190).setBlendMode(add).setScale(melee && style.heavy ? 2.2 : 1.8)
-      this.tweens.add({ targets: spark, alpha: 0, scale: 0.6, duration: 150, onComplete: () => spark.destroy() })
-    }
-    if (this.reducedMotion) return
-    // A short solid accent anchors the impact while the glow and particles spread.
-    if (!queen && !melee && projectile !== 'charm' && projectile !== 'curse' && projectile !== 'arrow') {
-      const key = projectile
-      const core = this.add.image(x, y, `fx-${key}`).setDepth(9_180)
-        .setScale(1.4)
-      this.tweens.add({
-        targets: core, delay: 75, duration: 125, alpha: 0, scale: 0.75,
-        onComplete: () => core.destroy(),
-      })
-    }
-    if ((melee && style.mark !== 'bash') || projectile === 'fire') {
-      const bits = projectile === 'fire'
-        ? `fx-${projectile}`
-        : 'fx-spark'
-      this.impactBits(x, y, color, bits)
+      const add = Phaser.BlendModes.ADD
+      if (!this.reducedMotion && projectile !== 'arrow') {
+        const bloomScale = melee ? (style.heavy ? 1.55 : 1.05) : 1.4
+        const bloom = this.add.image(x, y, queen ? 'fx-glow' : 'fx-halo').setDepth(queen ? 9_185 : 9_085).setBlendMode(add).setTint(color).setScale(0.35)
+        this.tweens.add({ targets: bloom, scale: bloomScale, alpha: 0, duration: 220, ease: 'Quad.Out', onComplete: () => bloom.destroy() })
+      }
+      if (projectile !== 'arrow') {
+        const spark = this.add.image(x, y, 'fx-spark').setDepth(9_190).setBlendMode(add).setScale(melee && style.heavy ? 2.2 : 1.8)
+        this.tweens.add({ targets: spark, alpha: 0, scale: 0.6, duration: 150, onComplete: () => spark.destroy() })
+      }
+      if (this.reducedMotion) return
+      // A short solid accent anchors the impact while the glow and particles spread.
+      if (!queen && !melee && projectile !== 'charm' && projectile !== 'curse' && projectile !== 'arrow') {
+        const key = projectile
+        const core = this.add.image(x, y, `fx-${key}`).setDepth(9_180)
+          .setScale(1.4)
+        this.tweens.add({
+          targets: core, delay: 75, duration: 125, alpha: 0, scale: 0.75,
+          onComplete: () => core.destroy(),
+        })
+      }
+      if ((melee && style.mark !== 'bash') || projectile === 'fire') {
+        const bits = projectile === 'fire'
+          ? `fx-${projectile}`
+          : 'fx-spark'
+        this.impactBits(x, y, color, bits)
+      }
+    } else if (this.reducedMotion) {
+      return
     }
     const real = performance.now()
     if (real - this.lastHitStopAt >= 220) {
@@ -847,46 +875,98 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  /** 붉은 이빨 깨물기 연출 (드라큘라 흡혈 & 미믹 타격 공용 — 진홍 ADD 발광 폭발 포함) */
-  private playBiteFx(x: number, y: number, scale = 1) {
-    const add = Phaser.BlendModes.ADD
-    const gap = Math.round(12 * scale)
-    const topJaw = this.add.image(x, y - gap, 'fx-biteTop').setDepth(9_180).setScale(scale * 1.35)
-    const botJaw = this.add.image(x, y + gap, 'fx-biteBottom').setDepth(9_180).setScale(scale * 1.35)
-    const flash = this.add.image(x, y, 'fx-halo')
-      .setDepth(9_175).setBlendMode(add)
-      .setTint(0xff2448).setScale(0.45 * scale).setAlpha(0)
+  private redesignedImpactParams(event: ImpactEvent, x: number, y: number, hit: boolean): CombatImpactParams {
+    const params: CombatImpactParams = {
+      attackerType: event.attackerType,
+      side: event.side,
+      x,
+      y,
+      hit,
+      at: this.battle.elapsedMs,
+    }
+    if (event.attackerType === 'mage') {
+      params.healTargets = event.victims
+        .map((id) => this.views.get(id))
+        .filter((view): view is UnitView => Boolean(view))
+        .map((view) => ({ x: view.sprite.x, y: view.sprite.y, height: view.height }))
+    }
+    return params
+  }
+
+  /** 미믹 붉은 이빨 깨물기 (기존 붉은 색감을 유지하되 크기와 발광 강도를 기본 탱커 수준으로 절제) */
+  private playMimicBite(x: number, y: number, hit: boolean) {
+    const jawScale = 0.78
+    const jawAlpha = hit ? 0.74 : 0.34
+    const jawTint = 0xdc7a88
+    if (this.reducedMotion) {
+      for (const [dy, key] of [[-2, 'fx-biteTop'], [2, 'fx-biteBottom']] as const) {
+        const jaw = this.add.image(x, y + dy, key)
+          .setDepth(9_180).setScale(0.74).setAlpha(hit ? 0.62 : 0.3).setTint(jawTint)
+        this.tweens.add({ targets: jaw, alpha: 0, duration: 180, onComplete: () => jaw.destroy() })
+      }
+      return
+    }
+    const topJaw = this.add.image(x, y - 7, 'fx-biteTop')
+      .setDepth(9_180).setScale(jawScale).setAlpha(jawAlpha).setTint(jawTint)
+    const botJaw = this.add.image(x, y + 7, 'fx-biteBottom')
+      .setDepth(9_180).setScale(jawScale).setAlpha(jawAlpha).setTint(jawTint)
     this.tweens.add({
       targets: topJaw,
-      y: y - Math.round(2 * scale),
-      duration: 85,
+      y: y - 1.5,
+      duration: 80,
       ease: 'Cubic.In',
       onComplete: () => {
-        this.impactRing(x, y, 0xff4d6d, 1.35 * scale)
-        this.impactBits(x, y, 0xff708d, 'fx-spark')
-        this.tweens.add({ targets: topJaw, alpha: 0, duration: 170, delay: 65, onComplete: () => topJaw.destroy() })
+        if (hit) {
+          const ring = this.add.image(x, y, 'fx-ring')
+            .setDepth(9_160).setTint(0xd94c66).setScale(0.25).setAlpha(0.48)
+          this.tweens.add({
+            targets: ring, scale: 0.72, alpha: 0, duration: 210,
+            onComplete: () => ring.destroy(),
+          })
+          for (let i = 0; i < 3; i++) {
+            const ang = (i / 3) * Math.PI * 2 + Math.random() * 0.6
+            const dist = Phaser.Math.Between(5, 9)
+            const bit = this.add.image(x, y, 'fx-spark')
+              .setDepth(9_170).setTint(0xe0667c).setScale(0.85).setAlpha(0.68)
+            this.tweens.add({
+              targets: bit,
+              x: x + Math.cos(ang) * dist,
+              y: y + Math.sin(ang) * dist,
+              alpha: 0,
+              duration: 190,
+              ease: 'Quad.Out',
+              onComplete: () => bit.destroy(),
+            })
+          }
+        }
+        this.tweens.add({ targets: topJaw, alpha: 0, duration: 155, delay: 55, onComplete: () => topJaw.destroy() })
       },
     })
     this.tweens.add({
       targets: botJaw,
-      y: y + Math.round(2 * scale),
-      duration: 85,
+      y: y + 1.5,
+      duration: 80,
       ease: 'Cubic.In',
       onComplete: () => {
-        this.tweens.add({ targets: botJaw, alpha: 0, duration: 170, delay: 65, onComplete: () => botJaw.destroy() })
+        this.tweens.add({ targets: botJaw, alpha: 0, duration: 155, delay: 55, onComplete: () => botJaw.destroy() })
       },
     })
-    this.tweens.add({
-      targets: flash,
-      alpha: 1,
-      scale: 1.95 * scale,
-      delay: 70,
-      duration: 150,
-      ease: 'Quad.Out',
-      onComplete: () => {
-        this.tweens.add({ targets: flash, alpha: 0, duration: 140, onComplete: () => flash.destroy() })
-      },
-    })
+    if (hit) {
+      const flash = this.add.image(x, y, 'fx-halo')
+        .setDepth(9_175).setBlendMode(Phaser.BlendModes.ADD)
+        .setTint(0xd63252).setScale(0.28).setAlpha(0)
+      this.tweens.add({
+        targets: flash,
+        alpha: 0.38,
+        scale: 0.92,
+        delay: 65,
+        duration: 125,
+        ease: 'Quad.Out',
+        onComplete: () => {
+          this.tweens.add({ targets: flash, alpha: 0, duration: 115, onComplete: () => flash.destroy() })
+        },
+      })
+    }
   }
 
   private playChainArcs(points: { id: number; x: number; lane: number; damage: number }[]) {
@@ -918,6 +998,7 @@ export class BattleScene extends Phaser.Scene {
 
   private drawSpellAreas() {
     this.spellFx.draw(this.battle, this.reducedMotion)
+    this.combatFx.draw(this.battle.elapsedMs, this.reducedMotion)
     const ground = world.groundY
     if (!this.aim) return
     const card = battleCards[this.battle.hand[this.aim.slot]]
