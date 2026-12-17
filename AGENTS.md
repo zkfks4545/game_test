@@ -104,6 +104,23 @@ Git 훅은 `--no-verify`로 우회될 수 있으므로 서버 쪽 보호를 함�
 - 파일을 옮기면 그 파일을 가리키는 경로(문서 링크, 스크립트, 설정)도 함께 고친다.
 - 작업을 마치기 전에 `node scripts/check-layout.mjs`로 규칙을 검사한다. 허용 목록을 바꾸면 이 스크립트도 함께 고친다.
 
+### 폴더 안 정리 규칙
+
+- `_preview/` 최상위에는 파일을 두지 않는다. 미리보기는 `_preview/<대상>-<작업>/`(예: `succubus-rig/`, `mimic-motion/`, `card-art/`) 폴더에 넣는다.
+- 미리보기를 만드는 스크립트는 `_preview/`에 두지 않고 `scripts/`에 둔다(유닛 전용은 `scripts/sprite/<유닛>/`). `_preview/`에는 결과물만 둔다.
+- 다시 만들 수 있는 중간 파일(원시 픽셀 덤프 `*.bin` 등)은 Git에 올리지 않는다. `.gitignore`가 `*.bin`을 막는다.
+- 새 파일·폴더 이름은 영문 kebab-case로 쓴다(공백·한글·`_` 섞기 금지). 이미 import로 참조되는 `src/` 파일 이름은 정리 작업 때만 바꾼다.
+- `src/assets/`에는 게임이 실제로 불러오는 에셋만 둔다. 참고용 원화·컨셉은 `docs/images/`에 둔다.
+- `src/art/`와 `src/assets/`는 유닛 단위로 나눈다.
+  - 유닛 코드(`-source`, `-rig`, `-partmap`, `-attack-source` 등): `src/art/units/<유닛>/`
+  - 유닛 에셋: `src/assets/units/<유닛>/`
+  - 여러 유닛이 쓰는 엔진 코드(`pixel.ts`, `rig.ts`, `regions.ts`): `src/art/core/`
+  - 유닛이 아닌 그림(타이틀, 기지, 스펠 초상화): `src/art/scene/`
+  - 유닛 목록을 모으는 `library.ts`, `sprites.ts`: `src/art/` 바로 아래
+  - 폴더 안에서도 파일 이름의 유닛 접두어는 유지한다(예: `units/succubus/succubus-rig.ts`).
+  - 기존 파일은 진행 중인 art 브랜치가 없을 때 별도 브랜치에서 유닛 단위 커밋으로 옮긴다. 그 전까지 새 유닛만 이 구조로 만든다.
+- 기존 `_preview/` 최상위 파일과 추적 중인 `*.bin`은 정리 전까지 `scripts/check-layout.legacy.json`에 예외로 둔다. 이 목록에 항목을 새로 추가하지 않는다.
+
 ## 전투 스프라이트 제작
 
 - 전투 스프라이트를 새로 만들거나 수정할 때 [전투 스프라이트 제작 기준](docs/sprite-production-standard.md)을 먼저 읽고 적용한다.
