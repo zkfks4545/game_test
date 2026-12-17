@@ -49,9 +49,10 @@ function withoutSlime(...unitsToBuild: UnitId[]): Strategy {
 
 function playCards(reserve = 0): Strategy {
   return (battle) => {
-    for (let slot = 0; slot < battle.hand.length; slot++) {
+    // 카드를 쓰면 뒤 카드가 앞으로 당겨지므로 뒤에서부터 본다
+    for (let slot = battle.hand.length - 1; slot >= 0; slot--) {
       const card = battleCards[battle.hand[slot]]
-      if (battle.gold - card.cost < reserve) continue
+      if (!card || battle.gold - card.cost < reserve) continue
       if (card.kind === 'merc' || !spellNeedsTarget(card.spell)) {
         battle.playCard(slot)
       } else {

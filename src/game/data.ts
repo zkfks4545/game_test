@@ -205,6 +205,8 @@ export interface MercCard {
 }
 
 export const handSize = 3
+/** 카드를 쓴 뒤 빈 칸에 다음 카드가 들어오기까지의 시간. 여러 칸이 비면 하나씩 차례로 채운다 (2026-12-17) */
+export const handRefillMs = 5000
 
 export const mercCards: MercCard[] = [
   // 2026-12-14: 고급 4종(마왕 280 > 드라큘라 240 > 마녀 210 > 서큐버스 180) / 하급 2종(가고일 130 > 웨어캣 110)
