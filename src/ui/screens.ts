@@ -324,9 +324,9 @@ function bindTitleMenu(onStart: () => void) {
   })
 }
 
-// 일반 승리 대사: 앞 문장은 진중한 대사와 잡담 중 무작위, 뒤 문장은 늘 "다음 목표는 ○○다!"
+// 일반 승리 대사: 앞 문장은 승전 대사와 잡담 중 무작위, 뒤 문장은 늘 "다음 목표는 ○○다!"
+// 어느 지역에서나 나오는 잡담
 const victoryBanter = [
-  '감히 내 집 앞까지 쳐들어왔겠다?\n좋아, 이번엔 우리가 놀러 가자!',
   '국경 넘기 전에 인원 좀 세자.\n슬라임, 자꾸 둘로 갈라지지 마!',
   '여기도 접수! 다들 잔 들어!\n…드라큘라, 그거 와인 맞지?',
   '슬라임, 그 왕관 어디서 났니?\n…왜 네 게 더 반짝여?',
@@ -339,6 +339,11 @@ const victoryBanter = [
   '마녀야, 그 수상한 냄비는 뭐니?\n…아, 오늘 저녁 메뉴라고?',
   '가고일, 이제 움직여도 돼.\n전투 끝났어. 석상 놀이 끝!',
 ]
+
+// 그 지역을 이겼을 때만 후보에 더해지는 잡담 (반격을 막 시작한 마왕성 인근 등)
+const victoryBanterByRegion: Partial<Record<Region, string[]>> = {
+  citadel: ['감히 내 집 앞까지 쳐들어왔겠다?\n좋아, 이번엔 우리가 놀러 가자!'],
+}
 
 // 지역별 승전 대사 (그 지역을 이겼을 때만 후보에 들어간다)
 const victoryOrders: Partial<Record<Region, string>> = {
@@ -362,10 +367,11 @@ const victorySolemn = [
 ]
 
 function victoryMessage(region: Region, next: string) {
-  // 진중한 대사와 잡담을 반반 확률로 고른 뒤 그 안에서 하나를 뽑는다.
+  // 승전 대사와 잡담을 반반 확률로 고른 뒤 그 안에서 하나를 뽑는다.
   const roll = Math.random() * 2
   const solemn = [victoryOrders[region] ?? '나의 군단이여, 이 기세로 진군하라!', ...victorySolemn]
-  const pool = roll < 1 ? solemn : victoryBanter
+  const banter = [...(victoryBanterByRegion[region] ?? []), ...victoryBanter]
+  const pool = roll < 1 ? solemn : banter
   const line = pool[Math.min(pool.length - 1, Math.floor((roll % 1) * pool.length))]
   const hasBatchim = (next.charCodeAt(next.length - 1) - 0xac00) % 28 !== 0
   return { summary: `“${line}”`, target: `다음 목표는 ${next}${hasBatchim ? '이다' : '다'}!` }
