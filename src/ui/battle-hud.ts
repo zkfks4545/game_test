@@ -29,6 +29,8 @@ export class BattleHud {
   private hand: number[] = []
   private shownOrder = ''
   private dealt = false
+  /** 사라지는 중인 카드 수. 0이 되어야 남은 카드를 다시 정렬한다 */
+  private leaving = 0
   private hoveredCard: number | undefined
   private detailKey = ''
   private readonly cache = new Map<string, string>()
@@ -70,6 +72,7 @@ export class BattleHud {
     this.hand = []
     this.shownOrder = ''
     this.dealt = false
+    this.leaving = 0
     this.hoveredCard = undefined
     this.playCard = handlers.playCard
     this.detailKey = ''
@@ -146,8 +149,8 @@ export class BattleHud {
     }
   }
 
-  // 손패: 들고 있는 카드만 부채꼴로 놓는다. 쓴 카드는 빛나며 사라지고 남은 카드가 다시 정렬된다.
-  // 새 카드는 끝자리로 날아와 앉는다. 단축키(Q·W·E)는 지금 위치 순서대로 다시 붙인다.
+  // 손패: 들고 있는 카드만 부채꼴로 놓는다. 쓴 카드가 빛나며 다 사라진 뒤에 남은 카드를 다시 정렬한다.
+  // 새 카드는 끝자리로 날아와 앉는다. 단축키(Q·W·E)는 정렬할 때 위치 순서대로 다시 붙인다.
   private updateHand(battle: Battle, aimingSlot: number | undefined) {
     this.hand = battle.hand
     const order = battle.hand.join(',')
@@ -156,36 +159,56 @@ export class BattleHud {
         if (battle.hand.includes(cardIndex)) continue
         this.cardViews.delete(cardIndex)
         if (this.hoveredCard === cardIndex) this.hoveredCard = undefined
-        button.classList.add('leaving')
-        button.disabled = true
-        const face = button.querySelector<HTMLElement>('.hand-card')
-        if (face) {
-          face.classList.add('consumed')
-          face.addEventListener('animationend', () => button.remove(), { once: true })
-        } else button.remove()
+        this.consume(button)
       }
-      const buttons = battle.hand.map((cardIndex) => {
-        let button = this.cardViews.get(cardIndex)
-        if (!button) {
-          button = this.cardButton(cardIndex)
-          this.cardViews.set(cardIndex, button)
-          this.cardBox.append(button)
-          if (this.dealt) button.classList.add('fresh')
-        }
-        return button
-      })
-      layoutFan(buttons)
-      buttons.forEach((button, slot) => {
-        button.querySelector('kbd')!.textContent = cardKeys[slot] ?? ''
-      })
+      for (const cardIndex of battle.hand) {
+        if (!this.cardViews.has(cardIndex)) this.cardViews.set(cardIndex, this.cardButton(cardIndex))
+      }
       this.shownOrder = order
-      this.dealt = true
+      if (this.leaving === 0) this.relayout()
     }
     battle.hand.forEach((cardIndex, slot) => {
       const button = this.cardViews.get(cardIndex)!
       button.setAttribute('aria-pressed', String(aimingSlot === slot))
       this.attr(`card-${cardIndex}`, button, battle.canPlayCard(slot) ? 'ready' : 'poor')
     })
+  }
+
+  // 쓴 카드 연출이 끝나면 버튼을 지우고, 사라지는 카드가 더 없으면 정렬한다
+  private consume(button: HTMLButtonElement) {
+    button.classList.add('leaving')
+    button.disabled = true
+    const face = button.querySelector<HTMLElement>('.hand-card')
+    if (!face || !button.isConnected) { button.remove(); return }
+    this.leaving++
+    let done = false
+    const finish = () => {
+      if (done) return
+      done = true
+      button.remove()
+      this.leaving--
+      if (this.leaving === 0) this.relayout()
+    }
+    face.classList.add('consumed')
+    face.addEventListener('animationend', finish, { once: true })
+    window.setTimeout(finish, 900) // 탭이 가려져 애니메이션 이벤트가 안 올 때 대비
+  }
+
+  // 지금 손패 순서대로 부채꼴 자리와 단축키를 다시 매기고, 새 카드는 이때 날아와 앉는다
+  private relayout() {
+    const buttons = this.hand.flatMap((cardIndex) => {
+      const button = this.cardViews.get(cardIndex)
+      return button ? [button] : []
+    })
+    layoutFan(buttons)
+    buttons.forEach((button, slot) => {
+      button.querySelector('kbd')!.textContent = cardKeys[slot] ?? ''
+      if (!button.isConnected) {
+        this.cardBox.append(button)
+        if (this.dealt) button.classList.add('fresh')
+      }
+    })
+    this.dealt = true
   }
 
   private cardButton(cardIndex: number) {
