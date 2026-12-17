@@ -3,7 +3,6 @@ import { getArt } from '../art/library.ts'
 import { economy, productionLines, stages, unitStats } from '../game/data.ts'
 import { battleCards, spells } from '../game/spell-cards.ts'
 import { cardDetail, cardFace, cardName, installCardArt, layoutFan } from './hand-cards.ts'
-import { EMPTY_SLOT } from '../game/battle.ts'
 import type { Battle } from '../game/battle.ts'
 import type { Side } from '../game/data.ts'
 import { formatTime, setKeyHandler } from './screens.ts'
@@ -24,11 +23,17 @@ export interface HudHandlers {
 
 export class BattleHud {
   private readonly lineButtons: HTMLButtonElement[] = []
-  private readonly cardButtons: HTMLButtonElement[] = []
-  private shownHand: number[] = []
-  private hoveredSlot: number | undefined
+  /** 손패 카드 버튼. 칸 위치가 아니라 카드마다 하나씩 두고, 쓴 카드가 빠지면 남은 카드가 자리를 옮긴다 */
+  private readonly cardViews = new Map<number, HTMLButtonElement>()
+  private cardBox!: HTMLElement
+  private hand: number[] = []
+  private shownOrder = ''
+  private dealt = false
+  private hoveredCard: number | undefined
   private detailKey = ''
   private readonly cache = new Map<string, string>()
+
+  private playCard: (slot: number) => void = () => {}
 
   constructor(battle: Battle, handlers: HudHandlers) {
     const { portraits } = getArt()
@@ -59,21 +64,14 @@ export class BattleHud {
     })
 
     installCardArt(root)
-    const cardBox = $('#hand-cards')
-    cardBox.replaceChildren()
-    for (let slot = 0; slot < battle.hand.length; slot++) {
-      const button = document.createElement('button')
-      button.type = 'button'
-      button.className = 'hand-slot'
-      button.onclick = () => handlers.playCard(slot)
-      button.onmouseenter = button.onfocus = () => { this.hoveredSlot = slot }
-      button.onmouseleave = button.onblur = () => { if (this.hoveredSlot === slot) this.hoveredSlot = undefined }
-      cardBox.append(button)
-      this.cardButtons.push(button)
-    }
-    layoutFan(this.cardButtons)
-    this.shownHand = []
-    this.hoveredSlot = undefined
+    this.cardBox = $('#hand-cards')
+    this.cardBox.replaceChildren()
+    this.cardViews.clear()
+    this.hand = []
+    this.shownOrder = ''
+    this.dealt = false
+    this.hoveredCard = undefined
+    this.playCard = handlers.playCard
     this.detailKey = ''
     $('#card-detail').replaceChildren()
 
@@ -111,7 +109,7 @@ export class BattleHud {
     const gold = Math.floor(battle.gold)
     this.text('gold', $('#gold'), String(gold))
     // 마력 아래 게이지: 카드를 쓴 뒤 다음 카드가 손에 들어오기까지 진행도 (다 차 있으면 가득)
-    const refilling = battle.refillQueue.length > 0
+    const refilling = battle.pendingDraws > 0
     this.style('goldbar', $('.gold .bar i'), 'width', `${battle.drawProgress * 100}%`)
     root.classList.toggle('refilling', refilling)
     this.text('draw-label', $('#draw-label'), refilling
@@ -135,63 +133,83 @@ export class BattleHud {
       }
     })
 
-    battle.hand.forEach((cardIndex, slot) => {
-      const button = this.cardButtons[slot]
-      const card = battleCards[cardIndex]
-      if (cardIndex === EMPTY_SLOT) {
-        if (this.shownHand[slot] !== EMPTY_SLOT) {
-          // 카드를 쓰면: 쓴 카드가 떠오르며 빛나고 흩어지고, 칸에는 빈 자리 표시가 남는다
-          const used = button.querySelector<HTMLElement>('.hand-card')
-          const empty = document.createElement('span')
-          empty.className = 'hand-card empty'
-          empty.innerHTML = `<span class="wait"></span><kbd>${cardKeys[slot]}</kbd>`
-          button.replaceChildren(empty)
-          if (used && !used.classList.contains('empty')) {
-            used.classList.add('consumed')
-            used.addEventListener('animationend', () => used.remove(), { once: true })
-            button.append(used)
-          }
-          button.classList.remove('fresh')
-          button.title = '다음 카드를 기다리는 중'
-          button.setAttribute('aria-label', button.title)
-          this.shownHand[slot] = EMPTY_SLOT
-        }
-        const order = battle.refillQueue.indexOf(slot)
-        const wait = order === 0 ? (Math.max(0, battle.nextDrawAt - battle.elapsedMs) / 1000).toFixed(1) : '대기'
-        this.text(`wait-${slot}`, button.querySelector('.wait')!, wait)
-        button.setAttribute('aria-pressed', 'false')
-        this.attr(`card-${slot}`, button, 'empty')
-        return
-      }
-      if (this.shownHand[slot] !== cardIndex) {
-        const name = cardName(card)
-        // 시안 B안 카드: 틀, 초상, 이름 띠, 왼쪽 위 비용. 마우스를 올리면 오른쪽 정보 칸에 상세가 나온다
-        button.replaceChildren(cardFace(card, cardKeys[slot]))
-        button.title = card.kind === 'merc'
-          ? `${name} 고용 (마력 ${card.cost}) · ${unitStats[card.unit].role}`
-          : `${name} (마력 ${card.cost}) · ${spells[card.spell].description}`
-        button.setAttribute('aria-label', button.title)
-        if (this.shownHand[slot] !== undefined) {
-          // 새 카드: 마력 칸 쪽 덱에서 날아와 뒤집히며 자리에 앉는다
-          button.classList.remove('fresh')
-          void button.offsetWidth
-          button.classList.add('fresh')
-        }
-        this.shownHand[slot] = cardIndex
-      }
-      button.setAttribute('aria-pressed', String(aimingSlot === slot))
-      this.attr(`card-${slot}`, button, battle.canPlayCard(slot) ? 'ready' : 'poor')
-    })
+    this.updateHand(battle, aimingSlot)
 
     // 정보 칸: 마우스를 올린 카드, 없으면 조준 중인 카드, 없으면 첫 카드
-    const held = (slot: number | undefined) => slot !== undefined && battle.hand[slot] !== EMPTY_SLOT ? slot : undefined
-    const detailSlot = held(this.hoveredSlot) ?? held(aimingSlot) ?? battle.hand.findIndex((card) => card !== EMPTY_SLOT)
-    const detailCard = detailSlot >= 0 ? battle.hand[detailSlot] : undefined
+    const detailCard = (this.hoveredCard !== undefined && battle.hand.includes(this.hoveredCard) ? this.hoveredCard : undefined)
+      ?? (aimingSlot !== undefined ? battle.hand[aimingSlot] : undefined)
+      ?? battle.hand[0]
     const detailKey = detailCard === undefined ? '' : String(detailCard)
     if (detailKey !== this.detailKey) {
       this.detailKey = detailKey
       $('#card-detail').replaceChildren(...(detailCard === undefined ? [] : [cardDetail(battleCards[detailCard])]))
     }
+  }
+
+  // 손패: 들고 있는 카드만 부채꼴로 놓는다. 쓴 카드는 빛나며 사라지고 남은 카드가 다시 정렬된다.
+  // 새 카드는 끝자리로 날아와 앉는다. 단축키(Q·W·E)는 지금 위치 순서대로 다시 붙인다.
+  private updateHand(battle: Battle, aimingSlot: number | undefined) {
+    this.hand = battle.hand
+    const order = battle.hand.join(',')
+    if (order !== this.shownOrder) {
+      for (const [cardIndex, button] of this.cardViews) {
+        if (battle.hand.includes(cardIndex)) continue
+        this.cardViews.delete(cardIndex)
+        if (this.hoveredCard === cardIndex) this.hoveredCard = undefined
+        button.classList.add('leaving')
+        button.disabled = true
+        const face = button.querySelector<HTMLElement>('.hand-card')
+        if (face) {
+          face.classList.add('consumed')
+          face.addEventListener('animationend', () => button.remove(), { once: true })
+        } else button.remove()
+      }
+      const buttons = battle.hand.map((cardIndex) => {
+        let button = this.cardViews.get(cardIndex)
+        if (!button) {
+          button = this.cardButton(cardIndex)
+          this.cardViews.set(cardIndex, button)
+          this.cardBox.append(button)
+          if (this.dealt) button.classList.add('fresh')
+        }
+        return button
+      })
+      layoutFan(buttons)
+      buttons.forEach((button, slot) => {
+        button.querySelector('kbd')!.textContent = cardKeys[slot] ?? ''
+      })
+      this.shownOrder = order
+      this.dealt = true
+    }
+    battle.hand.forEach((cardIndex, slot) => {
+      const button = this.cardViews.get(cardIndex)!
+      button.setAttribute('aria-pressed', String(aimingSlot === slot))
+      this.attr(`card-${cardIndex}`, button, battle.canPlayCard(slot) ? 'ready' : 'poor')
+    })
+  }
+
+  private cardButton(cardIndex: number) {
+    const card = battleCards[cardIndex]
+    const name = cardName(card)
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'hand-slot'
+    // 시안 B안 카드: 틀, 초상, 이름 띠, 왼쪽 위 비용. 마우스를 올리면 오른쪽 정보 칸에 상세가 나온다
+    button.append(cardFace(card, ''))
+    button.title = card.kind === 'merc'
+      ? `${name} 고용 (마력 ${card.cost}) · ${unitStats[card.unit].role}`
+      : `${name} (마력 ${card.cost}) · ${spells[card.spell].description}`
+    button.setAttribute('aria-label', button.title)
+    button.onclick = () => {
+      const slot = this.hand.indexOf(cardIndex)
+      if (slot >= 0) this.playCard(slot)
+    }
+    button.onmouseenter = button.onfocus = () => { this.hoveredCard = cardIndex }
+    button.onmouseleave = button.onblur = () => { if (this.hoveredCard === cardIndex) this.hoveredCard = undefined }
+    button.addEventListener('animationend', (event) => {
+      if (event.animationName === 'card-draw') button.classList.remove('fresh')
+    })
+    return button
   }
 
   private text(key: string, el: Element, value: string) {
