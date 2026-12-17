@@ -120,7 +120,9 @@ function render(i,roll){
 }
 const errors=[]
 const texts=new Set()
-// roll 0~23: 승전 대사(지역 1 + 공통 7), 24~47: 잡담 12종
+// roll 0~23: 승전 대사(지역 1 + 공통 7), 24~47: 잡담(마왕성 인근 전용 1 + 공통 11)
+const citadelOnly='감히 내 집 앞까지'
+let citadelSeen=false
 for(let j=0;j<5;j++)for(let k=0;k<48;k++){
  render(j,k)
  const summary=document.querySelector('.summary')
@@ -128,8 +130,11 @@ for(let j=0;j<5;j++)for(let k=0;k<48;k++){
  const line=summary.textContent
  texts.add(line)
  const oneLine=parseFloat(getComputedStyle(target).lineHeight)
- if(!target.textContent.includes(stages[j+1].name)||summary.offsetHeight>2.1*parseFloat(getComputedStyle(summary).lineHeight)||target.offsetHeight>1.5*oneLine)errors.push([j,k,line])
+ const regionOnlyLeak=line.includes(citadelOnly)&&stages[j].region!=='citadel'
+ if(line.includes(citadelOnly))citadelSeen=true
+ if(regionOnlyLeak||!target.textContent.includes(stages[j+1].name)||summary.offsetHeight>2.1*parseFloat(getComputedStyle(summary).lineHeight)||target.offsetHeight>1.5*oneLine)errors.push([j,k,line])
 }
+if(!citadelSeen)errors.push(['citadel-only line never shown'])
 document.title=JSON.stringify({errors,unique:texts.size})
 const roll=new URLSearchParams(location.search).get('roll')
 render(i,roll===null?Math.floor(random()*48):Number(roll))
