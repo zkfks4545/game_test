@@ -114,14 +114,14 @@ const s=stages[i]
 const random=Math.random
 function render(i,roll){
  const s=stages[i]
- Math.random=()=> (roll+.5)/20
+ Math.random=()=> (roll+.5)/48
  showResult({region:s.region,victory:true,allCleared:false,timeText:'03:12',mercsHired:10,killed:114,stageText:(i+1)+'/'+stages.length+' '+s.name+' · '+s.difficulty,nextStageName:stages[i+1].name,onNext:()=>{},onTitle:()=>location.assign('/'),onRetry:()=>location.reload()})
  Math.random=random
 }
 const errors=[]
 const texts=new Set()
-// roll 0~9: 진중한 대사(지역 1 + 공통 2), 10~19: 잡담 5종
-for(let j=0;j<5;j++)for(let k=0;k<20;k++){
+// roll 0~23: 진중한 대사(지역 1 + 공통 8), 24~47: 잡담 12종
+for(let j=0;j<5;j++)for(let k=0;k<48;k++){
  render(j,k)
  const summary=document.querySelector('.summary')
  const target=document.querySelector('.next-target')
@@ -132,7 +132,7 @@ for(let j=0;j<5;j++)for(let k=0;k<20;k++){
 }
 document.title=JSON.stringify({errors,unique:texts.size})
 const roll=new URLSearchParams(location.search).get('roll')
-render(i,roll===null?Math.floor(random()*20):Number(roll))
+render(i,roll===null?Math.floor(random()*48):Number(roll))
 </script>
   </body>
 </html>
