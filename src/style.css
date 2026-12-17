@@ -1236,6 +1236,7 @@ kbd {
   line-height: 1.5;
 }
 .next-target:empty { display: none; }
+.stage-victory .summary:has(+ .next-target:empty) { margin-bottom: calc(14 * var(--u)); }
 .stage-victory .next-target {
   margin: calc(7 * var(--u)) 0 calc(10 * var(--u));
   color: var(--gold);

@@ -324,12 +324,31 @@ function bindTitleMenu(onStart: () => void) {
   })
 }
 
-const victoryLines: Partial<Record<Region, string>> = {
-  citadel: '“감히 내 집 앞까지 쳐들어왔겠다?\n좋아, 이번엔 우리가 놀러 가자!”',
-  border: '“국경 넘기 전에 인원 좀 세자.\n슬라임, 자꾸 둘로 갈라지지 마!”',
-  outpost: '“전초기지 접수! 다들 잔 들어!\n…드라큘라, 그거 와인 맞지?”',
-  village: '“슬라임, 그 왕관 어디서 났니?\n…왜 네 게 더 반짝여?”',
-  road: '“왕한테 전갈을 보내라!\n도망갈 땐 왕좌 두고 가라고!”',
+const victoryBanter = [
+  '“감히 내 집 앞까지 쳐들어왔겠다?\n좋아, 이번엔 우리가 놀러 가자!”',
+  '“국경 넘기 전에 인원 좀 세자.\n슬라임, 자꾸 둘로 갈라지지 마!”',
+  '“전초기지 접수! 다들 잔 들어!\n…드라큘라, 그거 와인 맞지?”',
+  '“슬라임, 그 왕관 어디서 났니?\n…왜 네 게 더 반짝여?”',
+  '“왕한테 전갈을 보내라!\n도망갈 땐 왕좌 두고 가라고!”',
+]
+
+const victoryOrders: Partial<Record<Region, string>> = {
+  citadel: '내 성을 노린 대가는 톡톡히 치렀겠지?',
+  border: '국경을 넘었다! 내 깃발을 더 높이 들어라!',
+  outpost: '저 망루에 내 깃발이 제법 어울리는군.',
+  village: '성문까지 날 호위할 영광을 주마!',
+  road: '보이느냐? 저게 곧 내 성이 될 왕궁이다!',
+}
+
+function victoryMessage(region: Region, next: string) {
+  // 진군 명령 한 개와 잡담 다섯 개를 같은 확률로 뽑는다.
+  const roll = Math.floor(Math.random() * (victoryBanter.length + 1))
+  if (roll < victoryBanter.length) {
+    return { summary: victoryBanter[roll], target: `다음 목표  ▸  ${next}` }
+  }
+  const order = victoryOrders[region] ?? '나의 군단이여, 이 기세로 진군하라!'
+  const hasBatchim = (next.charCodeAt(next.length - 1) - 0xac00) % 28 !== 0
+  return { summary: `“${order}\n다음 목표는 ${next}${hasBatchim ? '이다' : '다'}!”`, target: '' }
 }
 
 export interface ResultInfo {
@@ -366,12 +385,13 @@ export function showResult(info: ResultInfo) {
   roots.result.dataset.outcome = info.victory ? 'victory' : 'defeat'
   roots.result.classList.toggle('stage-victory', info.victory && !info.allCleared)
   roots.result.querySelector('h2')!.textContent = info.allCleared ? '전체 클리어!' : info.victory ? '승리!' : '패배…'
-  roots.result.querySelector('.summary')!.textContent = info.allCleared
+  const message = info.victory && !info.allCleared && info.nextStageName
+    ? victoryMessage(info.region, info.nextStageName)
+    : undefined
+  roots.result.querySelector('.summary')!.textContent = message?.summary ?? (info.allCleared
     ? '왕도의 성벽마저 무너졌다. 군단이 인간의 땅을 손에 넣었다.'
-    : info.victory
-      ? victoryLines[info.region] ?? '“얘들아, 오늘은 마음껏 즐겨!”'
-      : '군단의 둥지가 함락되었다. 전략을 바꿔 다시 도전하자.'
-  roots.result.querySelector('.next-target')!.textContent = info.nextStageName ? `다음 목표  ▸  ${info.nextStageName}` : ''
+    : '군단의 둥지가 함락되었다. 전략을 바꿔 다시 도전하자.')
+  roots.result.querySelector('.next-target')!.textContent = message?.target ?? ''
   roots.result.querySelector('.stage-line')!.textContent = info.stageText
   roots.result.querySelector('[data-stat="time"]')!.textContent = info.timeText
   roots.result.querySelector('[data-stat="mercs"]')!.textContent = `${info.mercsHired}명`
