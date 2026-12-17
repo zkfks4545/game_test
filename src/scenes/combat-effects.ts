@@ -347,7 +347,7 @@ export class CombatEffects {
         this.push({ kind: 'slime', side, x, y: y + 4, hit, at, duration: 230, seed })
         break
       case 'goblin':
-        this.push({ kind: 'goblin', side, x, y, hit, at, duration: 230, seed })
+        this.push({ kind: 'goblin', side, x, y, hit, at, duration: 270, seed })
         break
       case 'swordsman':
         this.push({ kind: 'swordsman', side, x, y, hit, at, duration: 240, seed })
@@ -486,8 +486,8 @@ export class CombatEffects {
 
     if (reduced) {
       const a = (1 - t * t) * baseAlpha
-      const x0 = item.x - dir * 20
-      const x1 = item.x + dir * 14
+      const x0 = item.x - dir * 32
+      const x1 = item.x + dir * 20
       const mid = lerp(x0, x1, 0.56)
       shape(this.front, 0x6b3214, a * 0.85, [x0, item.y, mid, item.y - 5.2, x1 + dir * 1.5, item.y, mid, item.y + 5.2])
       shape(this.front, 0xe88b3a, a, [x0 + dir * 2, item.y, mid, item.y - 4.3, x1, item.y, mid, item.y + 4.3])
@@ -496,17 +496,17 @@ export class CombatEffects {
       return
     }
 
-    // 고속 연장·수축 쐐기 창기 (~38px, 0~0.78)
+    // 고속 연장·수축 쐐기 창기 (~57px, 0~0.78)
     if (t < 0.78) {
       const p = t / 0.78
-      const extend = easeOutCubic(clamp(p / 0.36))
-      const tail = clamp((p - 0.36) / 0.64) ** 1.35
-      const xTail = item.x + dir * lerp(-24, 2, tail)
-      const xTip = item.x + dir * lerp(-10, 14, extend)
-      const halfW = 4.6 * (1 - tail * 0.42)
+      const extend = easeOutCubic(clamp(p / 0.32))
+      const tail = clamp((p - 0.48) / 0.52) ** 1.35
+      const xTail = item.x + dir * lerp(-36, 4, tail)
+      const xTip = item.x + dir * lerp(-14, 21, extend)
+      const halfW = 5.6 * (1 - tail * 0.42)
       const alpha = (1 - clamp((p - 0.66) / 0.34)) * baseAlpha
       if (dir * (xTip - xTail) > 3) {
-        const midX = lerp(xTail, xTip, 0.58)
+        const midX = lerp(xTail, xTip, 0.65)
         shape(this.front, 0x6b3214, alpha * 0.85, [
           xTail, item.y,
           midX, item.y - halfW - 0.9,
@@ -540,12 +540,18 @@ export class CombatEffects {
           ])
         }
       }
-      // 양옆 굵은 풍압선 2줄
+      // 뒤에서 따라오는 두 줄의 바람이 창끝으로 모인다.
       for (const sign of [-1, 1]) {
-        const wx0 = item.x + dir * lerp(-20, 0, tail)
-        const wx1 = item.x + dir * lerp(-8, 10, extend)
-        ribbon(this.front, [{ x: wx0, y: item.y + sign * 6.5 }, { x: wx1, y: item.y + sign * 6.5 }], 1.6, 0xffe8a8, alpha * 0.9)
-        ribbon(this.front, [{ x: lerp(wx0, wx1, 0.35), y: item.y + sign * 6.5 }, { x: lerp(wx0, wx1, 0.85), y: item.y + sign * 6.5 }], 1, 0xffffff, alpha * 0.9)
+        const start = item.x + dir * lerp(sign < 0 ? -39 : -33, 4, tail)
+        const end = xTip - dir * (sign < 0 ? 8 : 13)
+        const y = item.y + sign * (8 + 3 * tail)
+        const path = [
+          { x: start, y },
+          { x: lerp(start, end, 0.7), y: y - sign },
+          { x: end, y: item.y + sign * 4 },
+        ]
+        ribbon(this.front, path, 2.5, 0xc87547, alpha * 0.8)
+        ribbon(this.front, path, 1.3, 0xffedbe, alpha)
       }
     }
 
@@ -553,9 +559,9 @@ export class CombatEffects {
 
     // 수직 관통 링 + 따뜻한 ADD 발광 + 전방 불티 4개
     const hp = (t - 0.14) / 0.86
-    const ha = 1 - easeOutQuad(hp)
+    const ha = 1 - hp * hp
     const rx = lerp(3, 8.5, easeOutCubic(hp))
-    const ry = lerp(7, 14, easeOutCubic(hp))
+    const ry = lerp(7, 16, easeOutCubic(hp))
     this.front.lineStyle(2.6, 0x6b3214, ha * 0.9).strokeEllipse(item.x + dir * 2, item.y, rx * 2, ry * 2)
     this.front.lineStyle(1.6, 0xffe48a, ha).strokeEllipse(item.x + dir * 2, item.y, rx * 2, ry * 2)
     if (hp < 0.35) {
@@ -564,16 +570,16 @@ export class CombatEffects {
     softBloom(this.add, item.x + dir * 2, item.y, lerp(5, 12, hp), 0xffd37a, ha * 0.40)
 
     for (let i = 0; i < 4; i++) {
-      const ang = (i - 1.5) * 0.40 + (hash(item.seed, i) - 0.5) * 0.2
-      const dist = (7 + hash(item.seed, i + 4) * 8) * easeOutCubic(hp)
+      const ang = (i - 1.5) * 0.5 + (hash(item.seed, i) - 0.5) * 0.2
+      const dist = (14 + hash(item.seed, i + 4) * 13) * easeOutCubic(hp)
       const fx = item.x + dir * cos(ang) * dist
       const fy = item.y + sin(ang) * dist
-      ribbon(this.front, [{ x: fx, y: fy }, { x: fx + dir * cos(ang) * 3.2, y: fy + sin(ang) * 3.2 }], 2.2, 0x6b3214, ha)
-      ribbon(this.front, [{ x: fx, y: fy }, { x: fx + dir * cos(ang) * 3.2, y: fy + sin(ang) * 3.2 }], 1.2, i % 2 ? 0xffffff : 0xffe68a, ha)
+      ribbon(this.front, [{ x: fx, y: fy }, { x: fx + dir * cos(ang) * 4.5, y: fy + sin(ang) * 4.5 }], 2.2, 0x6b3214, ha)
+      ribbon(this.front, [{ x: fx, y: fy }, { x: fx + dir * cos(ang) * 4.5, y: fy + sin(ang) * 4.5 }], 1.2, i % 2 ? 0xffffff : 0xffe68a, ha)
     }
   }
 
-  // ── 6. 검사 (인간 기본 근접: 두껍고 선명한 강철-백색 초승달 검기 + 섬광) ──
+  // ── 6. 검사 (인간 기본 근접: 두껍고 선명한 살구색 초승달 검기 + 섬광) ──
   private renderSwordsman(item: Extract<FxItem, { kind: 'swordsman' }>, t: number, reduced: boolean) {
     const dir = item.side === 'monster' ? 1 : -1
     const baseAlpha = item.hit ? 1 : 0.45
@@ -583,8 +589,8 @@ export class CombatEffects {
       progressiveArc(this.front, {
         cx: item.x - dir * 5, cy: item.y, dir, rx: 15.5, ry: 14.5,
         startA: -1.2, endA: 1.05, headT: 1, tailT: 0.16,
-        maxHalfW: 3.4, outline: 0x263452, outlineW: 0.85, outlineAlpha: 0.85,
-        body: 0xbce2ff, core: 0xffffff, coreScale: 0.6, alpha: a,
+        maxHalfW: 3.4, outline: 0x784636, outlineW: 0.85, outlineAlpha: 0.85,
+        body: 0xeec4a1, core: 0xfff4db, coreScale: 0.6, alpha: a,
       })
       return
     }
@@ -606,11 +612,11 @@ export class CombatEffects {
         headT: head,
         tailT: tail,
         maxHalfW: 3.8,
-        outline: 0x263452,
+        outline: 0x784636,
         outlineW: 0.85,
         outlineAlpha: 0.85,
-        body: 0xbce2ff,
-        core: 0xffffff,
+        body: 0xeec4a1,
+        core: 0xfff4db,
         coreScale: 0.62,
         alpha: arcA,
       })
@@ -625,11 +631,11 @@ export class CombatEffects {
         headT: head,
         tailT: tail,
         maxHalfW: 2.6,
-        outline: 0x6ba8ff,
+        outline: 0xeec4a1,
         outlineW: 0,
         outlineAlpha: 0,
-        body: 0xcce8ff,
-        core: 0xffffff,
+        body: 0xfff4db,
+        core: 0xfff4db,
         coreScale: 0.5,
         alpha: arcA * 0.34,
       })
@@ -637,33 +643,34 @@ export class CombatEffects {
 
     if (!item.hit || t < 0.14) return
 
-    // 선명한 대각선 베기 섬광 + ADD 발광 + 빙청색·백색 불티 5개
+    // 선명한 대각선 베기 섬광 + ADD 발광 + 살구색·백색 불티 5개
     const hp = (t - 0.14) / 0.86
     const ha = 1 - easeOutQuad(hp)
     if (hp < 0.48) {
       const la = 1 - hp / 0.48
       const dx = dir * 9
       const dy = 9
-      ribbon(this.front, [{ x: item.x - dx, y: item.y - dy }, { x: item.x + dx, y: item.y + dy }], 2.6, 0x263452, la * 0.9)
+      ribbon(this.front, [{ x: item.x - dx, y: item.y - dy }, { x: item.x + dx, y: item.y + dy }], 2.6, 0x784636, la * 0.9)
       ribbon(this.front, [{ x: item.x - dx, y: item.y - dy }, { x: item.x + dx, y: item.y + dy }], 1.8, 0xffffff, la)
       glint(this.front, item.x, item.y, 5.5 * la, 0xffffff, la)
     }
-    softBloom(this.add, item.x, item.y, lerp(5, 12, hp), 0xdbf0ff, ha * 0.42)
+    softBloom(this.add, item.x, item.y, lerp(5, 12, hp), 0xffedcf, ha * 0.42)
 
     for (let i = 0; i < 5; i++) {
       const ang = (dir > 0 ? 0.55 : PI - 0.55) + (hash(item.seed, i) - 0.5) * 1.0
       const dist = (6 + hash(item.seed, i + 8) * 9) * easeOutCubic(hp)
       const px = item.x + cos(ang) * dist
       const py = item.y + sin(ang) * dist
-      this.front.fillStyle(0x263452, ha).fillRect(round(px) - 1, round(py) - 1, 3, 3)
-      this.front.fillStyle(i % 2 === 0 ? 0xffffff : 0xbce2ff, ha).fillRect(round(px), round(py), 2, 1)
+      this.front.fillStyle(0x784636, ha).fillRect(round(px) - 1, round(py) - 1, 3, 3)
+      this.front.fillStyle(i % 2 === 0 ? 0xffffff : 0xeec4a1, ha).fillRect(round(px), round(py), 2, 1)
     }
   }
 
   // ── 7. 방패병 (인간 탱커: 전진 2중 황금 충격파 아크 + 픽셀 별 + 지면 먼지) ──
   private renderShieldbearer(item: Extract<FxItem, { kind: 'shieldbearer' }>, t: number, reduced: boolean) {
     const dir = item.side === 'monster' ? 1 : -1
-    const baseAlpha = item.hit ? 1 : 0.45
+    const intensity = 0.62
+    const baseAlpha = intensity * (item.hit ? 1 : 0.45)
     const dustY = min(world.groundY - 2, item.y + 19)
 
     if (reduced) {
@@ -671,9 +678,9 @@ export class CombatEffects {
       progressiveArc(this.front, {
         cx: item.x - dir * 2, cy: item.y, dir, rx: 9, ry: 12,
         startA: -1.1, endA: 1.1, headT: 1, tailT: 0,
-        maxHalfW: 1.6, outline: 0x4a240a, body: 0xffc13d, core: 0xfff7cc, alpha: a,
+        maxHalfW: 1.6, outline: 0x815333, body: 0xe2ac59, core: 0xffe5ad, alpha: a,
       })
-      if (item.hit) glint(this.front, item.x + dir * 2, item.y, 5, 0xfff7cc, a)
+      if (item.hit) glint(this.front, item.x + dir * 2, item.y, 5, 0xffe5ad, a)
       return
     }
 
@@ -684,7 +691,7 @@ export class CombatEffects {
         const wp = clamp((p - wave * 0.16) / (1 - wave * 0.16))
         if (wp <= 0.01) continue
         const push = easeOutCubic(wp) * (wave === 0 ? 11 : 7)
-        const alpha = (1 - clamp((wp - 0.52) / 0.48)) * (wave === 0 ? 1 : 0.8) * baseAlpha
+        const alpha = (1 - clamp((wp - 0.52) / 0.48)) * (wave === 0 ? 1 : 0.6) * baseAlpha
         progressiveArc(this.front, {
           cx: item.x - dir * 5 + dir * push,
           cy: item.y,
@@ -696,9 +703,9 @@ export class CombatEffects {
           headT: 1,
           tailT: 0,
           maxHalfW: (wave === 0 ? 1.75 : 1.15) * (1 - wp * 0.35),
-          outline: 0x4a240a,
-          body: 0xffc13d,
-          core: 0xfff7cc,
+          outline: 0x815333,
+          body: 0xe2ac59,
+          core: 0xffe5ad,
           alpha,
           peakAt: 0.5,
           steps: 10,
@@ -711,22 +718,22 @@ export class CombatEffects {
     // 중심 4각 황금 별 섬광 (0.08~0.62)
     if (t >= 0.06 && t < 0.65) {
       const sp = (t - 0.06) / 0.59
-      const sa = 1 - easeOutQuad(sp)
+      const sa = intensity * (1 - easeOutQuad(sp))
       const rLong = lerp(8, 3, sp)
-      diamondStar(this.front, item.x + dir * 2, item.y, rLong + 1.2, 2.2, 0, 0x4a240a, sa)
-      diamondStar(this.front, item.x + dir * 2, item.y, rLong, 1.4, 0, 0xfff7cc, sa)
+      diamondStar(this.front, item.x + dir * 2, item.y, rLong + 1.2, 2.2, 0, 0x815333, sa)
+      diamondStar(this.front, item.x + dir * 2, item.y, rLong, 1.4, 0, 0xffe5ad, sa)
     }
 
     // 전방 금빛 파편 4개 + 지면 먼지 타원 3개
     const fragP = clamp((t - 0.08) / 0.92)
-    const fragA = 1 - easeOutQuad(fragP)
+    const fragA = intensity * (1 - easeOutQuad(fragP))
     for (let i = 0; i < 4; i++) {
       const ang = (i - 1.5) * 0.38 + (hash(item.seed, i) - 0.5) * 0.2
       const dist = (6 + hash(item.seed, i + 9) * 9) * easeOutCubic(fragP)
       const fx = item.x + dir * cos(ang) * dist
       const fy = item.y + sin(ang) * dist + 5 * fragP * fragP
-      this.front.fillStyle(0x4a240a, fragA).fillRect(round(fx) - 1, round(fy) - 1, 3, 3)
-      this.front.fillStyle(i % 2 ? 0xfff7cc : 0xffc13d, fragA).fillRect(round(fx), round(fy), 1, 1)
+      this.front.fillStyle(0x815333, fragA).fillRect(round(fx) - 1, round(fy) - 1, 3, 3)
+      this.front.fillStyle(i % 2 ? 0xffe5ad : 0xe2ac59, fragA).fillRect(round(fx), round(fy), 1, 1)
     }
     for (let i = 0; i < 3; i++) {
       const dp = clamp((t - i * 0.08) / 0.84)
