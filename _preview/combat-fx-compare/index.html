@@ -320,7 +320,7 @@ const UNITS = [
     id: 'goblin', name: '고블린', tier: '기본 유닛', tag: '고정감 해소 + 동작화', bright: false,
     spanMs: 600, keyIdx: [3, 5, 7, 10],
     before: '기존: 찌르기 이미지(`fx-thrust`) 1장이 고정된 채로 깜빡이다 사라짐.',
-    after: '개편: 굵고 길어진(~38px) 쐐기 창기 연장·수축 모션 + 풍압선 + 밝은 수직 관통 링·ADD 발광.',
+    after: '개편: 창이 길게 뻗은 뒤 바람 두 줄이 창끝으로 모이고 불티가 앞으로 퍼집니다.',
   },
   {
     id: 'imp', name: '임프', tier: '기본 유닛', tag: '고정감 해소 + 동작화', bright: false,
@@ -332,13 +332,13 @@ const UNITS = [
     id: 'swordsman', name: '검사', tier: '인간 적', tag: '고정감 해소 + 동작화', bright: true,
     spanMs: 600, keyIdx: [3, 5, 7, 10],
     before: '기존: 반달 베기 이미지(`fx-slash`)가 움직임 없이 제자리에 떴다 사라짐.',
-    after: '개편: 두껍고 선명해진 강철 청백 초승달 검기(ADD 발광 포함) + 대각선 베기 섬광 및 불티.',
+    after: '개편: 기존 살구색과 아이보리색으로 초승달 검기와 불티를 표현했습니다.',
   },
   {
     id: 'shieldbearer', name: '방패병', tier: '인간 적', tag: '고정감 해소 + 동작화', bright: false,
     spanMs: 600, keyIdx: [3, 5, 8, 12],
     before: '기존: 흐릿한 반투명 십자(`fx-bash`)가 방패 앞을 덮어 픽셀 톤과 어긋남.',
-    after: '개편: 전방으로 밀고 나가는 2중 황금 충격파 아크 + 4각 별 + 지면 먼지와 금빛 파편.',
+    after: '개편: 금빛 충격파 두 겹과 별빛, 파편을 한층 은은하게 낮췄습니다.',
   },
   {
     id: 'archer', name: '궁수', tier: '인간 적', tag: '가시성 대폭 강화', bright: true,
@@ -370,7 +370,7 @@ const BASELINES = [
 const state = {
   mode: 'single',
   bg: 'dark',
-  unitId: 'werecat',
+  unitId: 'goblin',
   speed: 0.5,
   paused: false,
   zoom: true,
