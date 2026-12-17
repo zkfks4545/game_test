@@ -41,6 +41,95 @@ export function writePng(outPath, width, height, rgba) {
   fs.writeFileSync(outPath, png)
 }
 
+function paeth(a, b, c) {
+  const p = a + b - c
+  const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c)
+  return pa <= pb && pa <= pc ? a : pb <= pc ? b : c
+}
+
+/**
+ * 원본 원화 보관용 PNG 저장. channels 3 = RGB, 4 = RGBA. 압축률을 위해 Paeth 필터를 쓴다.
+ * (writePng 는 기존 결과물과 바이트가 같아야 하므로 건드리지 않는다.)
+ */
+export function writeSourcePng(outPath, width, height, pixels, channels = 4) {
+  const stride = width * channels
+  const raw = Buffer.alloc(height * (1 + stride))
+  for (let y = 0; y < height; y++) {
+    const o = y * (1 + stride)
+    raw[o] = 4
+    for (let x = 0; x < stride; x++) {
+      const i = y * stride + x
+      const a = x >= channels ? pixels[i - channels] : 0
+      const b = y > 0 ? pixels[i - stride] : 0
+      const c = x >= channels && y > 0 ? pixels[i - stride - channels] : 0
+      raw[o + 1 + x] = (pixels[i] - paeth(a, b, c)) & 0xff
+    }
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(width, 0)
+  ihdr.writeUInt32BE(height, 4)
+  ihdr[8] = 8
+  ihdr[9] = channels === 3 ? 2 : 6
+  fs.writeFileSync(outPath, Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', zlib.deflateSync(raw, { level: 9 })),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]))
+}
+
+/** 8비트 RGB/RGBA, 비인터레이스 PNG 를 읽는다. → { width, height, channels, pixels(RGB(A) 순서) } */
+export function readPng(inPath) {
+  const buf = fs.readFileSync(inPath)
+  if (buf.readUInt32BE(0) !== 0x89504e47) throw new Error(`PNG 가 아님: ${inPath}`)
+  let off = 8, width = 0, height = 0, channels = 0
+  const idat = []
+  while (off < buf.length) {
+    const len = buf.readUInt32BE(off)
+    const type = buf.toString('ascii', off + 4, off + 8)
+    const data = buf.subarray(off + 8, off + 8 + len)
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0)
+      height = data.readUInt32BE(4)
+      if (data[8] !== 8 || data[12] !== 0) throw new Error(`8비트 비인터레이스 PNG 만 지원: ${inPath}`)
+      channels = { 2: 3, 6: 4 }[data[9]]
+      if (!channels) throw new Error(`RGB/RGBA PNG 만 지원 (colorType ${data[9]}): ${inPath}`)
+    } else if (type === 'IDAT') idat.push(data)
+    else if (type === 'IEND') break
+    off += 12 + len
+  }
+  const raw = zlib.inflateSync(Buffer.concat(idat))
+  const stride = width * channels
+  const pixels = Buffer.alloc(height * stride)
+  for (let y = 0; y < height; y++) {
+    const f = raw[y * (1 + stride)]
+    for (let x = 0; x < stride; x++) {
+      const v = raw[y * (1 + stride) + 1 + x]
+      const i = y * stride + x
+      const a = x >= channels ? pixels[i - channels] : 0
+      const b = y > 0 ? pixels[i - stride] : 0
+      const c = x >= channels && y > 0 ? pixels[i - stride - channels] : 0
+      pixels[i] = (v + [0, a, b, (a + b) >> 1, paeth(a, b, c)][f]) & 0xff
+    }
+  }
+  return { width, height, channels, pixels }
+}
+
+/**
+ * 원본 원화 PNG 를 예전 원시 덤프(*.bin)와 같은 BGR(A) 순서 버퍼로 읽는다.
+ * 덤프를 읽던 스크립트가 readFileSync(bin) 대신 이것을 쓰면 픽셀 값이 그대로 같다.
+ */
+export function readPngAsBgr(inPath) {
+  const img = readPng(inPath)
+  const { pixels, channels } = img
+  const out = Buffer.from(pixels)
+  for (let i = 0; i < out.length; i += channels) {
+    out[i] = pixels[i + 2]
+    out[i + 2] = pixels[i]
+  }
+  return out
+}
+
 /** `rgb(...)` 또는 `#RRGGBB` 문자열을 소문자 7자리 hex로 정규화한다. */
 export function normHex(c) {
   if (!c) return null
