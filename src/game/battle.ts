@@ -1,12 +1,15 @@
 // 전투 시뮬레이션. 렌더링과 분리되어 있어 브라우저 없이도 돌릴 수 있다.
 import {
-  combat, economy, handSize, productionLines, unitStats, world,
+  combat, economy, handRefillMs, handSize, productionLines, unitStats, world,
 } from './data.ts'
 import type { Projectile, Side, Stage, UnitId, UnitStats } from './data.ts'
 import { battleCards, spellModifiers, spellNeedsTarget, spells } from './spell-cards.ts'
 import type { MistId, SpellId } from './spell-cards.ts'
 
 export type BattleStatus = 'fighting' | 'victory' | 'defeat'
+
+/** 카드를 써서 비어 있는 손패 칸 (다음 카드가 들어오기를 기다리는 중) */
+export const EMPTY_SLOT = -1
 
 /** 기본 생산 유닛이 전사할 때 돌려받는 골드: 생산가(총공세 할인 전 기본가) × 비율, 반올림 */
 export function basicDeathGold(unit: UnitId) {
@@ -160,6 +163,9 @@ export class Battle {
   hand: number[] = []
   /** 다음에 손패로 들어올 카드. 미리 뽑아 두고 카드를 쓰면 빈자리에 넣는다 (화면에는 보여 주지 않는다) */
   next = 0
+  /** 카드를 써서 비운 손패 칸 (비운 순서). 맨 앞 칸부터 handRefillMs마다 하나씩 채운다 */
+  refillQueue: number[] = []
+  nextDrawAt = Infinity
   readonly bases: Record<Side, Base>
   /** 렌더러가 매 프레임 가져가는 이벤트 */
   events: BattleEvent[] = []
@@ -237,6 +243,12 @@ export class Battle {
     return this.isLineBuilt(line) ? this.cancelLine(line) : this.buildLine(line)
   }
 
+  /** 다음 카드가 들어오기까지 진행도 0~1. 손패가 다 차 있으면 1 */
+  get drawProgress() {
+    if (this.refillQueue.length === 0) return 1
+    return Math.max(0, Math.min(1, 1 - (this.nextDrawAt - this.elapsedMs) / handRefillMs))
+  }
+
   canPlayCard(slot: number) {
     const card = battleCards[this.hand[slot]]
     return this.status === 'fighting' && card !== undefined && this.gold >= card.cost
@@ -256,9 +268,10 @@ export class Battle {
       this.castSpell(card.spell, targetX)
     }
     this.gold -= card.cost
-    // 미리 뽑아 둔 다음 카드가 빈자리에 들어오고, 새 다음 카드는 손패와 겹치지 않게 무작위로 뽑는다.
-    this.hand[slot] = this.next
-    this.next = this.drawCard(this.hand)
+    // 칸은 비워 두고, handRefillMs 뒤에 미리 뽑아 둔 다음 카드가 들어온다 (refillHand).
+    this.hand[slot] = EMPTY_SLOT
+    this.refillQueue.push(slot)
+    if (this.refillQueue.length === 1) this.nextDrawAt = this.elapsedMs + handRefillMs
     return true
   }
 
@@ -427,6 +440,7 @@ export class Battle {
     const assaultMs = Math.min(dt, Math.max(0, this.assaultUntil - this.elapsedMs))
     this.elapsedMs += dt
     this.gold += economy.goldPerSecond * (dt + assaultMs * (spellModifiers.assaultGold - 1)) / 1000
+    this.refillHand()
     this.resolveSpells()
     this.resolveDots()
 
@@ -818,6 +832,15 @@ export class Battle {
     this.stats.spawned++
     this.events.push({ kind: 'spawn', unit })
     return unit
+  }
+
+  // 빈 칸을 비운 순서대로 하나씩 채운다. 새 다음 카드는 손패와 겹치지 않게 무작위로 뽑는다.
+  private refillHand() {
+    if (this.refillQueue.length === 0 || this.elapsedMs < this.nextDrawAt - 1e-6) return
+    const slot = this.refillQueue.shift()!
+    this.hand[slot] = this.next
+    this.next = this.drawCard(this.hand)
+    this.nextDrawAt = this.refillQueue.length > 0 ? this.nextDrawAt + handRefillMs : Infinity
   }
 
   private drawCard(exclude: number[] = this.hand, kind?: (typeof battleCards)[number]['kind']) {
