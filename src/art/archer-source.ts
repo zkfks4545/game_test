@@ -1,5 +1,5 @@
 // 궁수(Archer) 대기 시안 (64x107, 24색 팔레트, 게임에서 0.5배)
-// 2026-12-07 재복원: 시안(910x1024)을 칸 9.04px 격자로 칸 전체 면적 다수결 + 외곽선 보호(17%)로 다시 찍었다 (_preview/archer-regrid/restore_archer.mjs)
+// 2026-12-07 재복원: 시안(910x1024)을 칸 9.04px 격자로 칸 전체 면적 다수결 + 외곽선 보호(17%)로 다시 찍었다 (scripts/sprite/archer/restore-archer.mjs)
 export const archerPalette: string[] = [
   "#1c0e1e",
   "#d88878",

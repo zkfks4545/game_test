@@ -1,7 +1,7 @@
-// AI 키포즈 원화(BGR raw 3바이트 배열)를 기준 팔레트(vampirePalette)로 양자화해 _preview/에 검수 PNG 및 rows JSON을 저장한다.
-// 실행 예: node --experimental-strip-types scripts/quantize-keypose.mjs --raw _preview/walk_raw.bin --w 1024 --h 1024 --target-h 100 --out walk_keypose
+// AI 키포즈 원화(BGR raw 3바이트 배열)를 기준 팔레트(vampirePalette)로 양자화해 _preview/vampire-rig/에 검수 PNG 및 rows JSON을 저장한다.
+// 실행 예: node --experimental-strip-types scripts/quantize-keypose.mjs --raw <원화.png> --w 1024 --h 1024 --target-h 100 --out walk-keypose
 import { vampirePalette } from '../src/art/vampire-source.ts'
-import { hexRgb, writePng } from './pixel-io.mjs'
+import { hexRgb, writePng, readPngAsBgr } from './pixel-io.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -17,7 +17,7 @@ const W = Number(arg('--w', 1024))
 const H = Number(arg('--h', 1024))
 const targetH = Number(arg('--target-h', 100))
 const outName = arg('--out', 'quantized_keypose')
-const outDir = path.resolve(process.cwd(), '_preview')
+const outDir = path.resolve(process.cwd(), '_preview/vampire-rig')
 
 if (!rawPath || !fs.existsSync(rawPath)) {
   console.error('사용법: node --experimental-strip-types scripts/quantize-keypose.mjs --raw <raw_bgr_path> --w 1024 --h 1024 --target-h 100 --out <name>')
@@ -25,7 +25,7 @@ if (!rawPath || !fs.existsSync(rawPath)) {
 }
 fs.mkdirSync(outDir, { recursive: true })
 
-const raw = fs.readFileSync(rawPath)
+const raw = rawPath.endsWith('.png') ? readPngAsBgr(rawPath) : fs.readFileSync(rawPath) // 원본 PNG(권장) 또는 옛 BGR 덤프
 const getRgb = (x, y) => {
   const i = (y * W + x) * 3
   return [raw[i + 2], raw[i + 1], raw[i]]
@@ -106,7 +106,7 @@ for (let gy = 0; gy < gh; gy++) {
 }
 
 const rows = grid.map((r) => r.map((idx) => (idx < 0 ? '.' : CHARS[idx])).join(''))
-const jsonPath = path.join(outDir, `${outName}_rows.json`)
+const jsonPath = path.join(outDir, `${outName}-rows.json`)
 fs.writeFileSync(jsonPath, JSON.stringify({ w: gw, h: gh, pitch, rows }, null, 2), 'utf8')
 
 // 3. 검수용 4배 확대 PNG 저장
@@ -123,6 +123,6 @@ for (let y = 0; y < pngH; y++) for (let x = 0; x < pngW; x++) {
     rgba[di] = checker; rgba[di + 1] = checker - 4; rgba[di + 2] = checker + 8; rgba[di + 3] = 255
   }
 }
-const pngPath = path.join(outDir, `${outName}_check.png`)
+const pngPath = path.join(outDir, `${outName}-check.png`)
 writePng(pngPath, pngW, pngH, rgba)
 console.log(`Quantized ${gw}x${gh} (pitch=${pitch.toFixed(2)}) -> ${jsonPath}, ${pngPath}`)

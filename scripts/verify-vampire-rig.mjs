@@ -1,4 +1,4 @@
-// 뱀파이어 Rig 0-diff 원본 회귀 검증 + 전체 시트/FX PNG/GIF 내보내기 + _preview HTML 뷰어 21F/7F 패리티 검증
+// 뱀파이어 Rig 0-diff 원본 회귀 검증 + 전체 시트/FX PNG/GIF 내보내기 + _preview/vampire-rig HTML 뷰어 21F/7F 패리티 검증
 // 실행 예: node --experimental-strip-types scripts/verify-vampire-rig.mjs
 import { vampireAttackFxPoses, vampireRig } from '../src/art/vampire-rig.ts'
 import { vampirePalette, vampireRows } from '../src/art/vampire-source.ts'
@@ -8,7 +8,7 @@ import path from 'node:path'
 import vm from 'node:vm'
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
-const outDir = path.resolve(process.cwd(), '_preview')
+const outDir = path.resolve(process.cwd(), '_preview/vampire-rig')
 fs.mkdirSync(outDir, { recursive: true })
 
 const { frameW, frameH, w, h, def } = vampireRig
@@ -61,26 +61,26 @@ function renderGrid(fileName, rowsPoses, scale, gap = 8) {
 
 const walkPoses = def.animations.find((a) => a.name === 'walk').poses
 const atkPoses = def.animations.find((a) => a.name === 'attack').poses
-renderGrid('vamp_walk_anim.png', [walkPoses.slice(0, 4), walkPoses.slice(4)], 4, 10)
-renderGrid('vamp_mappa_attack.png', [atkPoses.slice(0, 4), atkPoses.slice(4)], 4, 10)
-renderGrid('vamp_mappa_fx.png', [vampireAttackFxPoses.slice(0, 4), vampireAttackFxPoses.slice(4)], 4, 10)
-renderGrid('vamp_mappa_sheet.png', def.animations.map((a) => a.poses), 3, 6)
+renderGrid('vamp-walk-anim.png', [walkPoses.slice(0, 4), walkPoses.slice(4)], 4, 10)
+renderGrid('vamp-mappa-attack.png', [atkPoses.slice(0, 4), atkPoses.slice(4)], 4, 10)
+renderGrid('vamp-mappa-fx.png', [vampireAttackFxPoses.slice(0, 4), vampireAttackFxPoses.slice(4)], 4, 10)
+renderGrid('vamp-mappa-sheet.png', def.animations.map((a) => a.poses), 3, 6)
 
-// 3. 동작별 GIF89a 출력 (_preview/vampire_*.gif)
+// 3. 동작별 GIF89a 출력 (_preview/vampire-rig/vampire-*.gif)
 for (const anim of def.animations) {
   const frames = anim.poses.map((p) => vampireRig.render(p))
   const buf = encodeGif(frames, frameW, frameH, 3, true, anim.frameMs)
-  const gifPath = path.join(outDir, `vampire_${anim.name}.gif`)
+  const gifPath = path.join(outDir, `vampire-${anim.name}.gif`)
   fs.writeFileSync(gifPath, buf)
   console.log(`Saved ${gifPath}: ${buf.length} bytes (${frames.length}F @ ${anim.frameMs}ms)`)
 }
 
-// 4. _preview/vampire-rig-viewer.html 존재 시 DOM 모의 + 21F/7F 0-diff 패리티 검증
+// 4. _preview/vampire-rig/vampire-rig-viewer.html 존재 시 DOM 모의 + 21F/7F 0-diff 패리티 검증
 const viewerHtmlPath = path.join(outDir, 'vampire-rig-viewer.html')
 if (fs.existsSync(viewerHtmlPath)) {
   const html = fs.readFileSync(viewerHtmlPath, 'utf8')
   const m = html.match(/<script>\s*([\s\S]*?)<\/script>/)
-  if (!m) throw new Error('No <script> block found in _preview/vampire-rig-viewer.html')
+  if (!m) throw new Error('No <script> block found in _preview/vampire-rig/vampire-rig-viewer.html')
   const makeEl = (tag = 'div', id = '') => ({
     tag, id, className: '', innerHTML: '', textContent: '', children: [], dataset: {}, style: {},
     classList: { toggle() {}, add() {}, remove() {} },

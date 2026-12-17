@@ -75,7 +75,7 @@ PATH에 Node가 없는 PC에서는 Node 실행 파일로 직접 실행할 수 �
 
 ## 문서
 
-- 기획서 `docs/game info.txt`, 프로토타입 범위 `docs/prototype-brief.md`
+- 기획서 `docs/game-info.txt`, 프로토타입 범위 `docs/prototype-brief.md`
 - 로그라이트 방향 `docs/roguelite-intent.md`, 설계 `docs/roguelite-design.md`
 - 전투 스프라이트 제작 기준 `docs/sprite-production-standard.md`
 - 작업 지침 `AGENTS.md`

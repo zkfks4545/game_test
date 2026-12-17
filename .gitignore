@@ -1,5 +1,8 @@
-node_modules/
+﻿node_modules/
 dist/
 
 # 프로젝트 스킬 링크 (node scripts/setup-agents.mjs 로 생성, 원본은 .agents/skills)
 .claude/skills
+
+# 원시 픽셀 덤프 (원본 원화는 PNG로 보관, AGENTS.md 폴더 안 정리 규칙)
+*.bin
