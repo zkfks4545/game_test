@@ -1229,11 +1229,17 @@ kbd {
   text-shadow: 0 calc(3 * var(--u)) #902f45, 0 calc(5 * var(--u)) var(--outline);
 }
 .stage-victory .summary {
-  margin: calc(10 * var(--u)) 0 calc(16 * var(--u));
+  margin: calc(10 * var(--u)) 0 0;
   color: var(--ink);
-  text-wrap: balance;
-  word-break: keep-all;
+  font-size: calc(11 * var(--u));
+  white-space: pre-line;
   line-height: 1.5;
+}
+.next-target:empty { display: none; }
+.stage-victory .next-target {
+  margin: calc(7 * var(--u)) 0 calc(10 * var(--u));
+  color: var(--gold);
+  font-size: calc(9 * var(--u));
 }
 .stage-victory dl {
   gap: calc(7 * var(--u));

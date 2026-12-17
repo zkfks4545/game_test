@@ -1,4 +1,5 @@
 // HTML 오버레이 화면 전환 (타이틀 / 전투 / 결과) 및 셀 레이어 플래시 타이틀 인트로·조작
+import type { Region } from '../game/data.ts'
 import titleCelBgUrl from '../assets/title-cel-bg.png'
 import titleCelHumansUrl from '../assets/title-cel-human-formation.png'
 import titleCelMonstersUrl from '../assets/title-cel-monsters-restored.png'
@@ -323,7 +324,16 @@ function bindTitleMenu(onStart: () => void) {
   })
 }
 
+const victoryLines: Partial<Record<Region, string>> = {
+  citadel: '“감히 내 집 앞까지 쳐들어왔겠다?\n좋아, 이번엔 우리가 놀러 가자!”',
+  border: '“국경 넘기 전에 인원 좀 세자.\n슬라임, 자꾸 둘로 갈라지지 마!”',
+  outpost: '“전초기지 접수! 다들 잔 들어!\n…드라큘라, 그거 와인 맞지?”',
+  village: '“슬라임, 그 왕관 어디서 났니?\n…왜 네 게 더 반짝여?”',
+  road: '“왕한테 전갈을 보내라!\n도망갈 땐 왕좌 두고 가라고!”',
+}
+
 export interface ResultInfo {
+  region: Region
   victory: boolean
   timeText: string
   mercsHired: number
@@ -359,8 +369,9 @@ export function showResult(info: ResultInfo) {
   roots.result.querySelector('.summary')!.textContent = info.allCleared
     ? '왕도의 성벽마저 무너졌다. 군단이 인간의 땅을 손에 넣었다.'
     : info.victory
-      ? `인간의 거점이 무너졌다. 다음 목표는 ${info.nextStageName}.`
+      ? victoryLines[info.region] ?? '“얘들아, 오늘은 마음껏 즐겨!”'
       : '군단의 둥지가 함락되었다. 전략을 바꿔 다시 도전하자.'
+  roots.result.querySelector('.next-target')!.textContent = info.nextStageName ? `다음 목표  ▸  ${info.nextStageName}` : ''
   roots.result.querySelector('.stage-line')!.textContent = info.stageText
   roots.result.querySelector('[data-stat="time"]')!.textContent = info.timeText
   roots.result.querySelector('[data-stat="mercs"]')!.textContent = `${info.mercsHired}명`
