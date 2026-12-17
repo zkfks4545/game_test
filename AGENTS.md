@@ -119,7 +119,7 @@ Git 훅은 `--no-verify`로 우회될 수 있으므로 서버 쪽 보호를 함�
   - 유닛 목록을 모으는 `library.ts`, `sprites.ts`: `src/art/` 바로 아래
   - 폴더 안에서도 파일 이름의 유닛 접두어는 유지한다(예: `units/succubus/succubus-rig.ts`).
   - 기존 파일은 진행 중인 art 브랜치가 없을 때 별도 브랜치에서 유닛 단위 커밋으로 옮긴다. 그 전까지 새 유닛만 이 구조로 만든다.
-- 기존 `_preview/` 최상위 파일과 추적 중인 `*.bin`은 정리 전까지 `scripts/check-layout.legacy.json`에 예외로 둔다. 이 목록에 항목을 새로 추가하지 않는다.
+- `_preview/` 최상위 파일과 추적되는 `*.bin`은 `node scripts/check-layout.mjs`가 위반으로 잡는다.
 
 ## 전투 스프라이트 제작
 
