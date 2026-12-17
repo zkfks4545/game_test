@@ -1,0 +1,775 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>전투 시각 이펙트 개편 비교 (Before vs After)</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #130e1c;
+      --panel: #1d162b;
+      --panel-2: #261d38;
+      --line: #44345f;
+      --ink: #fff4e3;
+      --muted: #bfaee0;
+      --gold: #ffd479;
+      --before: #d97c8c;
+      --after: #7ce8b4;
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 18px 22px 44px;
+      background: radial-gradient(ellipse at 50% 0, #2a183b, var(--bg) 52rem);
+      color: var(--ink);
+    }
+    .wrap { width: min(1320px, 100%); margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px 18px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+    .sub { margin: 0; font-size: 13px; color: var(--muted); }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      align-items: center;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+    }
+    .group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .group + .group {
+      padding-left: 12px;
+      border-left: 1px solid var(--line);
+    }
+    .lbl { font-size: 12px; color: var(--muted); margin-right: 2px; }
+    button {
+      font: inherit;
+      font-size: 12.5px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid #584378;
+      background: #2b2040;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: #3b2d56; border-color: #7d62a8; }
+    button[aria-pressed="true"], button.on {
+      background: #ffd479;
+      color: #241226;
+      border-color: #ffe8ad;
+      font-weight: 700;
+    }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    input[type="range"] { accent-color: var(--gold); cursor: pointer; width: 140px; }
+    .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--gold); min-width: 58px; }
+
+    .unit-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      align-items: center;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+    }
+    .tier-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .tier-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #322449;
+      color: #e4ccff;
+      border: 1px solid #564079;
+    }
+
+    .single-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 960px) {
+      .single-grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .card.after { border-color: #4f7b6b; }
+    .card.before { border-color: #6b4254; }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-head h2 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+    .pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .pill.before { background: #4a2335; color: #ffb8c6; border: 1px solid #7d3f59; }
+    .pill.after { background: #1d473a; color: #a7f5cf; border: 1px solid #3c826b; }
+    .pill.base { background: #4a2968; color: #f0cbff; border: 1px solid #8a4fc0; }
+    .canvas-box {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #100b17;
+      border: 1px solid #35284c;
+      border-radius: 8px;
+      padding: 8px;
+      overflow: hidden;
+    }
+    canvas {
+      image-rendering: pixelated;
+      display: block;
+      max-width: 100%;
+      height: auto;
+      border-radius: 4px;
+    }
+    .desc { margin: 0; font-size: 12.5px; color: #d8cbef; line-height: 1.45; }
+
+    .filmstrip-box {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .filmstrip-box h3 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      color: var(--gold);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .film-row {
+      display: grid;
+      grid-template-columns: 76px repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      align-items: center;
+    }
+    .film-row + .film-row { margin-top: 8px; }
+    .film-label { font-size: 12px; font-weight: 700; text-align: right; padding-right: 4px; }
+    .film-cell {
+      background: #100b17;
+      border: 1px solid #35284c;
+      border-radius: 6px;
+      overflow: hidden;
+      position: relative;
+    }
+    .film-cell canvas { width: 100%; }
+
+    .grid-list { display: grid; gap: 14px; }
+    .pair-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .pair-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px 12px;
+      margin-bottom: 10px;
+    }
+    .pair-head h3 { margin: 0; font-size: 14.5px; display: flex; align-items: center; gap: 8px; }
+    .pair-note { font-size: 12px; color: var(--muted); }
+    .pair-views {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 780px) {
+      .pair-views { grid-template-columns: 1fr; }
+    }
+    .mini-wrap { display: flex; flex-direction: column; gap: 4px; }
+    .mini-cap { font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; }
+
+    .tier-section { margin-bottom: 20px; }
+    .tier-title {
+      margin: 0 0 10px;
+      font-size: 14px;
+      color: var(--gold);
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .tier-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+      gap: 12px;
+    }
+    .note-banner {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>전투 시각 이펙트 개편 비교 (Before vs After)</h1>
+      <p class="sub">기존(origin/main)과 개편(fx/combat-visual-effects)의 실제 게임 렌더링 16프레임을 동기 재생으로 비교합니다.</p>
+    </div>
+    <span class="mono" id="statusReadout">로딩 중...</span>
+  </header>
+
+  <div class="toolbar">
+    <div class="group" id="modeGroup">
+      <span class="lbl">보기:</span>
+      <button data-mode="single" aria-pressed="true">1종 크게 비교</button>
+      <button data-mode="grid">10종 한눈에 비교</button>
+      <button data-mode="hierarchy">기준선과 위계 비교</button>
+    </div>
+    <div class="group" id="bgGroup">
+      <span class="lbl">배경:</span>
+      <button data-bg="dark" aria-pressed="true">어두운 배경 (마왕성 인근)</button>
+      <button data-bg="bright">밝은 배경 (성 아래 가도 · 5종)</button>
+    </div>
+    <div class="group" id="speedGroup">
+      <span class="lbl">속도:</span>
+      <button data-speed="1">1×</button>
+      <button data-speed="0.5" aria-pressed="true">0.5×</button>
+      <button data-speed="0.25">0.25×</button>
+    </div>
+    <div class="group">
+      <button id="pauseBtn">일시정지</button>
+      <button id="prevBtn">◀ 이전</button>
+      <button id="nextBtn">다음 ▶</button>
+      <input id="frameRange" type="range" min="0" max="15" step="1" value="0">
+      <span class="mono" id="frameReadout">F01 / 16</span>
+    </div>
+    <div class="group">
+      <button id="zoomBtn" aria-pressed="true">2배 확대</button>
+    </div>
+  </div>
+
+  <div class="unit-bar" id="unitBar"></div>
+  <main id="content"></main>
+</div>
+
+<script>
+const FRAMES = 16;
+const FW = 320;
+const FH = 150;
+
+const UNITS = [
+  {
+    id: 'werecat', name: '웨어캣', tier: '하급 용병', tag: '구버전 발톱 적용', bright: true,
+    spanMs: 600, keyIdx: [2, 4, 6, 9],
+    before: '기존: 리그 궤적이 옅고 피격 자국(`fx-clawMarks`)이 배경에 묻혀 흐리게 보임.',
+    after: '개편: 리그 궤적은 원본 유지, 타격 시 구버전 가고일과 동일한 fx-downClaw + fx-clawMarks 적용.',
+  },
+  {
+    id: 'gargoyle', name: '가고일', tier: '하급 용병', tag: '구버전 유지', bright: true,
+    spanMs: 750, keyIdx: [3, 5, 7, 11],
+    before: '기존: 보라색 정적 이미지(`fx-downClaw`)가 살짝 내려가고 흐린 자국이 찍히다 사라짐.',
+    after: '개편: 구버전 가고일 손톱 이펙트(fx-downClaw + fx-clawMarks) 원본 그대로 유지.',
+  },
+  {
+    id: 'mimic', name: '미믹', tier: '기본 유닛', tag: '과잉 연출 절제', bright: false,
+    spanMs: 600, keyIdx: [3, 5, 7, 10],
+    before: '기존: 기본 탱커인데 거대한 진홍 이빨(`playBiteFx`)과 강한 ADD 발광으로 고급 용병을 덮음.',
+    after: '개편: 기존 붉은 이빨 깨물기 색감은 유지하고, 크기(~32% 축소)와 발광 강도만 기본 탱커 수준으로 절제.',
+  },
+  {
+    id: 'slime', name: '슬라임', tier: '기본 유닛', tag: '고정감 해소 + 동작화', bright: false,
+    spanMs: 600, keyIdx: [3, 5, 8, 12],
+    before: '기존: 물보라 이미지(`fx-splash`) 1장이 제자리에 잠깐 떴다 흐려짐.',
+    after: '개편: 부채꼴 점액 물보라 호 + 중력 포물선으로 튕기는 외곽선 점액 물방울 5개.',
+  },
+  {
+    id: 'goblin', name: '고블린', tier: '기본 유닛', tag: '고정감 해소 + 동작화', bright: false,
+    spanMs: 600, keyIdx: [3, 5, 7, 10],
+    before: '기존: 찌르기 이미지(`fx-thrust`) 1장이 고정된 채로 깜빡이다 사라짐.',
+    after: '개편: 창이 길게 뻗은 뒤 바람 두 줄이 창끝으로 모이고 불티가 앞으로 퍼집니다.',
+  },
+  {
+    id: 'imp', name: '임프', tier: '기본 유닛', tag: '고정감 해소 + 동작화', bright: false,
+    spanMs: 1050, keyIdx: [1, 6, 10, 13],
+    before: '기존: 구형 마력탄과 작은 스파크로 마왕 하위 호환처럼 밋밋하게 보임.',
+    after: '개편: 지팡이 별 섬광 → 꼬리 리본을 단 구버전 크기의 마력탄·아우라 → 구버전 규모 보라-흰 파열.',
+  },
+  {
+    id: 'swordsman', name: '검사', tier: '인간 적', tag: '고정감 해소 + 동작화', bright: true,
+    spanMs: 600, keyIdx: [3, 5, 7, 10],
+    before: '기존: 반달 베기 이미지(`fx-slash`)가 움직임 없이 제자리에 떴다 사라짐.',
+    after: '개편: 기존 살구색과 아이보리색으로 초승달 검기와 불티를 표현했습니다.',
+  },
+  {
+    id: 'shieldbearer', name: '방패병', tier: '인간 적', tag: '고정감 해소 + 동작화', bright: false,
+    spanMs: 600, keyIdx: [3, 5, 8, 12],
+    before: '기존: 흐릿한 반투명 십자(`fx-bash`)가 방패 앞을 덮어 픽셀 톤과 어긋남.',
+    after: '개편: 금빛 충격파 두 겹과 별빛, 파편을 한층 은은하게 낮췄습니다.',
+  },
+  {
+    id: 'archer', name: '궁수', tier: '인간 적', tag: '가시성 대폭 강화', bright: true,
+    spanMs: 1050, keyIdx: [1, 5, 10, 12],
+    before: '기존: 궤적·발사 연출이 없고 착탄도 0.65배 작은 마크(`fx-pierce`)가 35ms 뒤 소멸.',
+    after: '개편: 시위 방출 바람 V선 → 2중 바람 리본 화살 → 피격 섬광 밖으로 돌출되는 관통선과 링.',
+  },
+  {
+    id: 'mage', name: '성직자', tier: '인간 적', tag: '치유 연출 차별화', bright: true,
+    spanMs: 1350, keyIdx: [1, 5, 9, 13],
+    before: '기존: 작은 파란 원과 머리 위 `+` 아이콘 1개가 잠깐 올라가다 사라짐.',
+    after: '개편: 시전 십자 광휘 → 포물선 성광 오브 → 발끝에서 머리 위로 감아 오르는 2중 링과 십자.',
+  },
+];
+
+const BASELINES = [
+  {
+    id: 'vampire', name: '드라큘라', tier: '고급 용병 (기준선·미변경)', tag: '기존 유지',
+    spanMs: 900,
+    note: '기준선: 돌진 잔상 + 펀치 광선 + 흡혈 이빨(미변경). 개편 10종의 상한선 역할을 합니다.',
+  },
+  {
+    id: 'demonQueen', name: '마왕', tier: '고급 용병 (기준선·미변경)', tag: '기존 유지',
+    spanMs: 1200,
+    note: '기준선: 연쇄 번개 확산 4인 타격(미변경). 임프와 체급 차이가 분명히 유지됩니다.',
+  },
+];
+
+const state = {
+  mode: 'single',
+  bg: 'dark',
+  unitId: 'goblin',
+  speed: 0.5,
+  paused: false,
+  zoom: true,
+  frame: 0,
+  holdMs: 0,
+};
+
+const imageCache = new Map();
+let totalToLoad = 0;
+let loadedCount = 0;
+
+function stripPath(id, bg, side) {
+  return `./strips/${id}-${bg}-${side}.png`;
+}
+
+function loadStrip(src) {
+  if (imageCache.has(src)) return imageCache.get(src);
+  totalToLoad++;
+  const entry = { img: new Image(), ready: false, failed: false };
+  entry.img.onload = () => { entry.ready = true; loadedCount++; updateStatus(); drawFrame(); };
+  entry.img.onerror = () => { entry.failed = true; loadedCount++; updateStatus(); };
+  entry.img.src = src;
+  imageCache.set(src, entry);
+  return entry;
+}
+
+function preloadAll() {
+  for (const u of UNITS) {
+    loadStrip(stripPath(u.id, 'dark', 'before'));
+    loadStrip(stripPath(u.id, 'dark', 'after'));
+    if (u.bright) {
+      loadStrip(stripPath(u.id, 'bright', 'before'));
+      loadStrip(stripPath(u.id, 'bright', 'after'));
+    }
+  }
+  for (const b of BASELINES) loadStrip(stripPath(b.id, 'dark', 'after'));
+  updateStatus();
+}
+
+function updateStatus() {
+  const el = document.getElementById('statusReadout');
+  const failed = [...imageCache.values()].filter((e) => e.failed).length;
+  if (failed > 0) el.textContent = `로드 오류 ${failed}건`;
+  else if (loadedCount < totalToLoad) el.textContent = `스트립 로딩 ${loadedCount}/${totalToLoad}`;
+  else el.textContent = `32종 스트립 준비 완료`;
+}
+
+const activeCanvases = [];
+
+function registerCanvas(canvas, src, frameOverride = null) {
+  activeCanvases.push({ canvas, src, frameOverride });
+}
+
+function paintCanvas(item, frameIdx) {
+  const entry = imageCache.get(item.src);
+  if (!entry?.ready) return;
+  const { canvas } = item;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const f = item.frameOverride !== null ? item.frameOverride : frameIdx;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(entry.img, f * FW, 0, FW, FH, 0, 0, canvas.width, canvas.height);
+}
+
+function drawFrame() {
+  for (const item of activeCanvases) paintCanvas(item, state.frame);
+  document.getElementById('frameRange').value = String(state.frame);
+  document.getElementById('frameReadout').textContent = `F${String(state.frame + 1).padStart(2, '0')} / ${FRAMES}`;
+}
+
+function visibleUnits() {
+  return state.bg === 'bright' ? UNITS.filter((u) => u.bright) : UNITS;
+}
+
+function buildUnitBar() {
+  const bar = document.getElementById('unitBar');
+  bar.innerHTML = '';
+  const showBar = state.mode === 'single';
+  bar.style.display = showBar ? 'flex' : 'none';
+  if (!showBar) return;
+
+  const tiers = ['하급 용병', '기본 유닛', '인간 적'];
+  for (const tier of tiers) {
+    const grp = document.createElement('div');
+    grp.className = 'tier-group';
+    const tag = document.createElement('span');
+    tag.className = 'tier-tag';
+    tag.textContent = tier;
+    grp.append(tag);
+    for (const u of UNITS.filter((x) => x.tier === tier)) {
+      const btn = document.createElement('button');
+      btn.textContent = u.name;
+      btn.disabled = state.bg === 'bright' && !u.bright;
+      btn.title = btn.disabled ? '밝은 배경 검수는 주요 5종만 캡처했습니다' : u.tag;
+      btn.setAttribute('aria-pressed', String(state.unitId === u.id));
+      btn.onclick = () => {
+        state.unitId = u.id;
+        state.frame = 0;
+        state.holdMs = 0;
+        buildUnitBar();
+        renderContent();
+      };
+      grp.append(btn);
+    }
+    bar.append(grp);
+  }
+}
+
+function makeCanvas(w, h, cssW) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  if (cssW) c.style.width = `${cssW}px`;
+  return c;
+}
+
+function renderSingle(root) {
+  const u = UNITS.find((x) => x.id === state.unitId) || UNITS[0];
+  const bg = state.bg === 'bright' && u.bright ? 'bright' : 'dark';
+  const dispW = state.zoom ? 600 : 320;
+  const dispH = state.zoom ? 281 : 150;
+
+  const grid = document.createElement('div');
+  grid.className = 'single-grid';
+
+  for (const side of ['before', 'after']) {
+    const isAfter = side === 'after';
+    const card = document.createElement('section');
+    card.className = `card ${side}`;
+    card.innerHTML = `
+      <div class="card-head">
+        <h2>${u.name} · ${isAfter ? '개편 (After)' : '기존 (Before)'}</h2>
+        <span class="pill ${side}">${isAfter ? u.tag : 'origin/main'}</span>
+      </div>
+    `;
+    const box = document.createElement('div');
+    box.className = 'canvas-box';
+    const c = makeCanvas(FW, FH, dispW);
+    c.style.aspectRatio = `${dispW} / ${dispH}`;
+    registerCanvas(c, stripPath(u.id, bg, side));
+    box.append(c);
+    const p = document.createElement('p');
+    p.className = 'desc';
+    p.textContent = isAfter ? u.after : u.before;
+    card.append(box, p);
+    grid.append(card);
+  }
+  root.append(grid);
+
+  // 핵심 4프레임 정지 비교 스트립
+  const film = document.createElement('section');
+  film.className = 'filmstrip-box';
+  film.innerHTML = `<h3><span>핵심 4프레임 정지 비교 (${u.name})</span><span class="lbl">프레임 클릭 시 해당 지점으로 이동</span></h3>`;
+  for (const side of ['before', 'after']) {
+    const row = document.createElement('div');
+    row.className = 'film-row';
+    const lbl = document.createElement('div');
+    lbl.className = 'film-label';
+    lbl.style.color = side === 'after' ? 'var(--after)' : 'var(--before)';
+    lbl.textContent = side === 'after' ? '개편 (After)' : '기존 (Before)';
+    row.append(lbl);
+    for (const fi of u.keyIdx) {
+      const cell = document.createElement('div');
+      cell.className = 'film-cell';
+      cell.style.cursor = 'pointer';
+      cell.title = `F${fi + 1} 프레임으로 이동`;
+      const c = makeCanvas(FW, FH);
+      registerCanvas(c, stripPath(u.id, bg, side), fi);
+      cell.onclick = () => {
+        state.paused = true;
+        state.frame = fi;
+        document.getElementById('pauseBtn').textContent = '재생';
+        drawFrame();
+      };
+      cell.append(c);
+      row.append(cell);
+    }
+    film.append(row);
+  }
+  root.append(film);
+}
+
+function renderGrid(root) {
+  if (state.bg === 'bright') {
+    const banner = document.createElement('div');
+    banner.className = 'note-banner';
+    banner.textContent = '밝은 배경(성 아래 가도) 대비 검수는 배경에 묻히기 쉬운 핵심 5종(웨어캣·가고일·궁수·검사·성직자)에 대해 제공합니다.';
+    root.append(banner);
+  }
+  const list = document.createElement('div');
+  list.className = 'grid-list';
+  const dispW = state.zoom ? 560 : 320;
+  for (const u of visibleUnits()) {
+    const card = document.createElement('section');
+    card.className = 'pair-card';
+    card.innerHTML = `
+      <div class="pair-head">
+        <h3>${u.name} <span class="tier-tag">${u.tier}</span> <span class="pill after">${u.tag}</span></h3>
+        <span class="pair-note">${u.after}</span>
+      </div>
+    `;
+    const views = document.createElement('div');
+    views.className = 'pair-views';
+    for (const side of ['before', 'after']) {
+      const wrap = document.createElement('div');
+      wrap.className = 'mini-wrap';
+      wrap.innerHTML = `<div class="mini-cap"><span>${side === 'after' ? '개편 (After)' : '기존 (Before)'}</span><span>${side === 'after' ? '개선' : 'origin/main'}</span></div>`;
+      const box = document.createElement('div');
+      box.className = 'canvas-box';
+      const c = makeCanvas(FW, FH, dispW);
+      registerCanvas(c, stripPath(u.id, state.bg, side));
+      box.append(c);
+      wrap.append(box);
+      views.append(wrap);
+    }
+    card.append(views);
+    list.append(card);
+  }
+  root.append(list);
+}
+
+function renderHierarchy(root) {
+  const banner = document.createElement('div');
+  banner.className = 'note-banner';
+  banner.textContent = '시각적 위계 검증 (어두운 배경 기준): 고급 용병 4종(기준선) > 하급 용병 2종(선명화+동작화) > 기본 유닛·인간 적 8종(미믹 절제 포함).';
+  root.append(banner);
+
+  const dispW = state.zoom ? 420 : 320;
+  const sections = [
+    {
+      title: '1단계 · 고급 용병 기준선 (미변경 — 드라큘라 · 마왕 대표, 서큐버스 · 마녀 유지)',
+      items: BASELINES.map((b) => ({ id: b.id, name: b.name, tag: b.tag, note: b.note, pillClass: 'base' })),
+    },
+    {
+      title: '2단계 · 하급 용병 (개편 후 — 웨어캣 · 가고일)',
+      items: UNITS.filter((u) => u.tier === '하급 용병').map((u) => ({ id: u.id, name: u.name, tag: u.tag, note: u.after, pillClass: 'after' })),
+    },
+    {
+      title: '3단계 · 기본 유닛 및 인간 적 (개편 후 — 미믹 절제 포함)',
+      items: UNITS.filter((u) => u.tier !== '하급 용병').map((u) => ({ id: u.id, name: u.name, tag: u.tag, note: u.after, pillClass: 'after' })),
+    },
+  ];
+
+  for (const sec of sections) {
+    const wrap = document.createElement('section');
+    wrap.className = 'tier-section';
+    wrap.innerHTML = `<h3 class="tier-title">${sec.title}</h3>`;
+    const grid = document.createElement('div');
+    grid.className = 'tier-grid';
+    for (const item of sec.items) {
+      const card = document.createElement('div');
+      card.className = 'card after';
+      card.innerHTML = `
+        <div class="card-head">
+          <h2>${item.name}</h2>
+          <span class="pill ${item.pillClass}">${item.tag}</span>
+        </div>
+      `;
+      const box = document.createElement('div');
+      box.className = 'canvas-box';
+      const c = makeCanvas(FW, FH, dispW);
+      registerCanvas(c, stripPath(item.id, 'dark', 'after'));
+      box.append(c);
+      const p = document.createElement('p');
+      p.className = 'desc';
+      p.textContent = item.note;
+      card.append(box, p);
+      grid.append(card);
+    }
+    wrap.append(grid);
+    root.append(wrap);
+  }
+}
+
+function renderContent() {
+  activeCanvases.length = 0;
+  const root = document.getElementById('content');
+  root.innerHTML = '';
+  if (state.mode === 'single') renderSingle(root);
+  else if (state.mode === 'grid') renderGrid(root);
+  else renderHierarchy(root);
+  drawFrame();
+}
+
+function wireControls() {
+  document.querySelectorAll('#modeGroup button').forEach((btn) => {
+    btn.onclick = () => {
+      state.mode = btn.dataset.mode;
+      document.querySelectorAll('#modeGroup button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      if (state.mode === 'hierarchy' && state.bg === 'bright') {
+        state.bg = 'dark';
+        document.querySelectorAll('#bgGroup button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.bg === 'dark')));
+      }
+      buildUnitBar();
+      renderContent();
+    };
+  });
+
+  document.querySelectorAll('#bgGroup button').forEach((btn) => {
+    btn.onclick = () => {
+      state.bg = btn.dataset.bg;
+      document.querySelectorAll('#bgGroup button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      if (state.bg === 'bright') {
+        if (state.mode === 'hierarchy') {
+          state.mode = 'single';
+          document.querySelectorAll('#modeGroup button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === 'single')));
+        }
+        const cur = UNITS.find((u) => u.id === state.unitId);
+        if (!cur?.bright) state.unitId = 'werecat';
+      }
+      buildUnitBar();
+      renderContent();
+    };
+  });
+
+  document.querySelectorAll('#speedGroup button').forEach((btn) => {
+    btn.onclick = () => {
+      state.speed = Number(btn.dataset.speed);
+      document.querySelectorAll('#speedGroup button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+    };
+  });
+
+  const pauseBtn = document.getElementById('pauseBtn');
+  pauseBtn.onclick = () => {
+    state.paused = !state.paused;
+    pauseBtn.textContent = state.paused ? '재생' : '일시정지';
+  };
+
+  document.getElementById('prevBtn').onclick = () => {
+    state.paused = true;
+    pauseBtn.textContent = '재생';
+    state.frame = (state.frame - 1 + FRAMES) % FRAMES;
+    drawFrame();
+  };
+
+  document.getElementById('nextBtn').onclick = () => {
+    state.paused = true;
+    pauseBtn.textContent = '재생';
+    state.frame = (state.frame + 1) % FRAMES;
+    drawFrame();
+  };
+
+  document.getElementById('frameRange').oninput = (e) => {
+    state.paused = true;
+    pauseBtn.textContent = '재생';
+    state.frame = Number(e.target.value);
+    drawFrame();
+  };
+
+  const zoomBtn = document.getElementById('zoomBtn');
+  zoomBtn.onclick = () => {
+    state.zoom = !state.zoom;
+    zoomBtn.setAttribute('aria-pressed', String(state.zoom));
+    zoomBtn.textContent = state.zoom ? '2배 확대' : '1배 실전투 배율';
+    renderContent();
+  };
+}
+
+let lastTick = performance.now();
+let acc = 0;
+
+function tick(now) {
+  const dt = Math.min(80, now - lastTick);
+  lastTick = now;
+  if (!state.paused) {
+    const cur = UNITS.find((u) => u.id === state.unitId) || UNITS[0];
+    const span = state.mode === 'single' ? cur.spanMs : 750;
+    const stepMs = (span / 2) / (FRAMES - 1) / state.speed;
+    if (state.holdMs > 0) {
+      state.holdMs -= dt;
+    } else {
+      acc += dt;
+      while (acc >= stepMs) {
+        acc -= stepMs;
+        if (state.frame >= FRAMES - 1) {
+          state.frame = 0;
+          state.holdMs = 260 / state.speed;
+          acc = 0;
+          break;
+        } else {
+          state.frame++;
+          if (state.frame === FRAMES - 1) {
+            state.holdMs = 360 / state.speed;
+            acc = 0;
+            break;
+          }
+        }
+      }
+      drawFrame();
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
+preloadAll();
+wireControls();
+buildUnitBar();
+renderContent();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

@@ -7,7 +7,7 @@
 
 - 오타 수정, 단순 조회, 지시가 명확한 소규모 작업은 질문 없이 바로 수행한다.
 - 요청에 상위 목표(Why), 대상(Who), 완료 기준(Success), 제약 조건(Constraint) 중 하나라도 빠져 있어서 방향이 달라질 수 있다면, 계획·코드 작성 전에 `interview-me` 스킬로 먼저 확인한다.
-- 인터뷰로 의도가 확정되면 목표(Why), 핵심 스펙, 하지 않을 것(Out of scope)을 루트의 `SPEC.md`로 저장하고, 새 세션에서 구현할 수 있도록 그 자리에서 턴을 멈춘다.
+- 인터뷰로 의도가 확정되면 목표(Why), 핵심 스펙, 하지 않을 것(Out of scope)을 `docs/specs/<작업명>.md`(영문 kebab-case, 작업 하나에 파일 하나)로 저장하고, 새 세션에서 구현할 수 있도록 그 자리에서 턴을 멈춘다. 다른 작업의 명세 파일은 고치지 않는다. 여러 브랜치가 한 파일을 함께 고치면 병합 때마다 충돌하므로, 루트에 공용 `SPEC.md`를 두지 않는다.
 - 스킬 자체의 지침보다 이 파일의 협업·안전 규칙이 우선한다.
 
 ## Git 협업 규칙
@@ -26,7 +26,7 @@
 ### 작업 중
 
 - `main` 브랜치에서 직접 작업·커밋하지 않는다.
-- 브랜치 하나는 독립된 목적 하나만 가진다. 같은 브랜치를 여러 에이전트가 동시에 고치지 않는다.
+- 브랜치(PR)는 작업 흐름 하나 단위로 만든다. 같은 흐름의 연속 작업은 한 브랜치에 카테고리별 커밋으로 쌓고, 다른 에이전트의 작업이나 끝나는 시점이 다른 작업만 브랜치를 나눈다. 같은 브랜치를 여러 에이전트가 동시에 고치지 않는다.
 - 작업 범위를 벗어나는 리팩터링, 파일 이동, 기능 수정은 하지 않는다. 필요하면 먼저 사용자에게 묻는다.
 - 파일을 옮기거나 지울 때는 그 파일을 가리키는 참조와 의존성을 먼저 확인한다.
 - 커밋은 변경 목적별로 나눈다(아래 "커밋 방침").
@@ -58,7 +58,7 @@ Git 훅은 `--no-verify`로 우회될 수 있으므로 서버 쪽 보호를 함�
 
 - PR을 거쳐야만 `main`에 병합된다. 직접 push는 서버에서 거부된다.
 - 승인 수는 0이다. 협업자가 저장소 소유자 한 명뿐이고 GitHub는 자기 PR을 스스로 승인할 수 없어서, 승인을 요구하면 모든 PR이 병합 불가가 된다. 협업자가 늘면 승인 1명으로 올린다.
-- CI 검사 `check`(`.github/workflows/ci.yml`)가 통과해야 하고, 브랜치에 최신 `main`이 반영돼 있어야 한다.
+- CI 검사 `check`(`.github/workflows/ci.yml`)가 통과해야 한다. 브랜치에 최신 `main`을 반영하라는 요구(strict)는 2026-12-17에 껐다. PR마다 "Update branch"를 반복하는 부담을 없애려는 것이다. 충돌이 있으면 GitHub가 여전히 병합을 막고, 병합 뒤 깨짐은 `main` push 때 도는 CI로 확인한다.
 - 해결되지 않은 리뷰 대화가 있으면 병합되지 않는다. 새 push가 오면 이전 승인은 무효가 된다.
 - 병합 방식은 merge commit만 허용한다(카테고리별 커밋 기록 보존).
 - `main`의 force push와 삭제를 막는다.
@@ -89,13 +89,13 @@ Git 훅은 `--no-verify`로 우회될 수 있으므로 서버 쪽 보호를 함�
 
 ## 파일 정리 규칙
 
-- 루트에는 실행·설정에 필요한 파일과 에이전트 지침만 둔다: `index.html`, `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, `.gitignore`, `.gitattributes`, `README.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `SPEC.md`.
+- 루트에는 실행·설정에 필요한 파일과 에이전트 지침만 둔다: `index.html`, `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, `.gitignore`, `.gitattributes`, `README.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`.
 - 작업용 파일은 프로젝트 안의 정해진 폴더에 둔다. 프로젝트 밖으로 내보내지 않는다.
   - `src/`: 게임 코드와 에셋
   - `tools/`: 개발 서버에서 여는 작업 도구 페이지 (예: `tools/rig.html` → `http://localhost:5173/tools/rig.html`)
   - `scripts/`: 명령줄에서 실행하는 도구 스크립트
   - `_preview/`: 검수용 미리보기 이미지·페이지
-  - `docs/`: 기획서, 메모, 작업 이력, intent 문서
+  - `docs/`: 기획서, 메모, 작업 이력, intent 문서. 작업 명세는 `docs/specs/<작업명>.md`
   - `.agents/skills/`: 에이전트 공용 스킬, `.github/`: CI, `.githooks/`: Git 훅
   - 테스트·검사: 별도 테스트 폴더 없이 `scripts/`의 검사 스크립트(`sim-check.ts`, `verify-*.mjs`, `check-*.mjs`)를 쓰는 기존 방식을 따른다.
 - 이 기준을 맞추려고 기존 구조를 무조건 바꾸지 않는다. 같은 목적의 문서나 스크립트를 새로 만들지 말고 있는 것을 고친다.
@@ -103,6 +103,23 @@ Git 훅은 `--no-verify`로 우회될 수 있으므로 서버 쪽 보호를 함�
 - 새 파일을 루트에 두고 싶으면 먼저 위 목록에 넣을지 사용자에게 묻는다. 판단 기준은 "게임 실행에 필요한가, 작업용인가"다.
 - 파일을 옮기면 그 파일을 가리키는 경로(문서 링크, 스크립트, 설정)도 함께 고친다.
 - 작업을 마치기 전에 `node scripts/check-layout.mjs`로 규칙을 검사한다. 허용 목록을 바꾸면 이 스크립트도 함께 고친다.
+
+### 폴더 안 정리 규칙
+
+- `_preview/` 최상위에는 파일을 두지 않는다. 미리보기는 `_preview/<대상>-<작업>/`(예: `succubus-rig/`, `mimic-motion/`, `card-art/`) 폴더에 넣는다.
+- 미리보기를 만드는 스크립트는 `_preview/`에 두지 않고 `scripts/`에 둔다(유닛 전용은 `scripts/sprite/<유닛>/`). `_preview/`에는 결과물만 둔다.
+- 스프라이트의 원본 원화(시안)는 무손실 PNG로 `_preview/<유닛>-rig/source/`에 보관한다. 원시 픽셀 덤프(`*.bin`)는 Git에 올리지 않는다(`.gitignore`가 막는다). 덤프로만 남은 원화는 PNG로 변환해 보관한다.
+- 새 파일·폴더 이름은 영문 kebab-case로 쓴다(공백·한글·`_` 섞기 금지). 이미 import로 참조되는 `src/` 파일 이름은 정리 작업 때만 바꾼다.
+- `src/assets/`에는 게임이 실제로 불러오는 에셋만 둔다. 참고용 원화·컨셉은 `docs/images/`에 둔다.
+- `src/art/`와 `src/assets/`는 유닛 단위로 나눈다.
+  - 유닛 코드(`-source`, `-rig`, `-partmap`, `-attack-source` 등): `src/art/units/<유닛>/`
+  - 유닛 에셋: `src/assets/units/<유닛>/`
+  - 여러 유닛이 쓰는 엔진 코드(`pixel.ts`, `rig.ts`, `regions.ts`): `src/art/core/`
+  - 유닛이 아닌 그림(타이틀, 기지, 스펠 초상화): `src/art/scene/`
+  - 유닛 목록을 모으는 `library.ts`, `sprites.ts`: `src/art/` 바로 아래
+  - 폴더 안에서도 파일 이름의 유닛 접두어는 유지한다(예: `units/succubus/succubus-rig.ts`).
+  - 기존 파일은 진행 중인 art 브랜치가 없을 때 별도 브랜치에서 유닛 단위 커밋으로 옮긴다. 그 전까지 새 유닛만 이 구조로 만든다.
+- `_preview/` 최상위 파일과 추적되는 `*.bin`은 `node scripts/check-layout.mjs`가 위반으로 잡는다.
 
 ## 전투 스프라이트 제작
 

@@ -1,5 +1,6 @@
 // 프로젝트 정리 규칙 검사 (AGENTS.md "파일 정리 규칙").
 // 실행: node scripts/check-layout.mjs
+import { execSync } from 'node:child_process'
 import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -9,7 +10,8 @@ const problems = []
 // 1. 루트에는 허용된 파일·폴더만 둔다.
 const allowedFiles = new Set([
   'index.html', 'package.json', 'pnpm-lock.yaml', 'tsconfig.json', '.gitignore', '.gitattributes',
-  'README.md', 'AGENTS.md', 'CLAUDE.md', 'GEMINI.md', 'SPEC.md',
+  'README.md', 'AGENTS.md', 'CLAUDE.md', 'GEMINI.md',
+  '.git', // git worktree 에서는 .git 이 폴더가 아니라 파일이다
 ])
 const allowedDirs = new Set([
   '.git', '.github', '.githooks', '.agents', '.claude', '.specify', 'node_modules', 'dist',
@@ -29,9 +31,27 @@ else if (realpathSync(claude) !== realpathSync(shared)) problems.push('.claude/s
 else if (!lstatSync(claude).isSymbolicLink()) problems.push('.claude/skills 가 링크가 아님')
 
 // 3. 옮긴 작업용 파일이 정해진 폴더에 있다.
-for (const p of ['tools/rig.html', 'tools/sprite-pipeline.html', 'docs/game info.txt', 'docs/HANDOFF_CHANGELOG.md']) {
+for (const p of ['tools/rig.html', 'tools/sprite-pipeline.html', 'docs/game-info.txt', 'docs/HANDOFF_CHANGELOG.md']) {
   if (!existsSync(join(root, p))) problems.push(`없음: ${p}`)
 }
+
+// 4. 폴더 안 정리 규칙.
+// 4-1. _preview 최상위에는 파일을 두지 않는다.
+const previewDir = join(root, '_preview')
+if (existsSync(previewDir)) {
+  for (const entry of readdirSync(previewDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) problems.push(`_preview 최상위에 파일을 두지 않는다 (_preview/<대상>-<작업>/ 폴더로): _preview/${entry.name}`)
+  }
+}
+
+// 4-2. *.bin 같은 원시 덤프는 Git에 올리지 않는다 (원본 원화는 PNG로 보관).
+let tracked = null
+try {
+  tracked = execSync('git -c core.quotepath=off ls-files -z', { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean)
+} catch {
+  console.warn('! git ls-files 를 실행하지 못해 *.bin 추적 검사를 건너뜁니다')
+}
+for (const f of (tracked ?? []).filter((f) => f.endsWith('.bin'))) problems.push(`*.bin 원시 덤프를 Git에 올리지 않는다: ${f}`)
 
 if (problems.length) {
   console.error('정리 규칙 위반:\n- ' + problems.join('\n- '))

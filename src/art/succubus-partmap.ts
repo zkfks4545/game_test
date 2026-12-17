@@ -1,4 +1,4 @@
-// 서큐버스 도트 단위 파트맵 (원화 도트 하나 = 글자 하나, '.' = 투명). _preview/segment_succubus.mjs 가 만든다.
+// 서큐버스 도트 단위 파트맵 (원화 도트 하나 = 글자 하나, '.' = 투명). scripts/sprite/succubus/segment-succubus.mjs 가 만든다.
 // 대기: H=hairBack w=wing t=tail b=thighBack S=shinBack s=shinFront f=thighFront B=body a=armBack h=head u=upperArm F=forearm
 // 걷기: H=hairBack w=wing t=tail a=armBack b=thighBack S=shinBack s=shinFront f=thighFront B=body h=head F=armFront
 // 키스: W=wingBack H=hairBack t=tail b=legBack f=legFront B=body a=armBack h=head w=wingFront F=armFront
