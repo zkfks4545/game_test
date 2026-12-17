@@ -1136,3 +1136,84 @@ kbd {
 .result-box button.primary { background: var(--wine); box-shadow: inset 0 0 0 var(--u) #e8a0b8, 0 var(--u) 0 var(--outline); }
 .result-box button:focus-visible { outline: var(--u) solid var(--gold); outline-offset: var(--u); }
 .slot[data-mode="locked"] .cost { visibility: hidden; }
+
+/* 거점 점령 화면은 640×360 중 왼쪽 정사각형을 원화에 할당한다. */
+.stage-victory-art { display: none; }
+#result-ui.stage-victory {
+  grid-template-columns: calc(360 * var(--u)) 1fr;
+  background: var(--night);
+  font-size: calc(10 * var(--u));
+}
+.stage-victory .stage-victory-art {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.stage-victory .result-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0 calc(22 * var(--u));
+  border: 0;
+  border-left: calc(2 * var(--u)) solid var(--gold);
+  background: radial-gradient(ellipse at 50% 0%, #57234e, transparent 65%), var(--panel);
+  box-shadow: inset 0 0 0 calc(4 * var(--u)) var(--panel), inset 0 0 0 calc(5 * var(--u)) var(--brass);
+}
+.stage-victory .stage-line {
+  order: -1;
+  margin: 0 0 calc(5 * var(--u));
+  font-size: inherit;
+  color: #ffe0af;
+}
+.stage-victory .stage-line::before,
+.stage-victory .stage-line::after {
+  content: '◆';
+  margin: 0 1em;
+  color: var(--gold);
+  font-size: .7em;
+  vertical-align: middle;
+}
+.stage-victory h2 {
+  font-size: calc(38 * var(--u));
+  text-shadow: 0 calc(3 * var(--u)) #902f45, 0 calc(5 * var(--u)) var(--outline);
+}
+.stage-victory .summary {
+  margin: calc(10 * var(--u)) 0 calc(16 * var(--u));
+  color: var(--ink);
+  text-wrap: balance;
+  word-break: keep-all;
+  line-height: 1.5;
+}
+.stage-victory dl {
+  gap: calc(7 * var(--u));
+  margin-bottom: calc(18 * var(--u));
+  padding: calc(12 * var(--u)) calc(10 * var(--u));
+  border-block: var(--u) solid var(--brass);
+  background: #140a1c66;
+}
+.stage-victory dd { color: #ffe0af; }
+.stage-victory .buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.stage-victory button { padding: calc(6 * var(--u)) 0; }
+.stage-victory button.primary {
+  grid-column: 1 / -1;
+  font-size: calc(12 * var(--u));
+  background: var(--wine-light);
+  box-shadow: inset 0 0 0 var(--u) var(--gold), 0 calc(2 * var(--u)) 0 var(--outline);
+}
+.stage-victory button:hover { filter: brightness(1.25); }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduced-motion="true"]) .stage-victory h2 {
+    animation: victory-stamp 350ms ease-out;
+  }
+}
+@keyframes victory-stamp {
+  from { transform: scale(1.35); opacity: 0; }
+  65% { transform: scale(.95); opacity: 1; }
+  to { transform: scale(1); }
+}

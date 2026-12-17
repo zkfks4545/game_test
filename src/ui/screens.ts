@@ -354,6 +354,7 @@ export function showResult(info: ResultInfo) {
 
   roots.result.hidden = false
   roots.result.dataset.outcome = info.victory ? 'victory' : 'defeat'
+  roots.result.classList.toggle('stage-victory', info.victory && !info.allCleared)
   roots.result.querySelector('h2')!.textContent = info.allCleared ? '전체 클리어!' : info.victory ? '승리!' : '패배…'
   roots.result.querySelector('.summary')!.textContent = info.allCleared
     ? '왕도의 성벽마저 무너졌다. 군단이 인간의 땅을 손에 넣었다.'
