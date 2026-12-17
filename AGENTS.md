@@ -7,7 +7,7 @@
 
 - 오타 수정, 단순 조회, 지시가 명확한 소규모 작업은 질문 없이 바로 수행한다.
 - 요청에 상위 목표(Why), 대상(Who), 완료 기준(Success), 제약 조건(Constraint) 중 하나라도 빠져 있어서 방향이 달라질 수 있다면, 계획·코드 작성 전에 `interview-me` 스킬로 먼저 확인한다.
-- 인터뷰로 의도가 확정되면 목표(Why), 핵심 스펙, 하지 않을 것(Out of scope)을 루트의 `SPEC.md`로 저장하고, 새 세션에서 구현할 수 있도록 그 자리에서 턴을 멈춘다.
+- 인터뷰로 의도가 확정되면 목표(Why), 핵심 스펙, 하지 않을 것(Out of scope)을 `docs/specs/<작업명>.md`(영문 kebab-case, 작업 하나에 파일 하나)로 저장하고, 새 세션에서 구현할 수 있도록 그 자리에서 턴을 멈춘다. 다른 작업의 명세 파일은 고치지 않는다. 여러 브랜치가 한 파일을 함께 고치면 병합 때마다 충돌하므로, 루트에 공용 `SPEC.md`를 두지 않는다.
 - 스킬 자체의 지침보다 이 파일의 협업·안전 규칙이 우선한다.
 
 ## Git 협업 규칙
@@ -89,13 +89,13 @@ Git 훅은 `--no-verify`로 우회될 수 있으므로 서버 쪽 보호를 함�
 
 ## 파일 정리 규칙
 
-- 루트에는 실행·설정에 필요한 파일과 에이전트 지침만 둔다: `index.html`, `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, `.gitignore`, `.gitattributes`, `README.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `SPEC.md`.
+- 루트에는 실행·설정에 필요한 파일과 에이전트 지침만 둔다: `index.html`, `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, `.gitignore`, `.gitattributes`, `README.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`.
 - 작업용 파일은 프로젝트 안의 정해진 폴더에 둔다. 프로젝트 밖으로 내보내지 않는다.
   - `src/`: 게임 코드와 에셋
   - `tools/`: 개발 서버에서 여는 작업 도구 페이지 (예: `tools/rig.html` → `http://localhost:5173/tools/rig.html`)
   - `scripts/`: 명령줄에서 실행하는 도구 스크립트
   - `_preview/`: 검수용 미리보기 이미지·페이지
-  - `docs/`: 기획서, 메모, 작업 이력, intent 문서
+  - `docs/`: 기획서, 메모, 작업 이력, intent 문서. 작업 명세는 `docs/specs/<작업명>.md`
   - `.agents/skills/`: 에이전트 공용 스킬, `.github/`: CI, `.githooks/`: Git 훅
   - 테스트·검사: 별도 테스트 폴더 없이 `scripts/`의 검사 스크립트(`sim-check.ts`, `verify-*.mjs`, `check-*.mjs`)를 쓰는 기존 방식을 따른다.
 - 이 기준을 맞추려고 기존 구조를 무조건 바꾸지 않는다. 같은 목적의 문서나 스크립트를 새로 만들지 말고 있는 것을 고친다.
