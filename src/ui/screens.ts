@@ -324,31 +324,38 @@ function bindTitleMenu(onStart: () => void) {
   })
 }
 
+// 일반 승리 대사: 앞 문장은 진중한 대사와 잡담 중 무작위, 뒤 문장은 늘 "다음 목표는 ○○다!"
 const victoryBanter = [
-  '“감히 내 집 앞까지 쳐들어왔겠다?\n좋아, 이번엔 우리가 놀러 가자!”',
-  '“국경 넘기 전에 인원 좀 세자.\n슬라임, 자꾸 둘로 갈라지지 마!”',
-  '“전초기지 접수! 다들 잔 들어!\n…드라큘라, 그거 와인 맞지?”',
-  '“슬라임, 그 왕관 어디서 났니?\n…왜 네 게 더 반짝여?”',
-  '“왕한테 전갈을 보내라!\n도망갈 땐 왕좌 두고 가라고!”',
+  '감히 내 집 앞까지 쳐들어왔겠다?\n좋아, 이번엔 우리가 놀러 가자!',
+  '국경 넘기 전에 인원 좀 세자.\n슬라임, 자꾸 둘로 갈라지지 마!',
+  '전초기지 접수! 다들 잔 들어!\n…드라큘라, 그거 와인 맞지?',
+  '슬라임, 그 왕관 어디서 났니?\n…왜 네 게 더 반짝여?',
+  '왕한테 전갈을 보내라!\n도망갈 땐 왕좌 두고 가라고!',
 ]
 
+// 지역별 진중한 대사 (그 지역을 이겼을 때만 후보에 들어간다)
 const victoryOrders: Partial<Record<Region, string>> = {
   citadel: '내 성을 노린 대가는 톡톡히 치렀겠지?',
-  border: '국경을 넘었다! 내 깃발을 더 높이 들어라!',
+  border: '국경을 넘었다.\n내 깃발을 더 높이 들어라!',
   outpost: '저 망루에 내 깃발이 제법 어울리는군.',
-  village: '성문까지 날 호위할 영광을 주마!',
-  road: '보이느냐? 저게 곧 내 성이 될 왕궁이다!',
+  village: '성문까지 날 호위할 영광을 주마.',
+  road: '보이느냐?\n저것이 곧 내 성이 될 왕궁이다.',
 }
 
+// 어느 지역에서나 나오는 진중한 대사
+const victorySolemn = [
+  '인간의 거점이 또 하나 무너졌다.\n이 땅은 이제 우리의 것이다.',
+  '쓰러진 동료들의 몫까지 짊어지고 간다.\n멈추지 마라, 나의 군단이여.',
+]
+
 function victoryMessage(region: Region, next: string) {
-  // 진군 명령 한 개와 잡담 다섯 개를 같은 확률로 뽑는다.
-  const roll = Math.floor(Math.random() * (victoryBanter.length + 1))
-  if (roll < victoryBanter.length) {
-    return { summary: victoryBanter[roll], target: `다음 목표  ▸  ${next}` }
-  }
-  const order = victoryOrders[region] ?? '나의 군단이여, 이 기세로 진군하라!'
+  // 진중한 대사와 잡담을 반반 확률로 고른 뒤 그 안에서 하나를 뽑는다.
+  const roll = Math.random() * 2
+  const solemn = [victoryOrders[region] ?? '나의 군단이여, 이 기세로 진군하라!', ...victorySolemn]
+  const pool = roll < 1 ? solemn : victoryBanter
+  const line = pool[Math.min(pool.length - 1, Math.floor((roll % 1) * pool.length))]
   const hasBatchim = (next.charCodeAt(next.length - 1) - 0xac00) % 28 !== 0
-  return { summary: `“${order}\n다음 목표는 ${next}${hasBatchim ? '이다' : '다'}!”`, target: '' }
+  return { summary: `“${line}”`, target: `다음 목표는 ${next}${hasBatchim ? '이다' : '다'}!` }
 }
 
 export interface ResultInfo {

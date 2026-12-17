@@ -1236,11 +1236,11 @@ kbd {
   line-height: 1.5;
 }
 .next-target:empty { display: none; }
-.stage-victory .summary:has(+ .next-target:empty) { margin-bottom: calc(14 * var(--u)); }
 .stage-victory .next-target {
-  margin: calc(7 * var(--u)) 0 calc(10 * var(--u));
+  margin: calc(6 * var(--u)) 0 calc(12 * var(--u));
   color: var(--gold);
-  font-size: calc(9 * var(--u));
+  font-size: calc(11 * var(--u));
+  font-weight: 700;
 }
 .stage-victory dl {
   gap: calc(7 * var(--u));
