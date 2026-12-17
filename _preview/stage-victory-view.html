@@ -120,7 +120,7 @@ function render(i,roll){
 }
 const errors=[]
 const texts=new Set()
-// roll 0~23: 진중한 대사(지역 1 + 공통 8), 24~47: 잡담 12종
+// roll 0~23: 승전 대사(지역 1 + 공통 7), 24~47: 잡담 12종
 for(let j=0;j<5;j++)for(let k=0;k<48;k++){
  render(j,k)
  const summary=document.querySelector('.summary')
