@@ -242,6 +242,7 @@ export class BattleScene extends Phaser.Scene {
         timeText: formatTime(this.battle.elapsedMs),
         mercsHired: this.battle.stats.mercsHired,
         killed: this.battle.stats.killed,
+        region: this.battle.stage.region,
         stageText: `${this.stageIndex + 1}/${stages.length} ${this.battle.stage.name} · ${this.battle.stage.difficulty}`,
         nextStageName: hasNext ? stages[this.stageIndex + 1].name : undefined,
         allCleared: victory && !hasNext,

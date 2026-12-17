@@ -1,4 +1,5 @@
 // HTML 오버레이 화면 전환 (타이틀 / 전투 / 결과) 및 셀 레이어 플래시 타이틀 인트로·조작
+import type { Region } from '../game/data.ts'
 import titleCelBgUrl from '../assets/title-cel-bg.png'
 import titleCelHumansUrl from '../assets/title-cel-human-formation.png'
 import titleCelMonstersUrl from '../assets/title-cel-monsters-restored.png'
@@ -323,7 +324,61 @@ function bindTitleMenu(onStart: () => void) {
   })
 }
 
+// 일반 승리 대사: 앞 문장은 승전 대사와 잡담 중 무작위, 뒤 문장은 늘 "다음 목표는 ○○다!"
+// 어느 지역에서나 나오는 잡담
+const victoryBanter = [
+  '국경 넘기 전에 인원 좀 세자.\n슬라임, 자꾸 둘로 갈라지지 마!',
+  '여기도 접수! 다들 잔 들어!\n…드라큘라, 그거 와인 맞지?',
+  '슬라임, 그 왕관 어디서 났니?\n…왜 네 게 더 반짝여?',
+  '왕한테 전갈을 보내라!\n도망갈 땐 왕좌 두고 가라고!',
+  '고블린, 전리품은 나중에 나눈다.\n주머니에 넣은 거 다 보인다?',
+  '미믹, 보물상자 흉내는 그만 내.\n아까 우리 편도 깨물었잖아!',
+  '임프들아, 불꽃놀이는 적한테만!\n내 망토 끝이 또 그을렸어!',
+  '웨어캣, 승리 기념 낮잠은 좋은데\n왜 하필 내 왕좌 위야?',
+  '서큐버스, 포로들한테 윙크 금지!\n다들 집에 안 간다잖아!',
+  '마녀야, 그 수상한 냄비는 뭐니?\n…아, 오늘 저녁 메뉴라고?',
+  '가고일, 이제 움직여도 돼.\n전투 끝났어. 석상 놀이 끝!',
+]
+
+// 그 지역을 이겼을 때만 후보에 더해지는 잡담 (반격을 막 시작한 마왕성 인근 등)
+const victoryBanterByRegion: Partial<Record<Region, string[]>> = {
+  citadel: ['감히 내 집 앞까지 쳐들어왔겠다?\n좋아, 이번엔 우리가 놀러 가자!'],
+}
+
+// 지역별 승전 대사 (그 지역을 이겼을 때만 후보에 들어간다)
+const victoryOrders: Partial<Record<Region, string>> = {
+  citadel: '내 성을 노린 대가는 톡톡히 치렀겠지?',
+  border: '국경을 넘었다!\n내 깃발을 더 높이 들어라!',
+  outpost: '저 망루에 내 깃발이 제법 어울리는군.',
+  village: '성문까지 날 호위할 영광을 주마!',
+  road: '보이느냐?\n저게 곧 내 성이 될 왕궁이다!',
+}
+
+// 어느 지역에서나 나오는 승전 대사: 군단을 북돋는 가벼운 자신감.
+// 잡담과 구분하려고 부하의 엉뚱한 행동이나 "…" 뒤 반전 개그는 넣지 않는다.
+const victorySolemn = [
+  '어떠냐, 인간들아!\n이게 바로 마왕군의 실력이다!',
+  '자, 깃발 꽂자!\n오늘부터 여긴 우리 땅이다!',
+  '두려워하라, 인간들아!\n마왕군의 진격은 이제 시작이다!',
+  '역시 나의 군단이다!\n이 기세라면 왕궁도 금방이겠군!',
+  '다친 녀석은 없겠지?\n좋아, 다 같이 다음 전장으로 간다!',
+  '좋아, 이번에도 우리 승리다!\n이 기세 그대로 밀고 간다!',
+  '다들 수고했다!\n숨 한 번 돌리고, 다시 진군이다!',
+]
+
+function victoryMessage(region: Region, next: string) {
+  // 승전 대사와 잡담을 반반 확률로 고른 뒤 그 안에서 하나를 뽑는다.
+  const roll = Math.random() * 2
+  const solemn = [victoryOrders[region] ?? '나의 군단이여, 이 기세로 진군하라!', ...victorySolemn]
+  const banter = [...(victoryBanterByRegion[region] ?? []), ...victoryBanter]
+  const pool = roll < 1 ? solemn : banter
+  const line = pool[Math.min(pool.length - 1, Math.floor((roll % 1) * pool.length))]
+  const hasBatchim = (next.charCodeAt(next.length - 1) - 0xac00) % 28 !== 0
+  return { summary: `“${line}”`, target: `다음 목표는 ${next}${hasBatchim ? '이다' : '다'}!` }
+}
+
 export interface ResultInfo {
+  region: Region
   victory: boolean
   timeText: string
   mercsHired: number
@@ -354,12 +409,15 @@ export function showResult(info: ResultInfo) {
 
   roots.result.hidden = false
   roots.result.dataset.outcome = info.victory ? 'victory' : 'defeat'
+  roots.result.classList.toggle('stage-victory', info.victory && !info.allCleared)
   roots.result.querySelector('h2')!.textContent = info.allCleared ? '전체 클리어!' : info.victory ? '승리!' : '패배…'
-  roots.result.querySelector('.summary')!.textContent = info.allCleared
+  const message = info.victory && !info.allCleared && info.nextStageName
+    ? victoryMessage(info.region, info.nextStageName)
+    : undefined
+  roots.result.querySelector('.summary')!.textContent = message?.summary ?? (info.allCleared
     ? '왕도의 성벽마저 무너졌다. 군단이 인간의 땅을 손에 넣었다.'
-    : info.victory
-      ? `인간의 거점이 무너졌다. 다음 목표는 ${info.nextStageName}.`
-      : '군단의 둥지가 함락되었다. 전략을 바꿔 다시 도전하자.'
+    : '군단의 둥지가 함락되었다. 전략을 바꿔 다시 도전하자.')
+  roots.result.querySelector('.next-target')!.textContent = message?.target ?? ''
   roots.result.querySelector('.stage-line')!.textContent = info.stageText
   roots.result.querySelector('[data-stat="time"]')!.textContent = info.timeText
   roots.result.querySelector('[data-stat="mercs"]')!.textContent = `${info.mercsHired}명`
