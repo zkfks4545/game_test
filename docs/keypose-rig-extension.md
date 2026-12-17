@@ -5,17 +5,17 @@
 ## 1. 워크스페이스 내 스크립트 위치
 | 스크립트 | 역할 | 출력 위치 |
 |---|---|---|
-| `scripts/quantize-keypose.mjs` | AI 원화(BGR raw) → 외곽 BFS 배경 제거 → 중앙 60% 샘플링·루미넌스 가중 `vampirePalette` 양자화 | `_preview/*_rows.json`, `_preview/*_check.png` |
-| `scripts/check-rig-parts.mjs` | [src/art/vampire-rig.ts](../src/art/vampire-rig.ts)의 `walkKeyRig`, `keyRig` 분할 결과(오버레이 + 파츠별 단독 썸네일) PNG 생성 | `_preview/vamp_walk_partmap.png`, `_preview/vamp_keypose_partmap.png` |
-| `scripts/verify-vampire-rig.mjs` | ① `Idle F1 === 0 diff` 회귀 검사<br>② Walk/Attack/FX 시트 PNG 및 GIF89a 생성<br>③ `_preview/vampire-rig-viewer.html` VM 21F/7F 패리티 `0 diff` 검증 | `_preview/vamp_*.png`, `_preview/vampire_*.gif` |
+| `scripts/quantize-keypose.mjs` | AI 원화(원본 PNG 또는 BGR raw) → 외곽 BFS 배경 제거 → 중앙 60% 샘플링·루미넌스 가중 `vampirePalette` 양자화 | `_preview/vampire-rig/*-rows.json`, `_preview/vampire-rig/*-check.png` |
+| `scripts/check-rig-parts.mjs` | [src/art/vampire-rig.ts](../src/art/vampire-rig.ts)의 `walkKeyRig`, `keyRig` 분할 결과(오버레이 + 파츠별 단독 썸네일) PNG 생성 | `_preview/vampire-rig/vamp-walk-partmap.png`, `_preview/vampire-rig/vamp-keypose-partmap.png` |
+| `scripts/verify-vampire-rig.mjs` | ① `Idle F1 === 0 diff` 회귀 검사<br>② Walk/Attack/FX 시트 PNG 및 GIF89a 생성<br>③ `_preview/vampire-rig/vampire-rig-viewer.html` VM 21F/7F 패리티 `0 diff` 검증 | `_preview/vampire-rig/vamp-*.png`, `_preview/vampire-rig/vampire-*.gif` |
 | `scripts/pixel-io.mjs` | 공용 PNG/GIF89a 인코더 및 색상 정규화 모듈 | - |
 
-> 임시 검수 파일(시트 PNG, GIF, 프리뷰 HTML)은 모두 [`_preview/`](../_preview)에 저장되므로 검수 후 폴더째 삭제해도 소스에 영향이 없습니다.
+> 임시 검수 파일(시트 PNG, GIF, 프리뷰 HTML)은 모두 [`_preview/vampire-rig/`](../_preview/vampire-rig)에 저장되므로 검수 후 폴더째 삭제해도 소스에 영향이 없습니다.
 
 ## 2. 표준 실행 순서
 ```powershell
 # 1) (새 키포즈 원화 추가 시) 원화를 기준 팔레트로 양자화
-node --experimental-strip-types scripts/quantize-keypose.mjs --raw _preview/walk_raw.bin --w 1024 --h 1024 --target-h 100 --out walk_keypose
+node --experimental-strip-types scripts/quantize-keypose.mjs --raw _preview/vampire-rig/source/walk-source.png --w 1024 --h 1024 --target-h 100 --out walk-keypose
 
 # 2) 파츠 분할 결과 PNG 생성 및 육안 검수 (다리·망토·날개 경계 침범 확인)
 node --experimental-strip-types scripts/check-rig-parts.mjs
