@@ -10,7 +10,7 @@ const problems = []
 // 1. 루트에는 허용된 파일·폴더만 둔다.
 const allowedFiles = new Set([
   'index.html', 'package.json', 'pnpm-lock.yaml', 'tsconfig.json', '.gitignore', '.gitattributes',
-  'README.md', 'AGENTS.md', 'CLAUDE.md', 'GEMINI.md', 'SPEC.md',
+  'README.md', 'AGENTS.md', 'CLAUDE.md', 'GEMINI.md',
   '.git', // git worktree 에서는 .git 이 폴더가 아니라 파일이다
 ])
 const allowedDirs = new Set([
