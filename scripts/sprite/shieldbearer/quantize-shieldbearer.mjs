@@ -1,11 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { writePng, hexRgb } from '../scripts/pixel-io.mjs'
+import { writePng, hexRgb, readPngAsBgr } from '../../pixel-io.mjs'
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
 const W = 1024
 const H = 935
-const raw = fs.readFileSync(path.resolve(process.cwd(), '_preview/shieldbearer_raw_bgra.bin'))
+const raw = readPngAsBgr(path.resolve(process.cwd(), '_preview/shieldbearer-rig/source/shieldbearer-source.png'))
 const getRgba = (x, y) => {
   const i = (y * W + x) * 4
   return [raw[i + 2], raw[i + 1], raw[i], raw[i + 3]]
@@ -136,11 +136,11 @@ for (let y = 0; y < outH; y++) {
     }
   }
 }
-writePng(path.resolve(process.cwd(), '_preview/shieldbearer_base_quantized.png'), outW * sc, outH * sc, pngBuf)
+writePng(path.resolve(process.cwd(), '_preview/shieldbearer-rig/shieldbearer-base-quantized.png'), outW * sc, outH * sc, pngBuf)
 const sourceTs = `// 방패병(Shieldbearer) 원본 픽셀 시안 (${outW}x${outH}, 왼쪽 진행 방향)
 export const shieldbearerPalette: string[] = ${JSON.stringify(shieldbearerPalette, null, 2)}
 
 export const shieldbearerRows: string[] = ${JSON.stringify(rows, null, 2)}
 `
 fs.writeFileSync(path.resolve(process.cwd(), 'src/art/shieldbearer-source.ts'), sourceTs, 'utf8')
-console.log(`Wrote src/art/shieldbearer-source.ts (${outW}x${outH}) -> _preview/shieldbearer_base_quantized.png`)
+console.log(`Wrote src/art/shieldbearer-source.ts (${outW}x${outH}) -> _preview/shieldbearer-rig/shieldbearer-base-quantized.png`)

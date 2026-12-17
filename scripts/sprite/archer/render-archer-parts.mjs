@@ -1,6 +1,6 @@
 import path from 'node:path'
-import { archerRig, archerAttackKeyRig } from '../src/art/archer-rig.ts'
-import { writePng, hexRgb } from '../scripts/pixel-io.mjs'
+import { archerRig, archerAttackKeyRig } from '../../../src/art/archer-rig.ts'
+import { writePng, hexRgb } from '../../pixel-io.mjs'
 
 const IDLE_PARTS = ['ponytail', 'head', 'bowArm', 'armBack', 'quiver', 'body', 'legFront', 'legBack', 'cape']
 const ATK_PARTS = ['ponytail', 'head', 'bowArm', 'drawArm', 'arrow', 'quiver', 'body', 'legFront', 'legBack', 'cape']
@@ -52,6 +52,6 @@ function drawRigRow(rig, parts, rowIdx) {
 drawRigRow(archerRig, IDLE_PARTS, 0)
 drawRigRow(archerAttackKeyRig, ATK_PARTS, 1)
 
-const outPath = path.resolve(process.cwd(), '_preview/archer_parts_exploded.png')
+const outPath = path.resolve(process.cwd(), '_preview/archer-rig/archer-parts-exploded.png')
 writePng(outPath, W, H, buf)
-console.log('Wrote _preview/archer_parts_exploded.png from live Rig layers')
+console.log('Wrote _preview/archer-rig/archer-parts-exploded.png from live Rig layers')

@@ -1,8 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { archerPalette, archerRows } from '../src/art/archer-source.ts'
-import { archerAttackRows } from '../src/art/archer-attack-source.ts'
-import { writePng, hexRgb } from '../scripts/pixel-io.mjs'
+import { archerPalette, archerRows } from '../../../src/art/archer-source.ts'
+import { archerAttackRows } from '../../../src/art/archer-attack-source.ts'
+import { writePng, hexRgb } from '../../pixel-io.mjs'
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
 
@@ -426,5 +426,5 @@ function drawExplodedRow(srcRows, partMap, partsList, rowIdx) {
 }
 drawExplodedRow(archerRows, idleMap, IDLE_PARTS, 0)
 drawExplodedRow(archerAttackRows, attackMap, ATK_PARTS, 1)
-writePng(path.resolve(process.cwd(), '_preview/archer_parts_exploded.png'), PW, PH, buf)
-console.log('Wrote _preview/archer_parts_exploded.png')
+writePng(path.resolve(process.cwd(), '_preview/archer-rig/archer-parts-exploded.png'), PW, PH, buf)
+console.log('Wrote _preview/archer-rig/archer-parts-exploded.png')

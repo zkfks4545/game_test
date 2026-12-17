@@ -1,9 +1,9 @@
 import path from 'node:path'
-import { shieldbearerRig } from '../src/art/shieldbearer-rig.ts'
-import { shieldbearerRows, shieldbearerPalette } from '../src/art/shieldbearer-source.ts'
-import { writePng, hexRgb } from '../scripts/pixel-io.mjs'
+import { shieldbearerRig } from '../../../src/art/shieldbearer-rig.ts'
+import { shieldbearerRows, shieldbearerPalette } from '../../../src/art/shieldbearer-source.ts'
+import { writePng, hexRgb } from '../../pixel-io.mjs'
 
-const outDir = path.resolve(process.cwd(), '_preview')
+const outDir = path.resolve(process.cwd(), '_preview/shieldbearer-rig')
 
 // 1. Render exploded parts (7 parts)
 const PARTS = ['head', 'shield', 'legFront', 'body', 'swordArm', 'legBack', 'cape']
@@ -45,8 +45,8 @@ const PARTS = ['head', 'shield', 'legFront', 'body', 'swordArm', 'legBack', 'cap
       }
     }
   })
-  writePng(path.join(outDir, 'shieldbearer_parts_exploded.png'), W, H, buf)
-  console.log('Wrote _preview/shieldbearer_parts_exploded.png')
+  writePng(path.join(outDir, 'shieldbearer-parts-exploded.png'), W, H, buf)
+  console.log('Wrote _preview/shieldbearer-rig/shieldbearer-parts-exploded.png')
 }
 
 // 2. Render 3x6 sprite sheet (idle, walk, attack) + verify Idle F0 diff === 0
@@ -103,6 +103,6 @@ const PARTS = ['head', 'shield', 'legFront', 'body', 'swordArm', 'legBack', 'cap
       }
     }
   })
-  writePng(path.join(outDir, 'shieldbearer_sheet.png'), W, H, buf)
-  console.log(`Wrote _preview/shieldbearer_sheet.png (Idle F0 diff: ${f0Diff})`)
+  writePng(path.join(outDir, 'shieldbearer-sheet.png'), W, H, buf)
+  console.log(`Wrote _preview/shieldbearer-rig/shieldbearer-sheet.png (Idle F0 diff: ${f0Diff})`)
 }

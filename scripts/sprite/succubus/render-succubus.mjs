@@ -1,14 +1,14 @@
 // 서큐버스 리그 검수 출력: 파트맵(대기·걷기 키포즈·매혹 키스 키포즈), 애니메이션 시트, 전투 배율 시트, 재생 뷰어.
-// 실행: node _preview/render_succubus.mjs   (작업 폴더 = 저장소 루트)
+// 실행: node scripts/sprite/succubus/render-succubus.mjs   (작업 폴더 = 저장소 루트)
 import fs from 'node:fs'
 import path from 'node:path'
-import { succubusRig, succubusWalkKeyRig, succubusKissKeyRig } from '../src/art/succubus-rig.ts'
-import { succubusRows, succubusPalette } from '../src/art/succubus-side-source.ts'
-import { succubusWalkRows } from '../src/art/succubus-walk-source.ts'
-import { succubusAttackRows } from '../src/art/succubus-attack-source.ts'
-import { writePng, hexRgb, encodeGif } from '../scripts/pixel-io.mjs'
+import { succubusRig, succubusWalkKeyRig, succubusKissKeyRig } from '../../../src/art/succubus-rig.ts'
+import { succubusRows, succubusPalette } from '../../../src/art/succubus-side-source.ts'
+import { succubusWalkRows } from '../../../src/art/succubus-walk-source.ts'
+import { succubusAttackRows } from '../../../src/art/succubus-attack-source.ts'
+import { writePng, hexRgb, encodeGif } from '../../pixel-io.mjs'
 
-const out = (f) => path.resolve(process.cwd(), '_preview', f)
+const out = (f) => path.resolve(process.cwd(), '_preview/succubus-rig', f)
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
 const PART_COLORS = ['#7a5cff', '#ff8a3a', '#4fb0e0', '#9cc45e', '#5fdf9a', '#e05a4a', '#f2c14e', '#ff5fd0', '#9af0ff', '#ff3b6e', '#c7ff5f', '#a8385a']
 const BG = [24, 20, 32]
@@ -67,9 +67,9 @@ function partmap(rig, file) {
   console.log(`partmap ${file}: ${order.map((p, i) => `${p}=${PART_COLORS[i % PART_COLORS.length]}`).join(' ')}`)
 }
 
-partmap(succubusRig, 'succubus_partmap_idle.png')
-partmap(succubusWalkKeyRig, 'succubus_partmap_walk.png')
-partmap(succubusKissKeyRig, 'succubus_partmap_kiss.png')
+partmap(succubusRig, 'succubus-partmap-idle.png')
+partmap(succubusWalkKeyRig, 'succubus-partmap-walk.png')
+partmap(succubusKissKeyRig, 'succubus-partmap-kiss.png')
 
 // 파트맵 검수 페이지: 원화 위 파츠 색 오버레이(좌표 격자) + 파츠 단독 보기(원본 픽셀 / 메운 픽셀 구분)
 {
@@ -137,7 +137,7 @@ const frames = Object.fromEntries(anims.map((a) => [a, succubusRig.animation(a).
       if (v) c.block((col * fw + x) * S, (r * fh + y) * S, S, rgbOf(v))
     }
   }))
-  writePng(out('succubus_sheet.png'), c.W, c.H, c.buf)
+  writePng(out('succubus-sheet.png'), c.W, c.H, c.buf)
 }
 let diff = 0
 {
@@ -150,7 +150,7 @@ let diff = 0
     if ((f[y * fw + x] ?? null) !== src) diff++
   }
 }
-console.log(`sheet: succubus_sheet.png (${fw}x${fh}/frame) · Idle F1 vs 원화 diff = ${diff}`)
+console.log(`sheet: succubus-sheet.png (${fw}x${fh}/frame) · Idle F1 vs 원화 diff = ${diff}`)
 
 // 키포즈 리그를 움직이지 않고 합성했을 때 키포즈 원화와 같은지 (걷기 F1, 공격 F4 정점이 이 상태다)
 for (const [rig, rows, label] of [[succubusWalkKeyRig, succubusWalkRows, '걷기 키포즈'], [succubusKissKeyRig, succubusAttackRows, '매혹 키스 키포즈']]) {
@@ -176,13 +176,13 @@ for (const [rig, rows, label] of [[succubusWalkKeyRig, succubusWalkRows, '걷기
       if (v) c.block((col * bw + x) * Z, (r * bh + y) * Z, Z, rgbOf(v))
     }
   }))
-  writePng(out('succubus_sheet_battle.png'), c.W, c.H, c.buf)
+  writePng(out('succubus-sheet-battle.png'), c.W, c.H, c.buf)
 }
 
 // 루프 GIF (원본 배율 x2)
 for (const a of anims) {
   if (!frames[a].length) continue
-  fs.writeFileSync(out(`succubus_${a}.gif`), encodeGif(frames[a], fw, fh, 2, false, succubusRig.animation(a).frameMs))
+  fs.writeFileSync(out(`succubus-${a}.gif`), encodeGif(frames[a], fw, fh, 2, false, succubusRig.animation(a).frameMs))
 }
 
 // 재생 뷰어 (왼쪽: 원본 x3, 오른쪽: 전투 배율 x3)
@@ -209,4 +209,4 @@ t=setInterval(()=>{if(document.getElementById('step').checked)return;k=(k+1)%cur
 big.onclick=()=>{k=(k+1)%cur.frames.length;draw()};
 A.forEach(a=>{const b=document.createElement('button');b.textContent=a.label;b.onclick=()=>sel(a);document.getElementById('b').appendChild(b)});sel(A[0]);
 </script></body></html>`, 'utf8')
-console.log('viewer: succubus-rig-viewer.html · gif: succubus_{idle,walk,attack}.gif · 전투 배율: succubus_sheet_battle.png')
+console.log('viewer: succubus-rig-viewer.html · gif: succubus-{idle,walk,attack}.gif · 전투 배율: succubus-sheet-battle.png')

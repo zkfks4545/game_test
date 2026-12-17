@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { writePng, hexRgb } from '../scripts/pixel-io.mjs'
+import { writePng, hexRgb, readPngAsBgr } from '../../pixel-io.mjs'
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
 
@@ -33,7 +33,7 @@ const archerPalette = [
 const palRgb = archerPalette.map(hexRgb)
 
 function loadMasked(binPath, W, H) {
-  const raw = fs.readFileSync(path.resolve(process.cwd(), binPath))
+  const raw = readPngAsBgr(path.resolve(process.cwd(), binPath))
   const getRgba = (x, y) => {
     const i = (y * W + x) * 4
     return [raw[i + 2], raw[i + 1], raw[i], raw[i + 3]]
@@ -148,17 +148,17 @@ function quantizeSprite(img, cellSize, previewName) {
       }
     }
   }
-  writePng(path.resolve(process.cwd(), `_preview/${previewName}`), pw, ph, buf)
-  console.log(`Wrote _preview/${previewName}: ${outW}x${outH}`)
+  writePng(path.resolve(process.cwd(), `_preview/archer-rig/${previewName}`), pw, ph, buf)
+  console.log(`Wrote _preview/archer-rig/${previewName}: ${outW}x${outH}`)
   return { rows, outW, outH }
 }
 
-const idleImg = loadMasked('_preview/archer_idle_raw_bgra.bin', 910, 1024)
-const atkImg = loadMasked('_preview/archer_attack_raw_bgra.bin', 1024, 935)
+const idleImg = loadMasked('_preview/archer-rig/source/archer-idle-source.png', 910, 1024)
+const atkImg = loadMasked('_preview/archer-rig/source/archer-attack-source.png', 1024, 935)
 const cellSize = idleImg.fgH / 92
 
-const idleQ = quantizeSprite(idleImg, cellSize, 'archer_idle_quantized.png')
-const atkQ = quantizeSprite(atkImg, cellSize, 'archer_attack_quantized.png')
+const idleQ = quantizeSprite(idleImg, cellSize, 'archer-idle-quantized.png')
+const atkQ = quantizeSprite(atkImg, cellSize, 'archer-attack-quantized.png')
 
 fs.writeFileSync(
   path.resolve(process.cwd(), 'src/art/archer-source.ts'),

@@ -1,8 +1,8 @@
 // 서큐버스 통합 검수 페이지: 애니메이션(대기·걷기·공격, 원본·전투 배율) + 원화 3장의 파트맵(경계·파츠 단독·메운 곳)
-// 실행: node _preview/review_succubus.mjs  → _preview/succubus-review.html (파일만 열어도 보인다)
+// 실행: node scripts/sprite/succubus/review-succubus.mjs  → _preview/succubus-rig/succubus-review.html (파일만 열어도 보인다)
 import fs from 'node:fs'
 import path from 'node:path'
-import { succubusRig, succubusWalkKeyRig, succubusKissKeyRig } from '../src/art/succubus-rig.ts'
+import { succubusRig, succubusWalkKeyRig, succubusKissKeyRig } from '../../../src/art/succubus-rig.ts'
 
 const PART_COLORS = ['#7a5cff', '#ff8a3a', '#4fb0e0', '#9cc45e', '#5fdf9a', '#e05a4a', '#f2c14e', '#ff5fd0', '#9af0ff', '#ff3b6e', '#c7ff5f', '#c8c8c8']
 
@@ -142,6 +142,6 @@ function legend() { const L = $('legend'); L.innerHTML = ''; M.parts.forEach((p,
 D.maps.forEach((m, i) => { const b = document.createElement('button'); b.textContent = m.title; b.onclick = () => { M = m; sel = -1; document.querySelectorAll('#mapBtns button').forEach((x, j) => x.className = j === i ? 'on' : ''); legend(); drawMap() }; $('mapBtns').append(b) })
 document.querySelector('#mapBtns button').className = 'on'; legend(); drawMap()
 </script></body></html>`
-const out = path.resolve(process.cwd(), '_preview', 'succubus-review.html')
+const out = path.resolve(process.cwd(), '_preview/succubus-rig', 'succubus-review.html')
 fs.writeFileSync(out, html, 'utf8')
 console.log('wrote', out, Math.round(html.length / 1024) + 'KB')

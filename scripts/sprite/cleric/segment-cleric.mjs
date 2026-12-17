@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { clericPalette, clericRows } from '../src/art/cleric-source.ts'
-import { writePng, hexRgb } from '../scripts/pixel-io.mjs'
+import { clericPalette, clericRows } from '../../../src/art/cleric-source.ts'
+import { writePng, hexRgb } from '../../pixel-io.mjs'
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
 const H = clericRows.length
@@ -254,5 +254,5 @@ PARTS.forEach((code, c) => {
     }
   }
 })
-writePng(path.resolve(process.cwd(), '_preview/cleric_parts_exploded.png'), PW, PH, buf)
-console.log('Wrote _preview/cleric_parts_exploded.png')
+writePng(path.resolve(process.cwd(), '_preview/cleric-rig/cleric-parts-exploded.png'), PW, PH, buf)
+console.log('Wrote _preview/cleric-rig/cleric-parts-exploded.png')

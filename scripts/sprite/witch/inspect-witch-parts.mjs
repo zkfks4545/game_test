@@ -1,9 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { witchRig, walkKeyRig, attackKeyRig } from '../src/art/witch-rig.ts'
-import { writePng, hexRgb } from '../scripts/pixel-io.mjs'
+import { witchRig, walkKeyRig, attackKeyRig } from '../../../src/art/witch-rig.ts'
+import { writePng, hexRgb } from '../../pixel-io.mjs'
 
-const outDir = path.resolve(process.cwd(), '_preview')
+const outDir = path.resolve(process.cwd(), '_preview/witch-rig')
 
 const PART_COLORS = {
   hairBack: [175, 130, 230], // 보라
@@ -59,7 +59,7 @@ const blitMap = (map, mw, mh, ox) => {
 blitMap(idleMap, idleW, idleH, 0)
 blitMap(walkMap, walkW, walkH, idleW)
 blitMap(atkMap, atkW, atkH, idleW + walkW)
-writePng(path.join(outDir, 'witch_all_partmaps.png'), totalW, maxH, pmBuf)
+writePng(path.join(outDir, 'witch-all-partmaps.png'), totalW, maxH, pmBuf)
 
 // 2. Zoomed 3x Walk F0, F3, F4 + Attack F3, F4, F5
 const walkPoses = witchRig.animation('walk').poses
@@ -89,5 +89,5 @@ samples.forEach((layer, idx) => {
     }
   }
 })
-writePng(path.join(outDir, 'witch_crack_zoom.png'), zw, zh, zBuf)
-console.log('Generated witch_all_partmaps.png and witch_crack_zoom.png')
+writePng(path.join(outDir, 'witch-crack-zoom.png'), zw, zh, zBuf)
+console.log('Generated witch-all-partmaps.png and witch-crack-zoom.png')

@@ -1,9 +1,9 @@
 import path from 'node:path'
-import { archerRig } from '../src/art/archer-rig.ts'
-import { archerRows, archerPalette } from '../src/art/archer-source.ts'
-import { writePng, hexRgb } from '../scripts/pixel-io.mjs'
+import { archerRig } from '../../../src/art/archer-rig.ts'
+import { archerRows, archerPalette } from '../../../src/art/archer-source.ts'
+import { writePng, hexRgb } from '../../pixel-io.mjs'
 
-const outDir = path.resolve(process.cwd(), '_preview')
+const outDir = path.resolve(process.cwd(), '_preview/archer-rig')
 const fw = archerRig.frameW
 const fh = archerRig.frameH
 const anims = ['idle', 'walk', 'attack']
@@ -60,5 +60,5 @@ anims.forEach((anim, r) => {
   }
 })
 
-writePng(path.join(outDir, 'archer_sheet.png'), W, H, buf)
-console.log(`Wrote _preview/archer_sheet.png (Idle F0 diff: ${f0Diff})`)
+writePng(path.join(outDir, 'archer-sheet.png'), W, H, buf)
+console.log(`Wrote _preview/archer-rig/archer-sheet.png (Idle F0 diff: ${f0Diff})`)

@@ -1,12 +1,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { writePng, hexRgb } from '../scripts/pixel-io.mjs'
+import { writePng, hexRgb, readPngAsBgr } from '../../pixel-io.mjs'
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
 const W = 896
 const H = 1200
-const rawPath = path.resolve(process.cwd(), '_preview/witch_concept_raw.bin')
-const raw = fs.readFileSync(rawPath)
+const rawPath = path.resolve(process.cwd(), '_preview/witch-rig/source/witch-concept-source.png')
+const raw = readPngAsBgr(rawPath)
 
 const getRgb = (x, y) => {
   const i = (y * W + x) * 3
@@ -159,7 +159,7 @@ for (let y = 0; y < outH; y++) {
     }
   }
 }
-writePng(path.resolve(process.cwd(), '_preview/witch_base_quantized.png'), outW * scale, outH * scale, pngBuf)
+writePng(path.resolve(process.cwd(), '_preview/witch-rig/witch-base-quantized.png'), outW * scale, outH * scale, pngBuf)
 
 // Write src/art/witch-source.ts
 const sourceTs = `// 마녀(Witch) 원본 픽셀 시안 (${outW}x${outH}, 왼쪽 진행 방향)
@@ -168,4 +168,4 @@ export const witchPalette: string[] = ${JSON.stringify(witchPalette, null, 2)}
 export const witchRows: string[] = ${JSON.stringify(rows, null, 2)}
 `
 fs.writeFileSync(path.resolve(process.cwd(), 'src/art/witch-source.ts'), sourceTs, 'utf8')
-console.log(`Wrote src/art/witch-source.ts (${outW}x${outH}) and _preview/witch_base_quantized.png`)
+console.log(`Wrote src/art/witch-source.ts (${outW}x${outH}) and _preview/witch-rig/witch-base-quantized.png`)

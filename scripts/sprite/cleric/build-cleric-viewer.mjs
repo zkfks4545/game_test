@@ -1,16 +1,16 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { archerRig } from '../src/art/archer-rig.ts'
+import { clericRig } from '../../../src/art/cleric-rig.ts'
 
-const fw = archerRig.frameW
-const fh = archerRig.frameH
+const fw = clericRig.frameW
+const fh = clericRig.frameH
 const animations = ['idle', 'walk', 'attack'].map((name) => {
-  const anim = archerRig.animation(name)
+  const anim = clericRig.animation(name)
   return {
     name: anim.name,
     label: anim.label,
     frameMs: anim.frameMs,
-    frames: anim.poses.map((pose) => archerRig.render(pose)),
+    frames: anim.poses.map((pose) => clericRig.render(pose)),
   }
 })
 
@@ -18,18 +18,18 @@ const html = `<!doctype html>
 <html lang="ko">
 <head>
 <meta charset="utf-8" />
-<title>궁수(Archer) 리그 애니메이션 뷰어</title>
+<title>성직자(Cleric) 리그 애니메이션 뷰어</title>
 <style>
   body { margin: 0; font-family: system-ui, sans-serif; background: #141022; color: #ece6ff; display: flex; flex-direction: column; align-items: center; padding: 20px; gap: 14px; }
   .controls { display: flex; gap: 8px; flex-wrap: wrap; }
   button { background: #261f3f; color: #ece6ff; border: 1px solid #4d4278; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; }
-  button.active { background: #4a6e38; border-color: #a6d468; }
+  button.active { background: #2e5d96; border-color: #8ce0ff; }
   canvas { image-rendering: pixelated; background: radial-gradient(circle at 50% 60%, #241e3c, #130f21); border: 1px solid #3c325e; border-radius: 10px; }
   .info { font-size: 13px; color: #b7aed8; }
 </style>
 </head>
 <body>
-  <h2 style="margin:0">궁수 (Archer) · Idle / Walk / 활 사격</h2>
+  <h2 style="margin:0">성직자 (Cleric · 힐러) · Idle / Walk / 성광 치유</h2>
   <div class="controls" id="btns"></div>
   <canvas id="cv" width="${fw * 4}" height="${fh * 4}"></canvas>
   <div class="info" id="info"></div>
@@ -75,6 +75,6 @@ select(ANIMS[0]);
 </body>
 </html>`
 
-const out = path.resolve(process.cwd(), '_preview/archer-rig-viewer.html')
+const out = path.resolve(process.cwd(), '_preview/cleric-rig/cleric-rig-viewer.html')
 fs.writeFileSync(out, html, 'utf8')
-console.log('Wrote _preview/archer-rig-viewer.html')
+console.log('Wrote _preview/cleric-rig/cleric-rig-viewer.html')

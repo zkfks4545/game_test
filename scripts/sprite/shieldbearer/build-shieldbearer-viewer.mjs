@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { shieldbearerRig } from '../src/art/shieldbearer-rig.ts'
+import { shieldbearerRig } from '../../../src/art/shieldbearer-rig.ts'
 
 const fw = shieldbearerRig.frameW
 const fh = shieldbearerRig.frameH
@@ -191,5 +191,5 @@ const html = `<!doctype html>
 </body>
 </html>`
 
-fs.writeFileSync(path.resolve(process.cwd(), '_preview/shieldbearer-rig-viewer.html'), html, 'utf8')
-console.log('Wrote _preview/shieldbearer-rig-viewer.html')
+fs.writeFileSync(path.resolve(process.cwd(), '_preview/shieldbearer-rig/shieldbearer-rig-viewer.html'), html, 'utf8')
+console.log('Wrote _preview/shieldbearer-rig/shieldbearer-rig-viewer.html')

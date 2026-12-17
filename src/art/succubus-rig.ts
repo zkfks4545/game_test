@@ -106,7 +106,7 @@ export const succubusWalkKeyRig = new Rig<WalkPart>({
     thighFront: walkJoint.hip.front, shinFront: walkJoint.knee.front,
     body: [34, 80], armBack: [39, 60], head: [30, 56], armFront: [19, 67],
   },
-  // 도트 단위 파트맵 (외곽선 기준 분할, _preview/segment_succubus.mjs)
+  // 도트 단위 파트맵 (외곽선 기준 분할, scripts/sprite/succubus/segment-succubus.mjs)
   classify: (x, y) => WALK_CODE[succubusWalkPartRows[y]?.[x]] ?? 'body',
   fill(layers, owner, w) {
     // 메운 픽셀은 키포즈에서 앞 파츠에 가려진 자리에만 둔다 (움직이지 않으면 키포즈 원화 그대로)
@@ -200,7 +200,7 @@ export const succubusKissKeyRig = new Rig<KissPart>({
     legBack: [60, 87], legFront: [43, 88],
     body: [48, 78], armBack: [60, 58], head: [46, 57], wingFront: [20, 66], armFront: [32, 63],
   },
-  // 도트 단위 파트맵 (외곽선 기준 분할, _preview/segment_succubus.mjs)
+  // 도트 단위 파트맵 (외곽선 기준 분할, scripts/sprite/succubus/segment-succubus.mjs)
   classify: (x, y) => KISS_CODE[succubusKissPartRows[y]?.[x]] ?? 'body',
   fill(layers, owner, w) {
     // 양다리 윗면: 골반·비키니 밑으로 들어가는 부분을 허벅지 음영 그대로 위로 잇는다 (움직이지 않으면 원화 그대로)

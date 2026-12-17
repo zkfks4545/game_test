@@ -1,4 +1,4 @@
-// 키포즈 Rig(walkKeyRig / keyRig)의 실제 파츠 분할 결과를 색상 오버레이 + 파츠별 단독 썸네일 PNG로 _preview/에 저장한다.
+// 키포즈 Rig(walkKeyRig / keyRig)의 실제 파츠 분할 결과를 색상 오버레이 + 파츠별 단독 썸네일 PNG로 _preview/vampire-rig/에 저장한다.
 // 실행 예: node --experimental-strip-types scripts/check-rig-parts.mjs
 import { keyRig, walkKeyRig } from '../src/art/vampire-rig.ts'
 import { hexRgb, normHex, writePng } from './pixel-io.mjs'
@@ -11,7 +11,7 @@ const PART_COLORS = [
   '#ff5f87', '#c7ff5f', '#a8385a',
 ]
 
-const outDir = path.resolve(process.cwd(), '_preview')
+const outDir = path.resolve(process.cwd(), '_preview/vampire-rig')
 fs.mkdirSync(outDir, { recursive: true })
 
 function renderPartMap(rig, outFile) {
@@ -71,5 +71,5 @@ function renderPartMap(rig, outFile) {
   console.log(`Saved partmap: ${outPath} (${outW}x${outH}, ${order.length} parts)`)
 }
 
-renderPartMap(walkKeyRig, 'vamp_walk_partmap.png')
-renderPartMap(keyRig, 'vamp_keypose_partmap.png')
+renderPartMap(walkKeyRig, 'vamp-walk-partmap.png')
+renderPartMap(keyRig, 'vamp-keypose-partmap.png')

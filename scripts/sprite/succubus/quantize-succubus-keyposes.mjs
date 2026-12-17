@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { succubusPalette, succubusRows } from '../src/art/succubus-side-source.ts'
-import { writePng, hexRgb } from '../scripts/pixel-io.mjs'
+import { succubusPalette, succubusRows } from '../../../src/art/succubus-side-source.ts'
+import { writePng, hexRgb, readPngAsBgr } from '../../pixel-io.mjs'
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
 const palRgb = succubusPalette.map(hexRgb)
@@ -20,7 +20,7 @@ const TARGET_H = idleMaxY - idleMinY + 1
 console.log('Idle foreground height:', TARGET_H)
 
 function loadMasked(binPath, W = 1024, H = 1024) {
-  const raw = fs.readFileSync(path.resolve(process.cwd(), binPath))
+  const raw = readPngAsBgr(path.resolve(process.cwd(), binPath))
   const getRgba = (x, y) => {
     const i = (y * W + x) * 4
     return [raw[i + 2], raw[i + 1], raw[i], raw[i + 3]]
@@ -148,15 +148,15 @@ function quantize(img, previewName) {
       buf[p] = rv; buf[p + 1] = gv; buf[p + 2] = bv; buf[p + 3] = 255
     }
   }
-  writePng(path.resolve(process.cwd(), `_preview/${previewName}`), pw, ph, buf)
-  console.log(`Wrote _preview/${previewName}: ${outW}x${outH}`)
+  writePng(path.resolve(process.cwd(), `_preview/succubus-rig/${previewName}`), pw, ph, buf)
+  console.log(`Wrote _preview/succubus-rig/${previewName}: ${outW}x${outH}`)
   return { rows, outW, outH }
 }
 
-const walkImg = loadMasked('_preview/succubus_walk_raw_bgra.bin')
-const atkImg = loadMasked('_preview/succubus_attack_raw_bgra.bin')
-const walkQ = quantize(walkImg, 'succubus_walk_quantized.png')
-const atkQ = quantize(atkImg, 'succubus_attack_quantized.png')
+const walkImg = loadMasked('_preview/succubus-rig/source/succubus-walk-source.png')
+const atkImg = loadMasked('_preview/succubus-rig/source/succubus-attack-source.png')
+const walkQ = quantize(walkImg, 'succubus-walk-quantized.png')
+const atkQ = quantize(atkImg, 'succubus-attack-quantized.png')
 
 fs.writeFileSync(
   path.resolve(process.cwd(), 'src/art/succubus-walk-source.ts'),

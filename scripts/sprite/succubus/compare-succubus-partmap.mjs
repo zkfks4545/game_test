@@ -1,13 +1,13 @@
-// 서큐버스 파트맵 수정 전/후 비교 시트: 항목마다 [원화 | 수정 전 | 수정 후] 를 한 줄로 붙인다 → _preview/succubus_partmap_compare.png
-// 입력: _preview/succubus_src_{idle,walk,kiss}.png, succubus_partmap_*_before.png, succubus_partmap_*_edges.png (모두 도트 1칸 = 5px)
-// 실행: node _preview/compare_succubus_partmap.mjs  (기본: 지적 8곳 수정 전/후)
-//       node _preview/compare_succubus_partmap.mjs <출력.png> <열: src,before,edges 중> '<[["walk",[x0,y0,x1,y1],배율],...]>'
+// 서큐버스 파트맵 수정 전/후 비교 시트: 항목마다 [원화 | 수정 전 | 수정 후] 를 한 줄로 붙인다 → _preview/succubus-rig/succubus-partmap-compare.png
+// 입력: _preview/succubus-rig/succubus-src-{idle,walk,kiss}.png, succubus-partmap-*-before.png, succubus-partmap-*-edges.png (모두 도트 1칸 = 5px)
+// 실행: node scripts/sprite/succubus/compare-succubus-partmap.mjs  (기본: 지적 8곳 수정 전/후)
+//       node scripts/sprite/succubus/compare-succubus-partmap.mjs <출력.png> <열: src,before,edges 중> '<[["walk",[x0,y0,x1,y1],배율],...]>'
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
-import { writePng } from '../scripts/pixel-io.mjs'
+import { writePng } from '../../pixel-io.mjs'
 
-const dir = path.resolve(process.cwd(), '_preview')
+const dir = path.resolve(process.cwd(), '_preview/succubus-rig')
 function readPng(file) {
   const b = fs.readFileSync(path.join(dir, file))
   let p = 8, w = 0, h = 0, ct = 6
@@ -44,7 +44,7 @@ let items = [
   ['idle', [24, 96, 56, 133]], ['walk', [14, 76, 56, 115]], ['kiss', [8, 50, 40, 80]], ['kiss', [36, 50, 72, 84]],
 ]
 if (itemArg) items = JSON.parse(itemArg)
-const FILE = { src: (w) => `succubus_src_${w}.png`, before: (w) => `succubus_partmap_${w}_before.png`, edges: (w) => `succubus_partmap_${w}_edges.png` }
+const FILE = { src: (w) => `succubus-src-${w}.png`, before: (w) => `succubus-partmap-${w}-before.png`, edges: (w) => `succubus-partmap-${w}-edges.png` }
 const imgs = {}
 for (const w of new Set(items.map(([w]) => w))) imgs[w] = COLS.map((c) => readPng(FILE[c](w)))
 const zoomOf = (it) => it[2] ?? 2
@@ -70,6 +70,6 @@ items.forEach((it, n) => {
   for (let j = 0; j <= n; j++) for (let y = -12; y < -4; y++) for (let x = 0; x < 3; x++) { const d = ((oy + y) * W + GAP + j * 6 + x) * 4; buf[d] = 255; buf[d + 1] = 179; buf[d + 2] = 217 }
   oy += chh + ROWGAP
 })
-const outName = outArg ?? 'succubus_partmap_compare.png'
+const outName = outArg ?? 'succubus-partmap-compare.png'
 writePng(path.join(dir, outName), W, H, buf)
-console.log('wrote _preview/' + outName, W, H)
+console.log('wrote _preview/succubus-rig/' + outName, W, H)

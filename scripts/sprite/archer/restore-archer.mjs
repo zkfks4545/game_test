@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { writePng, hexRgb } from '../../scripts/pixel-io.mjs'
+import { writePng, hexRgb, readPngAsBgr } from '../../pixel-io.mjs'
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
 
@@ -33,7 +33,7 @@ const archerPalette = [
 const palRgb = archerPalette.map(hexRgb)
 
 function loadMasked(binPath, W, H) {
-  const raw = fs.readFileSync(path.resolve(process.cwd(), binPath))
+  const raw = readPngAsBgr(path.resolve(process.cwd(), binPath))
   const getRgba = (x, y) => {
     const i = (y * W + x) * 4
     return [raw[i + 2], raw[i + 1], raw[i], raw[i + 3]]
@@ -114,8 +114,8 @@ function restore(img, cell, outline = +(process.argv[4] ?? 0.3)) {
   rows.push('.'.repeat(x1 - x0 + 3))
   return { rows, ox: best.ox, oy: best.oy }
 }
-const idleImg = loadMasked('_preview/archer_idle_raw_bgra.bin', 910, 1024)
-const atkImg = loadMasked('_preview/archer_attack_raw_bgra.bin', 1024, 935)
+const idleImg = loadMasked('_preview/archer-rig/source/archer-idle-source.png', 910, 1024)
+const atkImg = loadMasked('_preview/archer-rig/source/archer-attack-source.png', 1024, 935)
 const target = +(process.argv[2] ?? 105)
 const cell = idleImg.fgH / target
 const idle = restore(idleImg, cell), atk = restore(atkImg, cell)

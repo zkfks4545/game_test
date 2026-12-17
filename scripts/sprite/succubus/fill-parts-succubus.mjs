@@ -1,8 +1,8 @@
 // 서큐버스 리그 파츠별 단독 출력: 파츠마다 [원본+메운 도트 그대로 | 메운 도트 노랑 표시] 두 칸
-// 실행: node _preview/fill_parts_succubus.mjs <walk|kiss|idle> [파츠,파츠...] [이름]  → _preview/succubus_fill_<원화>[_이름].png
+// 실행: node scripts/sprite/succubus/fill-parts-succubus.mjs <walk|kiss|idle> [파츠,파츠...] [이름]  → _preview/succubus-rig/succubus-fill-<원화>[-이름].png
 import path from 'node:path'
-import { writePng, hexRgb } from '../scripts/pixel-io.mjs'
-import { succubusRig, succubusWalkKeyRig, succubusKissKeyRig } from '../src/art/succubus-rig.ts'
+import { writePng, hexRgb } from '../../pixel-io.mjs'
+import { succubusRig, succubusWalkKeyRig, succubusKissKeyRig } from '../../../src/art/succubus-rig.ts'
 
 const which = process.argv[2] ?? 'walk'
 const rig = { walk: succubusWalkKeyRig, kiss: succubusKissKeyRig, idle: succubusRig }[which]
@@ -43,6 +43,6 @@ parts.forEach((p, n) => {
   }
   oy += (y1 - y0) * S + GAP
 })
-const out = path.resolve(process.cwd(), '_preview', `succubus_fill_${which}${process.argv[4] ? '_' + process.argv[4] : ''}.png`)
+const out = path.resolve(process.cwd(), '_preview/succubus-rig', `succubus-fill-${which}${process.argv[4] ? '-' + process.argv[4] : ''}.png`)
 writePng(out, W, H, buf)
 console.log('wrote', out, W, H, '파츠 순서:', parts.map((p, i) => `${i + 1}=${rig.def.labels[p]}`).join(', '))

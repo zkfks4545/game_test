@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { witchPalette } from '../src/art/witch-source.ts'
-import { writePng, hexRgb } from '../scripts/pixel-io.mjs'
+import { witchPalette } from '../../../src/art/witch-source.ts'
+import { writePng, hexRgb, readPngAsBgr } from '../../pixel-io.mjs'
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
 function arg(name, fallback) {
@@ -15,9 +15,9 @@ const H = Number(arg('--h', 1024))
 const targetH = Number(arg('--target-h', 104))
 const outTs = arg('--out-ts', 'src/art/witch-walk-source.ts')
 const exportName = arg('--export', 'witchWalkRows')
-const previewName = arg('--preview', 'witch_walk_quantized.png')
+const previewName = arg('--preview', 'witch-walk-quantized.png')
 
-const raw = fs.readFileSync(path.resolve(process.cwd(), rawPath))
+const raw = readPngAsBgr(path.resolve(process.cwd(), rawPath))
 const getRgb = (x, y) => {
   const i = (y * W + x) * 3
   return [raw[i + 2], raw[i + 1], raw[i]]
@@ -122,7 +122,7 @@ for (let y = 0; y < outH; y++) {
     }
   }
 }
-writePng(path.resolve(process.cwd(), '_preview', previewName), outW * sc, outH * sc, pngBuf)
+writePng(path.resolve(process.cwd(), '_preview/witch-rig', previewName), outW * sc, outH * sc, pngBuf)
 const ts = `// 마녀 키포즈 시안 (${outW}x${outH}, witchPalette 공유)\nexport const ${exportName}: string[] = ${JSON.stringify(rows, null, 2)}\n`
 fs.writeFileSync(path.resolve(process.cwd(), outTs), ts, 'utf8')
-console.log(`Wrote ${outTs} (${outW}x${outH}) -> _preview/${previewName}`)
+console.log(`Wrote ${outTs} (${outW}x${outH}) -> _preview/witch-rig/${previewName}`)

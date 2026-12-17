@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { witchRig, witchAttackFxPoses } from '../src/art/witch-rig.ts'
+import { witchRig, witchAttackFxPoses } from '../../../src/art/witch-rig.ts'
 
 const fw = witchRig.frameW
 const fh = witchRig.frameH
@@ -326,5 +326,5 @@ const html = `<!doctype html>
 </html>
 `
 
-fs.writeFileSync(path.resolve(process.cwd(), '_preview/witch-rig-viewer.html'), html, 'utf8')
-console.log('Wrote _preview/witch-rig-viewer.html')
+fs.writeFileSync(path.resolve(process.cwd(), '_preview/witch-rig/witch-rig-viewer.html'), html, 'utf8')
+console.log('Wrote _preview/witch-rig/witch-rig-viewer.html')

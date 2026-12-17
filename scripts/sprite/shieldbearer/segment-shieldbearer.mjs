@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { shieldbearerPalette, shieldbearerRows } from '../src/art/shieldbearer-source.ts'
-import { writePng, hexRgb } from '../scripts/pixel-io.mjs'
+import { shieldbearerPalette, shieldbearerRows } from '../../../src/art/shieldbearer-source.ts'
+import { writePng, hexRgb } from '../../pixel-io.mjs'
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
 const H = shieldbearerRows.length

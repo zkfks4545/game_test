@@ -1,9 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { witchRig, walkKeyRig, attackKeyRig } from '../src/art/witch-rig.ts'
-import { writePng, hexRgb } from '../scripts/pixel-io.mjs'
+import { witchRig, walkKeyRig, attackKeyRig } from '../../../src/art/witch-rig.ts'
+import { writePng, hexRgb } from '../../pixel-io.mjs'
 
-const outDir = path.resolve(process.cwd(), '_preview')
+const outDir = path.resolve(process.cwd(), '_preview/witch-rig')
 const PARTS = ['hat', 'head', 'hairBack', 'body', 'armBack', 'armFront', 'potion', 'legFront', 'legBack']
 
 const rigs = [
@@ -57,6 +57,6 @@ rigs.forEach(({ rig }, r) => {
   })
 })
 
-const outPath = path.join(outDir, 'witch_parts_exploded.png')
+const outPath = path.join(outDir, 'witch-parts-exploded.png')
 writePng(outPath, W, H, buf)
-console.log('Generated _preview/witch_parts_exploded.png', W + 'x' + H)
+console.log('Generated _preview/witch-rig/witch-parts-exploded.png', W + 'x' + H)

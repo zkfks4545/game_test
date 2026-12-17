@@ -1,9 +1,9 @@
 import path from 'node:path'
-import { clericRig } from '../src/art/cleric-rig.ts'
-import { clericRows, clericPalette } from '../src/art/cleric-source.ts'
-import { writePng, hexRgb } from '../scripts/pixel-io.mjs'
+import { clericRig } from '../../../src/art/cleric-rig.ts'
+import { clericRows, clericPalette } from '../../../src/art/cleric-source.ts'
+import { writePng, hexRgb } from '../../pixel-io.mjs'
 
-const outDir = path.resolve(process.cwd(), '_preview')
+const outDir = path.resolve(process.cwd(), '_preview/cleric-rig')
 const fw = clericRig.frameW
 const fh = clericRig.frameH
 const anims = ['idle', 'walk', 'attack']
@@ -60,5 +60,5 @@ anims.forEach((anim, r) => {
   }
 })
 
-writePng(path.join(outDir, 'cleric_sheet.png'), W, H, buf)
-console.log(`Wrote _preview/cleric_sheet.png (Idle F0 diff: ${f0Diff})`)
+writePng(path.join(outDir, 'cleric-sheet.png'), W, H, buf)
+console.log(`Wrote _preview/cleric-rig/cleric-sheet.png (Idle F0 diff: ${f0Diff})`)

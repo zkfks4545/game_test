@@ -1,11 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { witchPalette, witchRows } from '../src/art/witch-source.ts'
-import { witchRig, witchAttackFxPoses } from '../src/art/witch-rig.ts'
-import { writePng, encodeGif, hexRgb } from '../scripts/pixel-io.mjs'
+import { witchPalette, witchRows } from '../../../src/art/witch-source.ts'
+import { witchRig, witchAttackFxPoses } from '../../../src/art/witch-rig.ts'
+import { writePng, encodeGif, hexRgb } from '../../pixel-io.mjs'
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
-const outDir = path.resolve(process.cwd(), '_preview')
+const outDir = path.resolve(process.cwd(), '_preview/witch-rig')
 fs.mkdirSync(outDir, { recursive: true })
 
 // 1. Partmap inspection PNG (classify vs fill)
@@ -57,7 +57,7 @@ for (let y = 0; y < rh; y++) {
     }
   }
 }
-writePng(path.join(outDir, 'witch_partmap.png'), pmW, pmH, pmBuf)
+writePng(path.join(outDir, 'witch-partmap.png'), pmW, pmH, pmBuf)
 
 // 2. Idle F0 0-diff parity check vs witch-source.ts
 const renderAnim = (name) => witchRig.animation(name).poses.map((pose) => witchRig.render(pose))
@@ -112,10 +112,10 @@ const makeGif = (name, frames, delayMs, fxList = null) => {
   fs.writeFileSync(path.join(outDir, name), gifBuf)
 }
 
-makeGif('witch_idle.gif', idleFrames, 185)
-makeGif('witch_walk.gif', walkFrames, 75)
-makeGif('witch_attack.gif', atkFrames, 95)
-makeGif('witch_attack_fx.gif', atkFrames, 95, fxFrames)
+makeGif('witch-idle.gif', idleFrames, 185)
+makeGif('witch-walk.gif', walkFrames, 75)
+makeGif('witch-attack.gif', atkFrames, 95)
+makeGif('witch-attack-fx.gif', atkFrames, 95, fxFrames)
 
 // Combined 3-row sprite sheet PNG (Idle 6F, Walk 8F, Attack+FX 8F)
 const cols = 8
@@ -144,5 +144,5 @@ for (let r = 0; r < 3; r++) {
     }
   }
 }
-writePng(path.join(outDir, 'witch_sheet.png'), sheetW, sheetH, sheetBuf)
-console.log('Generated witch_partmap.png, witch_sheet.png, and GIFs in _preview/')
+writePng(path.join(outDir, 'witch-sheet.png'), sheetW, sheetH, sheetBuf)
+console.log('Generated witch-partmap.png, witch-sheet.png, and GIFs in _preview/witch-rig/')
