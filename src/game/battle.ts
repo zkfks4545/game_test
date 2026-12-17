@@ -8,9 +8,6 @@ import type { MistId, SpellId } from './spell-cards.ts'
 
 export type BattleStatus = 'fighting' | 'victory' | 'defeat'
 
-/** 카드를 써서 비어 있는 손패 칸 (다음 카드가 들어오기를 기다리는 중) */
-export const EMPTY_SLOT = -1
-
 /** 기본 생산 유닛이 전사할 때 돌려받는 골드: 생산가(총공세 할인 전 기본가) × 비율, 반올림 */
 export function basicDeathGold(unit: UnitId) {
   const line = productionLines.find((candidate) => candidate.unit === unit)
@@ -163,8 +160,8 @@ export class Battle {
   hand: number[] = []
   /** 다음에 손패로 들어올 카드. 미리 뽑아 두고 카드를 쓰면 빈자리에 넣는다 (화면에는 보여 주지 않는다) */
   next = 0
-  /** 카드를 써서 비운 손패 칸 (비운 순서). 맨 앞 칸부터 handRefillMs마다 하나씩 채운다 */
-  refillQueue: number[] = []
+  /** 카드를 써서 아직 채우지 않은 장수. handRefillMs마다 한 장씩 손패 끝에 들어온다 */
+  pendingDraws = 0
   nextDrawAt = Infinity
   readonly bases: Record<Side, Base>
   /** 렌더러가 매 프레임 가져가는 이벤트 */
@@ -245,7 +242,7 @@ export class Battle {
 
   /** 다음 카드가 들어오기까지 진행도 0~1. 손패가 다 차 있으면 1 */
   get drawProgress() {
-    if (this.refillQueue.length === 0) return 1
+    if (this.pendingDraws === 0) return 1
     return Math.max(0, Math.min(1, 1 - (this.nextDrawAt - this.elapsedMs) / handRefillMs))
   }
 
@@ -268,10 +265,10 @@ export class Battle {
       this.castSpell(card.spell, targetX)
     }
     this.gold -= card.cost
-    // 칸은 비워 두고, handRefillMs 뒤에 미리 뽑아 둔 다음 카드가 들어온다 (refillHand).
-    this.hand[slot] = EMPTY_SLOT
-    this.refillQueue.push(slot)
-    if (this.refillQueue.length === 1) this.nextDrawAt = this.elapsedMs + handRefillMs
+    // 쓴 카드는 손패에서 빠지고 남은 카드가 앞으로 당겨진다. handRefillMs 뒤에 미리 뽑아 둔 다음 카드가 끝에 들어온다 (refillHand).
+    this.hand.splice(slot, 1)
+    this.pendingDraws++
+    if (this.pendingDraws === 1) this.nextDrawAt = this.elapsedMs + handRefillMs
     return true
   }
 
@@ -834,13 +831,13 @@ export class Battle {
     return unit
   }
 
-  // 빈 칸을 비운 순서대로 하나씩 채운다. 새 다음 카드는 손패와 겹치지 않게 무작위로 뽑는다.
+  // 모자란 장수를 한 장씩 손패 끝에 채운다. 새 다음 카드는 손패와 겹치지 않게 무작위로 뽑는다.
   private refillHand() {
-    if (this.refillQueue.length === 0 || this.elapsedMs < this.nextDrawAt - 1e-6) return
-    const slot = this.refillQueue.shift()!
-    this.hand[slot] = this.next
+    if (this.pendingDraws === 0 || this.elapsedMs < this.nextDrawAt - 1e-6) return
+    this.pendingDraws--
+    this.hand.push(this.next)
     this.next = this.drawCard(this.hand)
-    this.nextDrawAt = this.refillQueue.length > 0 ? this.nextDrawAt + handRefillMs : Infinity
+    this.nextDrawAt = this.pendingDraws > 0 ? this.nextDrawAt + handRefillMs : Infinity
   }
 
   private drawCard(exclude: number[] = this.hand, kind?: (typeof battleCards)[number]['kind']) {
