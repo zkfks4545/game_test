@@ -915,7 +915,7 @@ kbd {
   cursor: pointer;
   transform-origin: 50% 100%;
   transform: translateX(-50%) translateY(calc(var(--drop) * var(--u))) rotate(var(--rot));
-  transition: transform .14s ease-out;
+  transition: transform .14s ease-out, left .32s cubic-bezier(.3, .8, .3, 1);
   z-index: var(--z);
 }
 .hand-slot:hover, .hand-slot:focus-visible {
@@ -925,10 +925,59 @@ kbd {
 }
 .hand-slot[aria-pressed="true"] { transform: translateX(-50%) translateY(calc(-8 * var(--u))); z-index: 40; }
 .hand-slot[aria-pressed="true"] .hand-card { filter: drop-shadow(0 0 calc(3 * var(--u)) #ffba52); }
-.hand-slot.fresh .hand-card { animation: deal 0.25s steps(3); }
-@keyframes deal {
-  from { transform: translateY(calc(10 * var(--u))); opacity: 0.2; }
+/* 새 카드: 마력 칸 쪽 덱(x≈38)에서 날아와 뒤집히며 앉고, 빛이 한 번 훑고 지나간다 */
+.hand-slot.fresh .hand-card:not(.consumed) { animation: card-draw .52s cubic-bezier(.2, .9, .3, 1.15) both; }
+.hand-slot.fresh .hand-card:not(.consumed)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, #fff8e6cc 48%, #ffd9f2aa 52%, transparent 65%) -150% 0 / 250% 100% no-repeat;
+  clip-path: inset(3% 1% 2% 1%);
+  animation: card-sheen .5s .42s ease-out both;
 }
+@keyframes card-draw {
+  0% { transform: translateX(calc((38 - var(--x)) * var(--u))) translateY(calc(10 * var(--u))) rotate(-20deg) rotateY(90deg) scale(.45); opacity: 0; }
+  55% { transform: translateY(calc(-9 * var(--u))) rotateY(0) scale(1.1); opacity: 1; filter: brightness(1.6) drop-shadow(0 0 calc(4 * var(--u)) #ffd27a); }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes card-sheen {
+  from { background-position: -150% 0; }
+  to { background-position: 250% 0; }
+}
+
+/* 쓴 카드: 떠오르며 빛나고 흩어진다 (용병 금빛, 마법 붉은 보랏빛) */
+.hand-card.consumed {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  pointer-events: none;
+  animation: card-consume .55s ease-in forwards;
+  --burst: #ffd27a;
+}
+.hand-card.spell.consumed { --burst: #ff6fb4; }
+@keyframes card-consume {
+  0% { transform: none; opacity: 1; filter: brightness(1); }
+  30% { transform: translateY(calc(-16 * var(--u))) scale(1.14); opacity: 1; filter: brightness(2.1) drop-shadow(0 0 calc(6 * var(--u)) var(--burst)); }
+  100% { transform: translateY(calc(-34 * var(--u))) scale(1.3); opacity: 0; filter: brightness(3) blur(calc(3 * var(--u))) drop-shadow(0 0 calc(10 * var(--u)) var(--burst)); }
+}
+
+/* 쓴 카드 자리는 사라지고 남은 카드가 새 자리로 미끄러진다 */
+.hand-slot.leaving { pointer-events: none; z-index: 60; }
+
+#draw-label { color: #c2aee8; font-size: calc(5.5 * var(--u)); }
+#battle-ui:not(.refilling) .gold .bar i { box-shadow: inset 0 calc(-1 * var(--u)) 0 #4a1f96, inset 0 var(--u) 0 #f2e6ff88, 0 0 calc(3 * var(--u)) #c59cff; }
+#battle-ui:not(.refilling) #draw-label { color: #e6d2ff; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hand-slot.fresh .hand-card, .hand-slot.fresh .hand-card::after { animation: none; }
+  .hand-card.consumed { animation-duration: .01s; }
+}
+:root[data-reduced-motion="true"] .hand-slot.fresh .hand-card,
+:root[data-reduced-motion="true"] .hand-slot.fresh .hand-card::after { animation: none; }
+:root[data-reduced-motion="true"] .hand-card.consumed { animation-duration: .01s; }
 
 .hand-card {
   --frame-x: 7.1264%;
