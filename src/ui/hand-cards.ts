@@ -89,7 +89,7 @@ function cardFacts(card: BattleCard) {
   const extra: string[] = []
   if (u.splash) extra.push(`반경 ${u.splash} 광역 공격`)
   if (u.dot) extra.push(`맞은 적에게 ${seconds(u.dot.durationMs)}간 초당 피해 ${u.dot.damagePerSecond}`)
-  if (u.stunMs) extra.push(`맞은 적을 ${seconds(u.stunMs)} 매혹(정지)`)
+  if (u.stunMs) extra.push(u.projectile === 'charm' ? `맞은 적을 ${seconds(u.stunMs)} 매혹(정지)` : `맞은 적을 ${seconds(u.stunMs)} 기절`)
   if (u.aura) extra.push(`주변 ${u.aura.radius}px 아군 공격속도 +${Math.round((u.aura.attackRate - 1) * 100)}%`)
   if (u.chain) extra.push(`적중 시 주변 ${u.chain.range}px 내 최대 ${u.chain.maxJumps}회 연쇄 확산`)
   if (u.ramp) extra.push(`공격할 때마다 공격속도 가속 (최대 ${u.ramp.maxStacks}중첩)`)

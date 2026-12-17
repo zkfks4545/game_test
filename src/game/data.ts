@@ -96,7 +96,8 @@ export const units = {
   vampire: {
     name: '드라큘라', side: 'monster', tier: 'merc', role: '근접 돌격',
     maxHealth: 800, damage: 65, range: 33, attackInterval: 1350, speed: 22, radius: 10,
-    projectile: 'melee', knockback: 10, lifesteal: 0.15,
+    // 2026-12-17: 넉백 10 → 20, 적중 시 0.5초 기절 추가
+    projectile: 'melee', knockback: 20, stunMs: 500, lifesteal: 0.15,
   },
   // 2026-12-14: 최상위 용병. 원거리 연쇄 확산 마력(최대 4인) + 주변 아군 몬스터 공격속도 +10% 상시 오라
   demonQueen: {
