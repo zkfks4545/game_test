@@ -29,15 +29,15 @@
 <div id="stage">
   <div id="shots"></div>
   <div id="card"></div>
-  <img id="title" src="../src/assets/title-screen.jpg" alt="">
+  <img id="title" src="../../docs/images/concepts/title-screen.jpg" alt="">
   <div id="veil"></div>
-  <img id="logo" src="../src/assets/title-logo.png" alt="WE ARE LEGION">
+  <img id="logo" src="../../src/assets/title-logo.png" alt="WE ARE LEGION">
   <div id="caption"></div>
   <div id="hint">클릭: 다음 · Esc: 스킵</div>
 </div>
 <script>
-const SB = '../src/assets/prologue/prologue-storyboard.webp'; // 1672x941
-const CC = '../src/assets/prologue/curse-concept.webp';       // 1672x941
+const SB = '../../src/assets/prologue/prologue-storyboard.webp'; // 1672x941
+const CC = '../../src/assets/prologue/curse-concept.webp';       // 1672x941
 // rect = [x, y, w, h] in source px, shown whole (letterboxed); each shot moves from a to b.
 // 콘티 패널은 그림 안에 대사가 있으므로 캡션 없이 패널 전체를 보여준다.
 const zoom = (r,f=.05) => [r[0]+r[2]*f/2, r[1]+r[3]*f/2, r[2]*(1-f), r[3]*(1-f)];

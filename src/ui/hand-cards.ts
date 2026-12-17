@@ -1,4 +1,4 @@
-// 전투 손패의 용병·마법 카드와 오른쪽 카드 정보 칸 (_preview/card-frame-redesign.html 시안 B안)
+// 전투 손패의 용병·마법 카드와 오른쪽 카드 정보 칸 (_preview/card-art/card-frame-redesign.html 시안 B안)
 import cardFramesUrl from '../assets/cards/card-frames.webp'
 import mercPortraitsUrl from '../assets/cards/merc-portraits.webp'
 import bloodMistCardUrl from '../assets/cards/blood-mist-card.webp'

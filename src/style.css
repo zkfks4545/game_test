@@ -899,7 +899,7 @@ kbd {
   font-size: calc(5 * var(--u));
 }
 
-/* ── 용병·마법 카드 손패: 부채꼴 (시안 _preview/card-frame-redesign.html) ── */
+/* ── 용병·마법 카드 손패: 부채꼴 (시안 _preview/card-art/card-frame-redesign.html) ── */
 .hand-area { position: absolute; inset: 0; pointer-events: none; }
 .cards { position: absolute; inset: 0; }
 .hand-slot {
