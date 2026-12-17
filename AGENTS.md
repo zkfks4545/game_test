@@ -108,7 +108,7 @@ Git 훅은 `--no-verify`로 우회될 수 있으므로 서버 쪽 보호를 함�
 
 - `_preview/` 최상위에는 파일을 두지 않는다. 미리보기는 `_preview/<대상>-<작업>/`(예: `succubus-rig/`, `mimic-motion/`, `card-art/`) 폴더에 넣는다.
 - 미리보기를 만드는 스크립트는 `_preview/`에 두지 않고 `scripts/`에 둔다(유닛 전용은 `scripts/sprite/<유닛>/`). `_preview/`에는 결과물만 둔다.
-- 다시 만들 수 있는 중간 파일(원시 픽셀 덤프 `*.bin` 등)은 Git에 올리지 않는다. `.gitignore`가 `*.bin`을 막는다.
+- 스프라이트의 원본 원화(시안)는 무손실 PNG로 `_preview/<유닛>-rig/source/`에 보관한다. 원시 픽셀 덤프(`*.bin`)는 Git에 올리지 않는다(`.gitignore`가 막는다). 덤프로만 남은 원화는 PNG로 변환해 보관한다.
 - 새 파일·폴더 이름은 영문 kebab-case로 쓴다(공백·한글·`_` 섞기 금지). 이미 import로 참조되는 `src/` 파일 이름은 정리 작업 때만 바꾼다.
 - `src/assets/`에는 게임이 실제로 불러오는 에셋만 둔다. 참고용 원화·컨셉은 `docs/images/`에 둔다.
 - `src/art/`와 `src/assets/`는 유닛 단위로 나눈다.
