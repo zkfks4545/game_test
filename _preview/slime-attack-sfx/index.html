@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>슬라임 공격음 후보 (GEN_1)</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #1d1b24; color: #eee; max-width: 760px; margin: 32px auto; padding: 0 16px; }
+  h1 { font-size: 20px; } h2 { font-size: 16px; margin-top: 28px; color: #b9f0a8; }
+  p, li { color: #bbb; font-size: 14px; line-height: 1.6; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border-bottom: 1px solid #333; padding: 8px; text-align: left; font-size: 14px; }
+  button { background: #3b6e35; color: #fff; border: 0; border-radius: 6px; padding: 8px 14px; margin: 2px; cursor: pointer; font-size: 14px; }
+  button.raw { background: #555; } button.stop { background: #8a3a3a; }
+  label { font-size: 14px; margin-right: 16px; }
+  #log { font-family: monospace; font-size: 12px; color: #888; min-height: 1.4em; }
+</style>
+</head>
+<body>
+<h1>슬라임 공격음 후보: gelatin_hit(GEN_1)</h1>
+<p>원본 테이크 묶음에서 소리가 꽉 찬 타격 3개를 잘라 냈습니다. 다듬은 판은 220ms 길이에 끝 70ms를 서서히 줄였고, 8kHz 위 고음을 4dB 낮췄으며, 최대 음량을 -8dB로 맞췄습니다.
+개발 서버에서 <code>/_preview/slime-attack-sfx/</code>로 여세요(파일로 직접 열면 소리를 불러오지 못합니다).</p>
+
+<label>전체 음량 <input id="vol" type="range" min="0" max="1" step="0.05" value="0.8"></label>
+<label><input id="jitter" type="checkbox" checked> 재생마다 음 높이 ±5%</label>
+
+<h2>1. 하나씩 듣기</h2>
+<table>
+  <tr><th>후보</th><th>원본 위치</th><th>다듬은 판</th><th>원본 자른 것 (400ms)</th></tr>
+  <tr><td>A</td><td>0.07초</td><td><button data-play="slime-attack-a">A 재생</button></td><td><button class="raw" data-play="raw-a">원본 A</button></td></tr>
+  <tr><td>B</td><td>2.98초</td><td><button data-play="slime-attack-b">B 재생</button></td><td><button class="raw" data-play="raw-b">원본 B</button></td></tr>
+  <tr><td>C</td><td>6.46초</td><td><button data-play="slime-attack-c">C 재생</button></td><td><button class="raw" data-play="raw-c">원본 C</button></td></tr>
+</table>
+
+<h2>2. 무작위로 번갈아 듣기</h2>
+<p>게임에서처럼 A·B·C 중 하나를 무작위로 골라 재생합니다.</p>
+<button id="rand">무작위 1회</button>
+<button id="seq">1초 간격 8회</button>
+
+<h2>3. 여러 마리 동시 공격</h2>
+<p>슬라임 공격 간격(1초)대로 N마리가 서로 다른 박자에 공격할 때 겹치는 소리입니다. 많이 겹칠 때 귀가 피곤하지 않은지 확인하세요.</p>
+<label>마리 수 <input id="count" type="number" min="1" max="30" value="8" style="width:56px"></label>
+<button id="swarm">시작</button> <button class="stop" id="stop">정지</button>
+<div id="log"></div>
+
+<script>
+const names = ['slime-attack-a', 'slime-attack-b', 'slime-attack-c', 'raw-a', 'raw-b', 'raw-c'];
+const ctx = new AudioContext();
+const master = ctx.createGain(); master.connect(ctx.destination);
+const vol = document.getElementById('vol');
+const setVol = () => master.gain.value = +vol.value; vol.oninput = setVol; setVol();
+const buffers = {};
+const ready = Promise.all(names.map(async n => {
+  const r = await fetch(n + '.wav'); buffers[n] = await ctx.decodeAudioData(await r.arrayBuffer());
+}));
+const log = msg => document.getElementById('log').textContent = msg;
+async function play(name, when = 0) {
+  await ready; if (ctx.state !== 'running') await ctx.resume();
+  const s = ctx.createBufferSource(); s.buffer = buffers[name];
+  if (document.getElementById('jitter').checked) s.playbackRate.value = 1 + (Math.random() * 2 - 1) * 0.05;
+  s.connect(master); s.start(ctx.currentTime + when);
+}
+const pick = () => ['slime-attack-a', 'slime-attack-b', 'slime-attack-c'][Math.floor(Math.random() * 3)];
+document.querySelectorAll('[data-play]').forEach(b => b.onclick = () => play(b.dataset.play));
+document.getElementById('rand').onclick = () => { const n = pick(); log(n); play(n); };
+document.getElementById('seq').onclick = () => { for (let i = 0; i < 8; i++) play(pick(), i); };
+let timers = [];
+document.getElementById('stop').onclick = () => { timers.forEach(clearInterval); timers = []; log('정지'); };
+document.getElementById('swarm').onclick = async () => {
+  await ready; document.getElementById('stop').onclick();
+  const n = Math.max(1, Math.min(30, +document.getElementById('count').value));
+  for (let i = 0; i < n; i++) {
+    const offset = Math.random() * 1000;
+    timers.push(setTimeout(() => { play(pick()); timers.push(setInterval(() => play(pick()), 1000)); }, offset));
+  }
+  log(`${n}마리 공격 중`);
+};
+</script>
+</body>
+</html>
