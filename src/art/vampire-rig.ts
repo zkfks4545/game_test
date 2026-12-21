@@ -1003,7 +1003,7 @@ const def: RigDef<VampirePart> = {
   legs: { front: 'legFront', back: 'legBack', hipRow: 73, kneeRow: 85, footRow: 101, hipFollow: 0.58 },
   glow: { part: 'orb', colors: ['#400715', '#8f223d', '#b42e4c', '#f49cca', '#fdccf6'], center: [10, 26] },
   windupFrames: 2,
-  scale: 0.7, // 2026-12-21: 0.56에서 1.25배
+  scale: 0.82, // 대기 시 서큐버스의 뿔 포함 높이에 맞춘다.
   animations: [
     {
       name: 'idle',

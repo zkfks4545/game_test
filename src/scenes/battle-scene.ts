@@ -67,6 +67,9 @@ interface UnitView {
   prevRampMaxed?: boolean
 }
 
+// 주먹 도달 거리와 손의 발광 위치를 측정한 원래 전투 배율
+const VAMPIRE_POSE_SCALE = 0.56
+
 export class BattleScene extends Phaser.Scene {
   private battle!: Battle
   private hud!: BattleHud
@@ -451,7 +454,7 @@ export class BattleScene extends Phaser.Scene {
         if (reach !== undefined) {
           const direction = dir[unit.side]
           const faceX = view.punchTarget.x - direction * 4
-          const reachX = reach * view.scale / 0.56
+          const reachX = reach * view.scale / VAMPIRE_POSE_SCALE
           spriteX = direction * Math.min(direction * spriteX, Math.round(direction * faceX - reachX))
         }
       }
@@ -1021,8 +1024,9 @@ export class BattleScene extends Phaser.Scene {
     const hand = charging
       ? windup[0] === frame ? [15, 34] : [7, 29]
       : strikeStep === 0 ? [30, 31] : [43, 31]
-    const fistX = Math.round(x + direction * hand[0])
-    const fistY = Math.round(y - hand[1])
+    const poseScale = view.scale / VAMPIRE_POSE_SCALE
+    const fistX = Math.round(x + direction * hand[0] * poseScale)
+    const fistY = Math.round(y - hand[1] * poseScale)
     if (charging) {
       const shimmer = Math.floor(elapsed / 80) % 2
       this.bars.fillStyle(0xe48bbd, 0.8)
@@ -1043,7 +1047,8 @@ export class BattleScene extends Phaser.Scene {
       .setOrigin(0.5, 1).setFlipX(unit.side === 'human').setScale(sheet.scale ?? 1)
       .setTintFill(0xb76587).setAlpha(0.3).setDepth(y - 1)
     this.tweens.add({ targets: ghost, alpha: 0, duration: 230, onComplete: () => ghost.destroy() })
-    const wake = this.add.image(unit.x + direction * 7, y - 30, 'fx-vampireWake')
+    const wakeHeight = Math.round(30 * (sheet.scale ?? 1) / VAMPIRE_POSE_SCALE)
+    const wake = this.add.image(unit.x + direction * 7, y - wakeHeight, 'fx-vampireWake')
       .setFlipX(unit.side === 'human').setDepth(y - 2).setAlpha(0.95)
     this.tweens.add({
       targets: wake, x: wake.x + direction * 4, alpha: 0, delay: 55, duration: 180,
