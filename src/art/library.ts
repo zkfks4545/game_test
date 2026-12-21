@@ -59,6 +59,33 @@ const mercPortraitCrops: Partial<Record<UnitId, [x: number, y: number, size: num
   demonQueen: [52, 6, 50],
 }
 
+// 확대 시 얇은 눈매와 옷 주름이 묻히지 않게 불투명한 도트 사이의 명암만 보강한다.
+// 시트 생성 때 한 번만 처리하고 투명 경계와 인접 프레임은 섞지 않는다.
+function sharpenBattleSheet({ canvas, frameW }: Sheet) {
+  const ctx = canvas.getContext('2d')!
+  const { width, height } = canvas
+  const image = ctx.getImageData(0, 0, width, height)
+  const pixels = image.data
+  const light = new Uint8Array(width * height)
+  for (let i = 0; i < light.length; i++) {
+    const p = i * 4
+    light[i] = (pixels[p] + 2 * pixels[p + 1] + pixels[p + 2]) >> 2
+  }
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x
+      const p = i * 4
+      if (pixels[p + 3] !== 255 || x % frameW === 0 || x % frameW === frameW - 1) continue
+      if (pixels[p - 1] !== 255 || pixels[p + 7] !== 255 ||
+          pixels[p - width * 4 + 3] !== 255 || pixels[p + width * 4 + 3] !== 255) continue
+      const mean = (light[i - 1] + light[i + 1] + light[i - width] + light[i + width]) / 4
+      const boost = Math.max(-18, Math.min(18, (light[i] - mean) * 0.45))
+      for (let c = 0; c < 3; c++) pixels[p + c] += boost
+    }
+  }
+  ctx.putImageData(image, 0, 0)
+}
+
 export async function initArt(): Promise<Art> {
   const bases = await loadBases()
   const unitSheets = buildUnitSheets()
@@ -75,6 +102,12 @@ export async function initArt(): Promise<Art> {
   unitSheets.gargoyle = buildGargoyleRigSheet(gargoyleRigA)
   const portraits = {} as Record<UnitId, string>
   for (const id of Object.keys(units) as UnitId[]) portraits[id] = id === 'gargoyle' ? gargoyleCardUrl : portrait(unitSheets[id], id === 'witch' && witchCodex ? [31, 25, 36] : mercPortraitCrops[id])
+
+  // 카드 초상은 원래 팔레트를 유지한다.
+  for (const id of ['demonQueen', 'vampire', 'succubus', 'gargoyle', 'swordsman'] as const) {
+    sharpenBattleSheet(unitSheets[id])
+  }
+  if (!witchCodex) sharpenBattleSheet(unitSheets.witch)
 
   const canvases: Record<string, HTMLCanvasElement> = {
     ...bases,
