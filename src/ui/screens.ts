@@ -5,6 +5,9 @@ import titleCelHumansUrl from '../assets/title-cel-human-formation.png'
 import titleCelMonstersUrl from '../assets/title-cel-monsters-restored.png'
 import titleFrameUrl from '../assets/title-layer-frame.png'
 import titleLogoUrl from '../assets/title-logo.png'
+import stageVictoryArtUrl from '../assets/stage-victory.png'
+import defeatArtUrl from '../assets/result-defeat.png'
+import finalVictoryArtUrl from '../assets/result-final.png'
 
 type ScreenId = 'title' | 'battle' | 'result'
 type MenuAct = 'start' | 'load' | 'options' | 'exit'
@@ -377,6 +380,12 @@ function victoryMessage(region: Region, next: string) {
   return { summary: `“${line}”`, target: `다음 목표는 ${next}${hasBatchim ? '이다' : '다'}!` }
 }
 
+const resultArt = {
+  'stage-victory': { src: stageVictoryArtUrl, alt: '불타는 요새 앞에서 승리를 축하하는 마왕군' },
+  defeat: { src: defeatArtUrl, alt: '쓰러진 마왕군과 깃발을 들고 환호하는 인간 기사단' },
+  final: { src: finalVictoryArtUrl, alt: '왕궁 왕좌에 앉아 승리를 축하하는 마왕과 군단' },
+}
+
 export interface ResultInfo {
   region: Region
   victory: boolean
@@ -409,14 +418,21 @@ export function showResult(info: ResultInfo) {
 
   roots.result.hidden = false
   roots.result.dataset.outcome = info.victory ? 'victory' : 'defeat'
-  roots.result.classList.toggle('stage-victory', info.victory && !info.allCleared)
+  // 스테이지 승리·패배·최종 승리가 같은 배치(왼쪽 원화 + 오른쪽 기록)를 쓰고 원화와 색만 바꾼다.
+  const screen = info.allCleared ? 'final' : info.victory ? 'stage-victory' : 'defeat'
+  const art = resultArt[screen]
+  const artImage = roots.result.querySelector<HTMLImageElement>('.result-art')!
+  artImage.src = art.src
+  artImage.alt = art.alt
+  roots.result.dataset.screen = screen
+  roots.result.classList.add('illustrated')
   roots.result.querySelector('h2')!.textContent = info.allCleared ? '전체 클리어!' : info.victory ? '승리!' : '패배…'
   const message = info.victory && !info.allCleared && info.nextStageName
     ? victoryMessage(info.region, info.nextStageName)
     : undefined
   roots.result.querySelector('.summary')!.textContent = message?.summary ?? (info.allCleared
-    ? '왕도의 성벽마저 무너졌다. 군단이 인간의 땅을 손에 넣었다.'
-    : '군단의 둥지가 함락되었다. 전략을 바꿔 다시 도전하자.')
+    ? '왕도의 성벽마저 무너졌다.\n군단이 인간의 땅을 손에 넣었다.'
+    : '군단의 둥지가 함락되었다.\n전략을 바꿔 다시 도전하자.')
   roots.result.querySelector('.next-target')!.textContent = message?.target ?? ''
   roots.result.querySelector('.stage-line')!.textContent = info.stageText
   roots.result.querySelector('[data-stat="time"]')!.textContent = info.timeText

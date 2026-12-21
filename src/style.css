@@ -1188,19 +1188,19 @@ kbd {
 .result-box button:focus-visible { outline: var(--u) solid var(--gold); outline-offset: var(--u); }
 .slot[data-mode="locked"] .cost { visibility: hidden; }
 
-/* 거점 점령 화면은 640×360 중 왼쪽 정사각형을 원화에 할당한다. */
-.stage-victory-art { display: none; }
-#result-ui.stage-victory {
+/* 결과 화면(스테이지 승리·패배·최종 승리)은 640×360 중 왼쪽 정사각형을 원화에 할당한다. 세 화면이 같은 배치를 쓴다. */
+.result-art { display: none; }
+#result-ui.illustrated {
   grid-template-columns: calc(360 * var(--u)) 1fr;
   background: var(--night);
   font-size: calc(10 * var(--u));
 }
-.stage-victory .stage-victory-art {
+.illustrated .result-art {
   display: block;
   width: 100%;
   height: auto;
 }
-.stage-victory .result-box {
+.illustrated .result-box {
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -1212,25 +1212,25 @@ kbd {
   background: radial-gradient(ellipse at 50% 0%, #57234e, transparent 65%), var(--panel);
   box-shadow: inset 0 0 0 calc(4 * var(--u)) var(--panel), inset 0 0 0 calc(5 * var(--u)) var(--brass);
 }
-.stage-victory .stage-line {
+.illustrated .stage-line {
   order: -1;
   margin: 0 0 calc(5 * var(--u));
   font-size: inherit;
   color: #ffe0af;
 }
-.stage-victory .stage-line::before,
-.stage-victory .stage-line::after {
+.illustrated .stage-line::before,
+.illustrated .stage-line::after {
   content: '◆';
   margin: 0 1em;
   color: var(--gold);
   font-size: .7em;
   vertical-align: middle;
 }
-.stage-victory h2 {
+.illustrated h2 {
   font-size: calc(38 * var(--u));
   text-shadow: 0 calc(3 * var(--u)) #902f45, 0 calc(5 * var(--u)) var(--outline);
 }
-.stage-victory .summary {
+.illustrated .summary {
   margin: calc(10 * var(--u)) 0 0;
   color: var(--ink);
   font-size: calc(11 * var(--u));
@@ -1238,40 +1238,71 @@ kbd {
   line-height: 1.5;
 }
 .next-target:empty { display: none; }
-.stage-victory .next-target {
+.illustrated .next-target {
   margin: calc(6 * var(--u)) 0 calc(12 * var(--u));
   color: var(--gold);
   font-size: calc(11 * var(--u));
   font-weight: 700;
 }
-.stage-victory dl {
+.illustrated dl {
   gap: calc(7 * var(--u));
   margin-bottom: calc(18 * var(--u));
   padding: calc(12 * var(--u)) calc(10 * var(--u));
   border-block: var(--u) solid var(--brass);
   background: #140a1c66;
 }
-.stage-victory dd { color: #ffe0af; }
-.stage-victory .buttons {
+.illustrated dd { color: #ffe0af; }
+.illustrated .buttons {
   display: grid;
   grid-template-columns: 1fr 1fr;
 }
-.stage-victory button { padding: calc(6 * var(--u)) 0; }
-.stage-victory button.primary {
+.illustrated button { padding: calc(6 * var(--u)) 0; }
+.illustrated button.primary {
   grid-column: 1 / -1;
   font-size: calc(12 * var(--u));
   background: var(--wine-light);
   box-shadow: inset 0 0 0 var(--u) var(--gold), 0 calc(2 * var(--u)) 0 var(--outline);
 }
-.stage-victory button:hover { filter: brightness(1.25); }
+.illustrated button:hover { filter: brightness(1.25); }
+/* 다음 목표 줄이 없는 화면(패배·최종 승리)은 대사와 기록 사이 간격을 같은 크기로 둔다 */
+.illustrated .summary:has(+ .next-target:empty) { margin-bottom: calc(18 * var(--u)); }
+/* 다시 하기가 주 버튼이면 타이틀로 버튼이 혼자 남으므로 한 줄을 채운다 */
+.illustrated button.primary + button[data-act="title"] { grid-column: 1 / -1; }
+
+/* 패배: 같은 배치에 금빛 대신 차갑게 가라앉은 색 */
+#result-ui.illustrated[data-screen="defeat"] .result-box {
+  border-left-color: #8a7aa6;
+  background: radial-gradient(ellipse at 50% 0%, #2f2a52, transparent 65%), var(--panel);
+}
+#result-ui.illustrated[data-screen="defeat"] h2 {
+  color: #c0a0c8;
+  text-shadow: 0 calc(3 * var(--u)) #3b2a55, 0 calc(5 * var(--u)) var(--outline);
+}
+#result-ui.illustrated[data-screen="defeat"] .stage-line::before,
+#result-ui.illustrated[data-screen="defeat"] .stage-line::after { color: #8a7aa6; }
+
+/* 최종 승리: 같은 배치에 금빛을 조금 더 강하게 */
+#result-ui.illustrated[data-screen="final"] .result-box {
+  background: radial-gradient(ellipse at 50% 0%, #7a3a3a, transparent 70%), var(--panel);
+}
+#result-ui.illustrated[data-screen="final"] h2 {
+  text-shadow: 0 0 calc(8 * var(--u)) #ffcf5a88, 0 calc(3 * var(--u)) #902f45, 0 calc(5 * var(--u)) var(--outline);
+}
 
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-reduced-motion="true"]) .stage-victory h2 {
+  :root:not([data-reduced-motion="true"]) .illustrated h2 {
     animation: victory-stamp 350ms ease-out;
+  }
+  :root:not([data-reduced-motion="true"]) #result-ui.illustrated[data-screen="defeat"] h2 {
+    animation: defeat-sink 600ms ease-out;
   }
 }
 @keyframes victory-stamp {
   from { transform: scale(1.35); opacity: 0; }
   65% { transform: scale(.95); opacity: 1; }
   to { transform: scale(1); }
+}
+@keyframes defeat-sink {
+  from { transform: translateY(calc(-8 * var(--u))); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
 }
