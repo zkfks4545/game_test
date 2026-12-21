@@ -445,7 +445,7 @@ export const witchDef: RigDef<WitchPart> = {
   glow: { part: 'potion', colors: [emeraldDark, emeraldMid, emeraldBright, emeraldSpec], center: [10, 33] },
   muzzle: { part: 'armFront', point: [-5, 22], attackFrame: 4 },
   windupFrames: 3,
-  scale: 0.7, // 2026-12-21: 0.56에서 1.25배
+  scale: 0.86, // 2026-12-21: 0.56 → 0.7 → 0.86 (서큐버스보다 크고 마왕보다 작게)
   animations: [
     {
       name: 'idle',
