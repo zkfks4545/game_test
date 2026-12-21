@@ -94,6 +94,8 @@ export const humanWarriorDef: RigDef<WarriorPart> = {
   pad: { left: 10, right: 10, top: 4, bottom: 1 },
   legs: { front: 'legFront', back: 'legBack', hipRow: 26, kneeRow: 32, footRow: 36, hipFollow: 0.3 },
   windupFrames: 2,
+  // 2026-12-21: 전투에서 작아 보여 1.25배로 키움 (지정 전 기본값 1)
+  scale: 1.25,
   animations: [
     {
       name: 'idle', label: '대기', frameMs: 210,

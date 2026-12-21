@@ -1,0 +1,22 @@
+﻿<!doctype html><meta charset="utf-8"><title>용병 크기 비교 · 1스테이지</title>
+<iframe src="/" style="position:fixed;inset:0;width:100%;height:100%;border:none"></iframe>
+<script>
+const frame=document.querySelector('iframe')
+const timer=setInterval(()=>{
+ const game=frame.contentWindow.__legion?.game
+ if(!game?.scene.isActive('title'))return
+ clearInterval(timer)
+ const title=game.scene.getScene('title')
+ const scene=game.scene.getScene('battle')
+ scene.events.once('create',()=>{
+   const b=scene.battle
+   const positions = [107,185,254,319,407,480,537]
+   ;['demonQueen','witch','vampire','succubus','gargoyle','werecat','swordsman'].forEach((type,i)=>{
+      Object.assign(b.spawn(type),{x:positions[i],lane:5})
+   })
+   b.events.length=0
+   scene.setPaused(true)
+ })
+ title.scene.start('battle',{stage:0})
+},100)
+</script>

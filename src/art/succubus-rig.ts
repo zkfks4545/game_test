@@ -368,7 +368,7 @@ export const succubusDef: RigDef<SuccubusPart> = {
   muzzle: { part: 'forearm', point: [2, 71], attackFrame: 4 },
   // 준비 = 손을 입술로(2) + 키포즈 진입·정점(2). 전투에서 타격(하트 발사)은 타격 첫 프레임 = 발사 프레임(4)에 맞는다
   windupFrames: 4,
-  scale: 0.5,
+  scale: 0.625, // 2026-12-21: 0.5에서 1.25배
   animations: [
     {
       // 숨쉬기: 상체가 1~2도트 내려앉고 날개·꼬리·뒷머리가 반 박자 늦게 따라온다
