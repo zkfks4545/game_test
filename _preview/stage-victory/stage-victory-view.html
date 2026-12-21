@@ -81,7 +81,7 @@
       </section>
 
       <section id="result-ui" class="overlay" aria-live="polite" hidden>
-        <img class="stage-victory-art" src="/src/assets/stage-victory.png" alt="불타는 요새 앞에서 승리를 축하하는 마왕군">
+        <img class="result-art" alt="" draggable="false">
         <div class="result-box">
           <h2></h2>
           <p class="summary"></p>
@@ -137,7 +137,12 @@ for(let j=0;j<5;j++)for(let k=0;k<48;k++){
 if(!citadelSeen)errors.push(['citadel-only line never shown'])
 document.title=JSON.stringify({errors,unique:texts.size})
 const roll=new URLSearchParams(location.search).get('roll')
-render(i,roll===null?Math.floor(random()*48):Number(roll))
+// ?screen=defeat 또는 ?screen=final 이면 같은 배치의 패배·최종 승리 화면을 띄운다
+const screen=new URLSearchParams(location.search).get('screen')
+const last=stages.length-1
+if(screen==='defeat')showResult({region:s.region,victory:false,allCleared:false,timeText:'02:41',mercsHired:6,killed:87,stageText:(i+1)+'/'+stages.length+' '+s.name+' · '+s.difficulty,onTitle:()=>location.assign('/'),onRetry:()=>location.reload()})
+else if(screen==='final')showResult({region:stages[last].region,victory:true,allCleared:true,timeText:'05:48',mercsHired:14,killed:236,stageText:stages.length+'/'+stages.length+' '+stages[last].name+' · '+stages[last].difficulty,onTitle:()=>location.assign('/'),onRetry:()=>location.reload()})
+else render(i,roll===null?Math.floor(random()*48):Number(roll))
 </script>
   </body>
 </html>
