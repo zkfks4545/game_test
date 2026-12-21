@@ -1,0 +1,56 @@
+<!doctype html><html lang=ko><meta charset=utf-8><title>배경음악 매칭</title>
+<style>
+body{background:#14101c;color:#e8e0f0;font:14px sans-serif;margin:16px}
+h1{font-size:18px;margin:0 0 4px} p.note{color:#a99cbc;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(2,640px);gap:18px}
+.card{background:#1f1830;border:2px solid #3a2e52;border-radius:6px;padding:8px}
+.card.playing{border-color:#ffb84d}
+canvas{width:640px;height:360px;image-rendering:pixelated;display:block}
+.row{display:flex;gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap}
+button{background:#2e2446;color:#e8e0f0;border:1px solid #54467a;padding:5px 10px;border-radius:4px;cursor:pointer}
+button.on{background:#ffb84d;color:#221;border-color:#ffb84d}
+.verdict button.sel{background:#5fd18b;color:#122;border-color:#5fd18b}
+.verdict button.no.sel{background:#e06060;color:#fff;border-color:#e06060}
+h2{font-size:15px;margin:0 0 6px}
+#bar{position:sticky;top:0;background:#14101c;padding:8px 0;z-index:2;display:flex;gap:10px;align-items:center}
+#sum{white-space:pre;color:#cfe;font:13px monospace;margin-top:14px}
+</style>
+<h1>배경음악 × 스테이지 배경 매칭</h1>
+<p class=note>배경마다 곡을 눌러 들어 보고, 아래에서 어울리는 곡을 고르세요. 선택은 이 브라우저에만 저장돼요.</p>
+<div id=bar><span id=now>정지</span><button id=stop>■ 정지</button>
+<label>음량 <input id=vol type=range min=0 max=1 step=0.05 value=0.6></label>
+<label><input id=jump type=checkbox> 처음 도입 건너뛰기(5초부터)</label></div>
+<div class=grid id=grid></div>
+<div id=sum></div>
+<script type=module>
+import { paintRegion } from '/src/art/regions.ts'
+import { stages } from '/src/game/data.ts'
+import { sheetFrom } from '/src/art/pixel.ts'
+const tracks=[['mischief-march.mp3','장난꾸러기 진군'],['ember-frontline.m4a','불씨의 전선'],['siege-of-the-crown.m4a','왕도 공성전']]
+const audio=new Audio();audio.loop=true;audio.volume=0.6
+const save=JSON.parse(localStorage.bgmMatch||'{}')
+const grid=document.getElementById('grid');const cards=[]
+let cur=null
+function play(card,file,label,btn){
+  if(cur&&cur.btn===btn&&!audio.paused){audio.pause();btn.classList.remove('on');card.classList.remove('playing');document.getElementById('now').textContent='정지';return}
+  document.querySelectorAll('.row.play button').forEach(b=>b.classList.remove('on'));cards.forEach(c=>c.classList.remove('playing'))
+  audio.src='./audio/'+file;audio.currentTime=document.getElementById('jump').checked?5:0;audio.play()
+  btn.classList.add('on');card.classList.add('playing');cur={btn}
+  document.getElementById('now').textContent='재생 중: '+card.dataset.name+' ← '+label
+}
+function summary(){document.getElementById('sum').textContent='현재 선택\n'+stages.map((s,i)=>`${i+1}. ${s.name}: ${save[s.region]??'(미정)'}`).join('\n')}
+stages.forEach((s,i)=>{
+  const card=document.createElement('div');card.className='card';card.dataset.name=s.name
+  const src=sheetFrom([paintRegion(s.region)]).canvas;const c=document.createElement('canvas');c.width=src.width;c.height=src.height;const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(src,0,0)
+  card.innerHTML=`<h2>${i+1}. ${s.name} <small style="color:#998">(${s.region})</small></h2>`;card.append(c)
+  const row=document.createElement('div');row.className='row play'
+  tracks.forEach(([f,l])=>{const b=document.createElement('button');b.textContent='▶ '+l;b.onclick=()=>play(card,f,l,b);row.append(b)})
+  const v=document.createElement('div');v.className='row verdict';v.append('어울리는 곡:')
+  ;[...tracks.map(t=>t[1]),'안 씀'].forEach(l=>{const b=document.createElement('button');b.textContent=l;if(l==='안 씀')b.classList.add('no');if(save[s.region]===l)b.classList.add('sel')
+    b.onclick=()=>{v.querySelectorAll('button').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');save[s.region]=l;localStorage.bgmMatch=JSON.stringify(save);summary()};v.append(b)})
+  card.append(row,v);grid.append(card);cards.push(card)
+})
+summary()
+document.getElementById('stop').onclick=()=>{audio.pause();document.querySelectorAll('button.on').forEach(b=>b.classList.remove('on'));cards.forEach(c=>c.classList.remove('playing'));document.getElementById('now').textContent='정지'}
+document.getElementById('vol').oninput=e=>audio.volume=+e.target.value
+</script></html>
