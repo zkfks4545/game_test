@@ -110,7 +110,7 @@ export async function buildMimicSheet() {
 /**
  * 마왕 152x141 (고해상도): 대기 6F · 걷기 8F(손 위 구체 포함) · 마력 구체 시전 11F(7번째 칸에서 손바닥으로 발사).
  * Codex 미리보기의 프레임별 시간(대기 120~160ms, 걷기 82~92ms, 시전 48~190ms + 마지막 420ms)을 게임 규칙에 맞게 평균값으로 맞췄다.
- * 배율 0.75 (2026-12-21: 0.5 → 0.625로 키운 뒤, 서큐버스보다 크게 보이도록 다시 1.2배)
+ * 배율 0.85 (2026-12-21: 0.5 → 0.625 → 0.75 → 0.85. 가장 센 유닛이라 용병 중 가장 크게, 마녀·서큐버스보다 크게)
  */
 export async function buildDemonQueenSheet() {
   const [idle, walk, walkFx, attack, attackFx] = await Promise.all([queenIdleUrl, queenWalkUrl, queenWalkFxUrl, queenAttackUrl, queenAttackFxUrl].map(load))
@@ -121,7 +121,7 @@ export async function buildDemonQueenSheet() {
     attack: { image: attack, cellW: 152, fx: { image: attackFx, cellW: 216 } },
     strikeFrom: 6,
     frameMs: 135, walkMs: 86, attackMs: 90,
-    scale: 0.75,
+    scale: 0.85,
     // 발사 칸(6)에서 구체가 나타나는 손바닥 앞
     muzzle: [140, 48],
   })
