@@ -1,6 +1,6 @@
 // 전투 화면 HTML UI: 기지 체력, 시간, 자원, 생산라인, 용병 손패
 import { getArt } from '../art/library.ts'
-import { economy, productionLines, stages, unitStats } from '../game/data.ts'
+import { economy, handSize, productionLines, stages, unitStats } from '../game/data.ts'
 import { battleCards, spells } from '../game/spell-cards.ts'
 import { cardDetail, cardFace, cardName, installCardArt, layoutFan } from './hand-cards.ts'
 import type { Battle } from '../game/battle.ts'
@@ -115,9 +115,11 @@ export class BattleHud {
     const refilling = battle.pendingDraws > 0
     this.style('goldbar', $('.gold .bar i'), 'width', `${battle.drawProgress * 100}%`)
     root.classList.toggle('refilling', refilling)
+    // 게이지 아래 글자: 지금 들고 있는 카드 장수/손패 한도와 다음 카드까지 남은 시간 (2026-12-21)
+    const cardCount = `카드 ${battle.hand.length}/${handSize}`
     this.text('draw-label', $('#draw-label'), refilling
-      ? `다음 카드 ${Math.max(0, (battle.nextDrawAt - battle.elapsedMs) / 1000).toFixed(1)}초`
-      : '손패 가득')
+      ? `${cardCount} · ${Math.max(0, (battle.nextDrawAt - battle.elapsedMs) / 1000).toFixed(1)}초`
+      : `${cardCount} 가득`)
     this.text('lines', $('#line-count'), `${battle.lines.length}/${economy.maxLines}`)
 
     productionLines.forEach((line, i) => {
