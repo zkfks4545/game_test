@@ -318,7 +318,7 @@ export const gargoyleRigA = new Rig<GargoylePart>({
   protectOutlineEdges: true,
   pad: PAD,
   windupFrames: 3,
-  scale: 0.75,
+  scale: 0.9375, // 2026-12-21: 0.75에서 1.25배
   animations: [
     { name: 'idle', label: '대기 (6F)', frameMs: 120, poses: idlePoses },
     { name: 'walk', label: '비행 (6F)', frameMs: 100, poses: walkPoses },

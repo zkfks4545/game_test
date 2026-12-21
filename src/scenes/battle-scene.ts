@@ -455,8 +455,9 @@ export class BattleScene extends Phaser.Scene {
           spriteX = direction * Math.min(direction * spriteX, Math.round(direction * faceX - reachX))
         }
       }
-      const flightLift = unit.type === 'gargoyle' ? 10 : 0
-      if (flightLift) this.bars.fillStyle(0x130e21, 0.48).fillEllipse(spriteX, y, 22, 4)
+      // 가고일 비행 높이: 2026-12-21 10 → 15px (50% 상승), 그림자도 몸 크기(1.25배)에 맞춰 22×4 → 28×5
+      const flightLift = unit.type === 'gargoyle' ? 15 : 0
+      if (flightLift) this.bars.fillStyle(0x130e21, 0.48).fillEllipse(spriteX, y, 28, 5)
       sprite.setPosition(spriteX, y - flightLift).setDepth(y)
 
       sprite.setFrame(frame)
@@ -493,7 +494,8 @@ export class BattleScene extends Phaser.Scene {
       else sprite.clearTint()
 
       const ux = Math.round(unit.x)
-      const top = sprite.y - view.height + (unit.type === 'gargoyle' ? 14 : 6)
+      // 가고일은 프레임 위쪽 빈 칸만큼 체력바를 내린다 (2026-12-21: 몸 1.25배에 맞춰 14 → 18)
+      const top = sprite.y - view.height + (unit.type === 'gargoyle' ? 18 : 6)
       if (unit.health < unit.maxHealth) {
         const w = 16
         const x = ux - w / 2
