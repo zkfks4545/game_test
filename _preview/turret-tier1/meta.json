@@ -1,0 +1,132 @@
+{
+  "palette": [
+    "#1d0f24",
+    "#361f3d",
+    "#573c5e",
+    "#7c5c7c",
+    "#a88299",
+    "#cfaaa8",
+    "#f2d0ba",
+    "#ffe9cd",
+    "#472428",
+    "#6e3932",
+    "#98583f",
+    "#c27e53",
+    "#e2a874",
+    "#35334a",
+    "#52546e",
+    "#767c98",
+    "#9ea7c2",
+    "#ccd4e6",
+    "#5e182a",
+    "#99263a",
+    "#c93b4b",
+    "#e86366",
+    "#7d4a22",
+    "#b87628",
+    "#e8ab3c",
+    "#ffe078",
+    "#fff4e4",
+    "#ffffff"
+  ],
+  "castle": {
+    "w": 218,
+    "h": 426,
+    "drawScale": 0.5,
+    "worldX": 530,
+    "worldBottomY": 262,
+    "topY2": 98,
+    "leftX2": 1060
+  },
+  "groundY": 262,
+  "baseHumanX": 578,
+  "rangePx": 150,
+  "swordsman": {
+    "w": 66,
+    "h": 43,
+    "scale": 1.25,
+    "feetWorldX": 486,
+    "feetWorldY": 262
+  },
+  "anchors": {
+    "lower": {
+      "x": 26,
+      "y": 277,
+      "label": "LOWER PARAPET (GATE LEFT)"
+    },
+    "upper": {
+      "x": 48,
+      "y": 169,
+      "label": "UPPER LEFT TOWER"
+    }
+  },
+  "bolt": {
+    "w": 22,
+    "h": 7
+  },
+  "variants": [
+    {
+      "id": "a",
+      "file": "turret-a.png",
+      "title": "A: OUTPOST WOODEN BALLISTA",
+      "w": 66,
+      "h": 61,
+      "muzzleFrac": [
+        0.06,
+        0.39
+      ],
+      "seatOffsets": {
+        "lower": {
+          "dx": -2,
+          "dy": 4
+        },
+        "upper": {
+          "dx": 0,
+          "dy": 0
+        }
+      }
+    },
+    {
+      "id": "b",
+      "file": "turret-b.png",
+      "title": "B: ARMORED IRON BALLISTA",
+      "w": 66,
+      "h": 56,
+      "muzzleFrac": [
+        0.06,
+        0.39
+      ],
+      "seatOffsets": {
+        "lower": {
+          "dx": -2,
+          "dy": 6
+        },
+        "upper": {
+          "dx": 0,
+          "dy": 2
+        }
+      }
+    },
+    {
+      "id": "c",
+      "file": "turret-c.png",
+      "title": "C: ROYAL TWIN BALLISTA",
+      "w": 66,
+      "h": 58,
+      "muzzleFrac": [
+        0.06,
+        0.34
+      ],
+      "seatOffsets": {
+        "lower": {
+          "dx": -1,
+          "dy": 12
+        },
+        "upper": {
+          "dx": 0,
+          "dy": 6
+        }
+      }
+    }
+  ]
+}
