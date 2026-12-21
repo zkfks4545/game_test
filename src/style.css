@@ -1149,6 +1149,8 @@ kbd {
 :root[data-reduced-motion="true"] .hand-slot { transition: none; }
 
 /* ── 결과 ── */
+/* 손패 카드의 z-index(최대 60)가 전투 화면 밖으로 새어 결과 화면 위에 그려지지 않도록 전투 화면 안에 가둔다 */
+#battle-ui { isolation: isolate; }
 #result-ui {
   display: grid;
   place-items: center;
