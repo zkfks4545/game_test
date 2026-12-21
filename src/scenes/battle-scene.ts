@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
 import { getArt, unitKey } from '../art/library.ts'
+import { playSfx } from '../audio/sfx.ts'
 import { BASE_DRAW_SCALE, BASE_GATE_INSET } from '../art/bases.ts'
 import { paintRegion } from '../art/regions.ts'
 import { CANVAS_SCALE, sheetFrom } from '../art/pixel.ts'
@@ -324,6 +325,8 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'impact': {
         this.showImpact(event)
+        // 빗나간 공격(대상이 먼저 쓰러짐)은 소리를 내지 않는다
+        if (event.attackerType === 'slime' && (event.victims.length > 0 || event.hitBase)) playSfx('slimeAttack')
         break
       }
       case 'poisonTick': {

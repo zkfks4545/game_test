@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
 import { initArt } from './art/library.ts'
+import { initSfx } from './audio/sfx.ts'
 import { CANVAS_SCALE } from './art/pixel.ts'
 import { world } from './game/data.ts'
 import { BattleScene } from './scenes/battle-scene.ts'
@@ -15,6 +16,7 @@ function zoomFor() {
 }
 
 async function boot() {
+  initSfx()
   await initArt()
 
   const zoom = zoomFor()
@@ -30,6 +32,7 @@ async function boot() {
     roundPixels: true,
     scale: { mode: Phaser.Scale.NONE, zoom: zoom / CANVAS_SCALE },
     input: { keyboard: false, mouse: false, touch: false, gamepad: false },
+    // 효과음은 audio/sfx.ts가 Web Audio로 직접 낸다. Phaser 사운드는 쓰지 않는다.
     audio: { noAudio: true },
     scene: [TitleScene, BattleScene],
   })
