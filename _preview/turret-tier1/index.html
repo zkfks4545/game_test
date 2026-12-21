@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>1단계 방어 포탑 (성벽 노포) 시안 미리보기</title>
+  <title>방어 포탑 5종 시안 비교 (노포 3종 · 화염 투석기 · 성광 첨탑)</title>
   <style>
     :root {
       --bg: #140f1e;
@@ -16,6 +16,8 @@
       --muted: #b79ab2;
       --crimson: #b83244;
       --crimson-bright: #e05360;
+      --orange: #ff9430;
+      --sky: #9be8ff;
     }
     * { box-sizing: border-box; }
     body {
@@ -50,9 +52,22 @@
       font-size: 13px;
       color: var(--muted);
     }
-    .cards {
+    .section-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.02em;
+      margin: 0 0 8px;
+    }
+    .cards-3 {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .cards-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 14px;
       margin-bottom: 18px;
     }
@@ -62,7 +77,7 @@
       border-radius: 8px;
       padding: 12px 14px;
       cursor: pointer;
-      transition: border-color 0.14s ease, background 0.14s ease, transform 0.1s ease;
+      transition: border-color 0.14s ease, background 0.14s ease;
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -87,6 +102,14 @@
       font-size: 15px;
       color: var(--gold);
     }
+    .card-title.tier2 { color: var(--orange); }
+    .card-title.tier3 { color: #fff0a8; }
+    .card-badges {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-shrink: 0;
+    }
     .card-meta {
       font-size: 11px;
       color: var(--muted);
@@ -94,6 +117,10 @@
       padding: 2px 7px;
       border-radius: 4px;
       border: 1px solid #3c2b4e;
+    }
+    .card-meta.range {
+      color: #ffe078;
+      border-color: #5b4832;
     }
     .card-stage {
       height: 212px;
@@ -109,9 +136,12 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 10px 12px;
-      gap: 10px;
+      padding: 10px 14px;
+      gap: 12px;
       overflow: hidden;
+    }
+    .card-stage.tall {
+      height: 264px;
     }
     .card-stage img.zoom {
       image-rendering: pixelated;
@@ -126,7 +156,7 @@
       align-items: center;
       gap: 4px;
       flex-shrink: 0;
-      padding: 6px 8px;
+      padding: 8px 10px;
       background: rgba(20, 15, 30, 0.72);
       border: 1px solid #3c2b4e;
       border-radius: 4px;
@@ -228,11 +258,9 @@
       font-size: 12px;
       color: var(--muted);
     }
-    .hint strong {
-      color: #e8d5c8;
-    }
-    @media (max-width: 900px) {
-      .cards { grid-template-columns: 1fr; }
+    .hint strong { color: #e8d5c8; }
+    @media (max-width: 960px) {
+      .cards-3, .cards-2 { grid-template-columns: 1fr; }
       button.fire { margin-left: 0; }
     }
   </style>
@@ -240,15 +268,19 @@
 <body>
   <div class="wrap">
     <header>
-      <h1>1단계 방어 포탑 (성벽 노포) 시안 비교 · 스테이지 5 전초기지 망루</h1>
-      <div class="subtitle">기준: base-human.png (218×426, 배율 0.5) · 왼쪽 사격 · 사거리 150px · 검사 1.25배 크기 비교</div>
+      <h1>방어 포탑 5종 시안 비교 · 발리스타 A·B·C / 화염 투석기 / 성광 첨탑</h1>
+      <div class="subtitle">기준: base-human.png (218×426, 배율 0.5) · 왼쪽 사격 · 검사 1.25배 크기 비교</div>
     </header>
 
-    <section class="cards" id="cards">
+    <div class="section-label">발리스타 계열 (1단계 후보 · 또는 A→B→C 진화)</div>
+    <section class="cards-3" id="cards-ballista">
       <div class="card active" data-variant="a" role="button" tabindex="0">
         <div class="card-head">
           <span class="card-title">A안 · 전초기지 목재 노포</span>
-          <span class="card-meta" id="meta-a">66×61</span>
+          <div class="card-badges">
+            <span class="card-meta range">150px</span>
+            <span class="card-meta" id="meta-a">98×90</span>
+          </div>
         </div>
         <div class="card-stage">
           <img class="zoom" src="./turret-a.png" alt="A안 목재 노포" />
@@ -257,13 +289,16 @@
             <span>1× 원본</span>
           </div>
         </div>
-        <p class="card-desc">오크 목재 삼각대 + 강철 활대 + 붉은 깃발. 투박한 변방 전초기지 1단계 실루엣.</p>
+        <p class="card-desc">오크 목재 삼각대 + 강철 활대 + 붉은 깃발. 투박한 변방 전초기지 기본형.</p>
       </div>
 
       <div class="card" data-variant="b" role="button" tabindex="0">
         <div class="card-head">
           <span class="card-title">B안 · 철갑 회전 발리스타</span>
-          <span class="card-meta" id="meta-b">66×56</span>
+          <div class="card-badges">
+            <span class="card-meta range">150px</span>
+            <span class="card-meta" id="meta-b">98×83</span>
+          </div>
         </div>
         <div class="card-stage">
           <img class="zoom" src="./turret-b.png" alt="B안 철갑 발리스타" />
@@ -272,13 +307,16 @@
             <span>1× 원본</span>
           </div>
         </div>
-        <p class="card-desc">황금 십자 경사 방패판(만틀릿) + 뒤쪽 감개 톱니. 성채 기사단 방어 병기 톤 일치.</p>
+        <p class="card-desc">황금 십자 경사 방패판(만틀릿) + 뒤쪽 감개 톱니. 성채 기사단 방어 병기.</p>
       </div>
 
       <div class="card" data-variant="c" role="button" tabindex="0">
         <div class="card-head">
           <span class="card-title">C안 · 왕실 망루 중형 노포</span>
-          <span class="card-meta" id="meta-c">66×58</span>
+          <div class="card-badges">
+            <span class="card-meta range">150px</span>
+            <span class="card-meta" id="meta-c">98×86</span>
+          </div>
         </div>
         <div class="card-stage">
           <img class="zoom" src="./turret-c.png" alt="C안 왕실 중형 노포" />
@@ -287,7 +325,46 @@
             <span>1× 원본</span>
           </div>
         </div>
-        <p class="card-desc">석조 흉벽 포대 + 붉은 십자 휘장 + 상하 이중 활대. 성벽 위 존재감이 가장 강함.</p>
+        <p class="card-desc">석조 흉벽 포대 + 붉은 십자 휘장 + 상하 이중 활대. 존재감이 가장 강한 노포.</p>
+      </div>
+    </section>
+
+    <div class="section-label">공성 · 성광 계열 (2단계 화염 투석기 / 3단계 성광 첨탑)</div>
+    <section class="cards-2" id="cards-siege">
+      <div class="card" data-variant="catapult" role="button" tabindex="0">
+        <div class="card-head">
+          <span class="card-title tier2">2단계 · 화염 투석기 (고각 포격)</span>
+          <div class="card-badges">
+            <span class="card-meta range">180px · 광역 30px</span>
+            <span class="card-meta" id="meta-catapult">100×123</span>
+          </div>
+        </div>
+        <div class="card-stage tall">
+          <img class="zoom" src="./turret-catapult.png" alt="화염 투석기" />
+          <div class="native-box">
+            <img src="./turret-catapult.png" alt="화염 투석기 1배 크기" />
+            <span>1× 원본</span>
+          </div>
+        </div>
+        <p class="card-desc">석조 흉벽 + 비틀림 밧줄·톱니 감개 + 불타는 화염 바구니. 포물선 화염구로 착탄 시 광역 폭발.</p>
+      </div>
+
+      <div class="card" data-variant="spire" role="button" tabindex="0">
+        <div class="card-head">
+          <span class="card-title tier3">3단계 · 성광 첨탑 (차징 광탄)</span>
+          <div class="card-badges">
+            <span class="card-meta range">210px · 광역 22px</span>
+            <span class="card-meta" id="meta-spire">63×110</span>
+          </div>
+        </div>
+        <div class="card-stage tall">
+          <img class="zoom" src="./turret-spire.png" alt="성광 첨탑" />
+          <div class="native-box">
+            <img src="./turret-spire.png" alt="성광 첨탑 1배 크기" />
+            <span>1× 원본</span>
+          </div>
+        </div>
+        <p class="card-desc">백색-라벤더 첨탑 + 황금 양갈래 아치 + 부유 성광 수정. 0.4초 차징 예고 후 황금 성광탄 발사.</p>
       </div>
     </section>
 
@@ -298,6 +375,8 @@
           <button type="button" data-variant="a" class="active">A안 (목재 노포)</button>
           <button type="button" data-variant="b">B안 (철갑 발리스타)</button>
           <button type="button" data-variant="c">C안 (왕실 중형 노포)</button>
+          <button type="button" data-variant="catapult">화염 투석기</button>
+          <button type="button" data-variant="spire">성광 첨탑</button>
           <button type="button" data-variant="none">포탑 없음</button>
         </div>
 
@@ -306,6 +385,7 @@
           <button type="button" data-slot="lower" class="active">하단 성문 흉벽 (기본)</button>
           <button type="button" data-slot="upper">상단 좌측 성탑</button>
           <button type="button" data-slot="both">2슬롯 동시 비교</button>
+          <button type="button" data-slot="stage10">10스테이지 조합 (하단 투석기 + 상단 성광)</button>
         </div>
 
         <div class="group" id="zoom-btns">
@@ -315,18 +395,18 @@
         </div>
 
         <div class="group">
-          <button type="button" id="range-btn" class="active">사거리 표시 (150px)</button>
+          <button type="button" id="range-btn" class="active">사거리 표시</button>
         </div>
 
         <button type="button" id="fire-btn" class="fire">발사 테스트</button>
       </div>
 
       <div class="canvas-shell">
-        <canvas id="stage-canvas" width="640" height="360"></canvas>
+        <canvas id="stage-canvas" width="1280" height="720"></canvas>
       </div>
 
       <div class="hint">
-        <span id="bolt-hint"><strong>발사 연출:</strong> 0.25초 장전 후퇴 → 3px 반동 킥 + 포구 섬광 + 볼트(28×9) 고속 비행 · 단축키: 1/2/3/0, Space</span>
+        <span id="fire-hint"><strong>발사 연출:</strong> 0.25초 장전 후퇴 → 반동 킥 + 포구 섬광 + 볼트(28×9) 직사 · 단축키: 1~5/0, Space</span>
         <span id="status-text">현재: A안 · 하단 성문 흉벽 · 1× 전투 배율</span>
       </div>
     </section>
@@ -338,26 +418,31 @@
       slot: 'lower',
       zoom: 1,
       showRange: true,
-      firing: false,
-      fireStart: 0,
+      activeFires: [],
       shots: [],
+      bursts: [],
     }
 
     const variantLabels = {
       a: 'A안 (목재 노포)',
       b: 'B안 (철갑 발리스타)',
       c: 'C안 (왕실 중형 노포)',
+      catapult: '화염 투석기',
+      spire: '성광 첨탑',
       none: '포탑 없음',
     }
     const slotLabels = {
       lower: '하단 성문 흉벽',
       upper: '상단 좌측 성탑',
       both: '2슬롯 동시',
+      stage10: '10스테이지 조합 (하단 투석기 + 상단 성광)',
     }
 
     const canvas = document.getElementById('stage-canvas')
     const ctx = canvas.getContext('2d')
     const statusText = document.getElementById('status-text')
+    const fireHint = document.getElementById('fire-hint')
+    const rangeBtn = document.getElementById('range-btn')
 
     function loadImage(src) {
       return new Promise((resolve, reject) => {
@@ -371,8 +456,30 @@
     let meta = null
     let imgs = null
 
+    function getActivePlacements() {
+      if (state.slot === 'stage10') {
+        return [
+          { slot: 'lower', id: 'catapult' },
+          { slot: 'upper', id: 'spire' },
+        ]
+      }
+      if (state.variant === 'none') return []
+      const slots = state.slot === 'both' ? ['lower', 'upper'] : [state.slot]
+      return slots.map((slot) => ({ slot, id: state.variant }))
+    }
+
+    function getActiveRangePx() {
+      if (!meta) return 150
+      const list = getActivePlacements()
+      if (list.length === 0) return 150
+      return Math.max(...list.map((p) => {
+        const v = meta.variants.find((item) => item.id === p.id)
+        return v ? v.rangePx : 150
+      }))
+    }
+
     function syncControls() {
-      document.querySelectorAll('#cards .card').forEach((el) => {
+      document.querySelectorAll('.card').forEach((el) => {
         el.classList.toggle('active', el.dataset.variant === state.variant)
       })
       document.querySelectorAll('#variant-btns button').forEach((el) => {
@@ -384,20 +491,33 @@
       document.querySelectorAll('#zoom-btns button').forEach((el) => {
         el.classList.toggle('active', Number(el.dataset.zoom) === state.zoom)
       })
-      document.getElementById('range-btn').classList.toggle('active', state.showRange)
+      rangeBtn.classList.toggle('active', state.showRange)
+      const rPx = getActiveRangePx()
+      rangeBtn.textContent = `사거리 표시 (${rPx}px)`
+
+      if (state.slot === 'stage10') {
+        fireHint.innerHTML = '<strong>발사 연출:</strong> 하단 투석기(0.30초 장전 → 포물선 화염구 + 반경 30px 폭발) + 상단 성광 첨탑(0.40초 차징 → 성광탄 + 반경 22px 파동) · 단축키: 1~5/0, Space'
+      } else if (state.variant === 'catapult') {
+        fireHint.innerHTML = '<strong>발사 연출:</strong> 0.30초 후퇴 장전 → 주황 섬광 + 반동 → 높은 포물선 화염구 + 착탄 반경 30px 폭발 · 단축키: 1~5/0, Space'
+      } else if (state.variant === 'spire') {
+        fireHint.innerHTML = '<strong>발사 연출:</strong> 0.40초 황금·백색 차징 예고 링 → 발사 섬광 + 성광탄 → 착탄 반경 22px 십자 파동 · 단축키: 1~5/0, Space'
+      } else {
+        const bw = meta?.projectiles?.bolt?.w ?? 28
+        const bh = meta?.projectiles?.bolt?.h ?? 9
+        fireHint.innerHTML = `<strong>발사 연출:</strong> 0.25초 장전 후퇴 → 3px 반동 킥 + 포구 섬광 + 볼트(${bw}×${bh}) 고속 직사 · 단축키: 1~5/0, Space`
+      }
     }
 
     async function init() {
       const params = new URLSearchParams(location.search)
       const qv = params.get('variant')
-      if (qv && ['a', 'b', 'c', 'none'].includes(qv)) state.variant = qv
+      if (qv && ['a', 'b', 'c', 'catapult', 'spire', 'none'].includes(qv)) state.variant = qv
       const qs = params.get('slot')
-      if (qs && ['lower', 'upper', 'both'].includes(qs)) state.slot = qs
+      if (qs && ['lower', 'upper', 'both', 'stage10'].includes(qs)) state.slot = qs
       const qz = params.get('zoom')
       if (qz === '1' || qz === '2') state.zoom = Number(qz)
       const qr = params.get('range')
       if (qr === '0' || qr === '1') state.showRange = qr === '1'
-      syncControls()
 
       meta = await fetch('./meta.json').then((r) => r.json())
       for (const v of meta.variants) {
@@ -409,20 +529,21 @@
           cardZoom.style.height = `${v.h * 2}px`
         }
       }
-      const boltHint = document.getElementById('bolt-hint')
-      if (boltHint && meta.bolt) {
-        boltHint.innerHTML = `<strong>발사 연출:</strong> 0.25초 장전 후퇴 → 3px 반동 킥 + 포구 섬광 + 볼트(${meta.bolt.w}×${meta.bolt.h}) 고속 비행 · 단축키: 1/2/3/0, Space`
-      }
-      const [bg, castle, swordsman, bolt, a, b, c] = await Promise.all([
+      const [bg, castle, swordsman, bolt, fireball, holyBolt, a, b, c, catapult, spire] = await Promise.all([
         loadImage('./outpost-bg.png'),
         loadImage('../../src/assets/base-human.png'),
         loadImage('./swordsman-idle.png'),
         loadImage('./bolt.png'),
+        loadImage('./fireball.png'),
+        loadImage('./holy-bolt.png'),
         loadImage('./turret-a.png'),
         loadImage('./turret-b.png'),
         loadImage('./turret-c.png'),
+        loadImage('./turret-catapult.png'),
+        loadImage('./turret-spire.png'),
       ])
-      imgs = { bg, castle, swordsman, bolt, a, b, c }
+      imgs = { bg, castle, swordsman, bolt, fireball, holyBolt, a, b, c, catapult, spire }
+      syncControls()
       updateCanvasSize()
       if (params.get('fire') === '1') triggerFire()
       requestAnimationFrame(render)
@@ -436,84 +557,85 @@
         canvas.style.width = '640px'
         canvas.style.height = '360px'
       } else {
-        // 2x cropped right battlefield view matching 100% pixel clarity
-        canvas.width = 760
-        canvas.height = 560
-        canvas.style.width = '760px'
-        canvas.style.height = '560px'
+        canvas.width = 800
+        canvas.height = 580
+        canvas.style.width = '800px'
+        canvas.style.height = '580px'
       }
-      statusText.textContent = `현재: ${variantLabels[state.variant]} · ${slotLabels[state.slot]} · ${state.zoom}× ${state.zoom === 1 ? '전투 배율' : '확대 확인'}`
+      const zoomText = `${state.zoom}× ${state.zoom === 1 ? '전투 배율' : '확대 확인'}`
+      statusText.textContent = state.slot === 'stage10'
+        ? `현재: ${slotLabels.stage10} · ${zoomText}`
+        : `현재: ${variantLabels[state.variant]} · ${slotLabels[state.slot]} · ${zoomText}`
     }
 
-    function getActiveSlots() {
-      if (state.slot === 'both') return ['lower', 'upper']
-      return [state.slot]
-    }
-
-    function getTurretPose(slot, now) {
-      if (state.variant === 'none' || !meta) return null
-      const v = meta.variants.find((item) => item.id === state.variant)
+    function getPlacementCoords(slot, id) {
+      const v = meta.variants.find((item) => item.id === id)
       const anchor = meta.anchors[slot]
       const off = v.seatOffsets[slot]
       const baseX = meta.castle.leftX2 + anchor.x + off.dx - Math.round(v.w / 2)
       const baseY = meta.castle.topY2 + anchor.y + off.dy - v.h
-
-      // Recoil / windup offset in native pixels
-      let dx = 0
-      let flashAlpha = 0
-      if (state.firing) {
-        const dt = now - state.fireStart
-        if (dt < 250) {
-          // Windup pull back rightwards
-          dx = Math.round((dt / 250) * 3)
-        } else if (dt < 330) {
-          // Release snap & recoil kick right
-          const t = (dt - 250) / 80
-          dx = Math.round(3 + (1 - t) * 4)
-          flashAlpha = 1 - t
-        } else if (dt < 560) {
-          // Recover forward to idle seat
-          const t = (dt - 330) / 230
-          dx = Math.round(3 * (1 - t))
-        }
-      }
-
-      return {
-        variant: v,
-        img: imgs[v.id],
-        x: baseX + dx,
-        y: baseY,
-        muzzleX: baseX + dx + Math.round(v.w * v.muzzleFrac[0]),
-        muzzleY: baseY + Math.round(v.h * v.muzzleFrac[1]),
-        flashAlpha,
-      }
+      return { v, baseX, baseY }
     }
 
     function triggerFire() {
-      if (state.variant === 'none' || !meta) return
+      if (!meta) return
+      const placements = getActivePlacements()
+      if (placements.length === 0) return
       const now = performance.now()
-      state.firing = true
-      state.fireStart = now
-
-      const slots = getActiveSlots()
-      setTimeout(() => {
-        if (!meta) return
-        const fireTime = performance.now()
-        for (const slot of slots) {
-          const v = meta.variants.find((item) => item.id === state.variant)
-          const anchor = meta.anchors[slot]
-          const off = v.seatOffsets[slot]
-          const x = meta.castle.leftX2 + anchor.x + off.dx - Math.round(v.w / 2) + Math.round(v.w * v.muzzleFrac[0])
-          const y = meta.castle.topY2 + anchor.y + off.dy - v.h + Math.round(v.h * v.muzzleFrac[1])
-          state.shots.push({
-            startX: x,
-            y,
-            born: fireTime,
-            duration: 560,
-            distance: meta.rangePx * 2 + 120,
-          })
-        }
-      }, 250)
+      for (const p of placements) {
+        const { v, baseX, baseY } = getPlacementCoords(p.slot, p.id)
+        const windupMs = v.fireStyle === 'charge' ? 400 : v.fireStyle === 'arc' ? 300 : 250
+        state.activeFires.push({
+          slot: p.slot,
+          id: p.id,
+          style: v.fireStyle,
+          start: now,
+          windupMs,
+          end: now + windupMs + 310,
+        })
+        setTimeout(() => {
+          if (!meta) return
+          const fireTime = performance.now()
+          const mx = baseX + Math.round(v.w * v.muzzleFrac[0])
+          const my = baseY + Math.round(v.h * v.muzzleFrac[1])
+          if (v.fireStyle === 'arc') {
+            const targetX = (meta.baseHumanX - v.rangePx * 0.72) * 2
+            const targetY = meta.groundY * 2 - 4
+            state.shots.push({
+              kind: 'fireball',
+              startX: mx,
+              startY: my,
+              targetX,
+              targetY,
+              arcHeight: 155,
+              born: fireTime,
+              duration: 740,
+            })
+          } else if (v.fireStyle === 'charge') {
+            const targetX = (meta.baseHumanX - v.rangePx * 0.85) * 2
+            const targetY = meta.groundY * 2 - 30
+            state.shots.push({
+              kind: 'holyBolt',
+              startX: mx,
+              startY: my,
+              targetX,
+              targetY,
+              born: fireTime,
+              duration: 420,
+            })
+          } else {
+            state.shots.push({
+              kind: 'bolt',
+              startX: mx,
+              startY: my,
+              targetX: mx - (v.rangePx * 2 + 120),
+              targetY: my,
+              born: fireTime,
+              duration: 540,
+            })
+          }
+        }, windupMs)
+      }
     }
 
     function render(now) {
@@ -521,26 +643,25 @@
         requestAnimationFrame(render)
         return
       }
-      if (state.firing && now - state.fireStart >= 560) {
-        state.firing = false
-      }
+      state.activeFires = state.activeFires.filter((f) => now < f.end)
 
       ctx.imageSmoothingEnabled = false
       ctx.clearRect(0, 0, canvas.width, canvas.height)
 
-      const cropX2 = state.zoom === 1 ? 0 : 520
-      const cropY2 = state.zoom === 1 ? 0 : 60
+      const cropX2 = state.zoom === 1 ? 0 : 480
+      const cropY2 = state.zoom === 1 ? 0 : 40
 
       ctx.save()
       ctx.translate(-cropX2, -cropY2)
 
-      // 1. Stage 5 Outpost background (640x360 -> 1280x720)
+      // 1. Outpost background
       ctx.drawImage(imgs.bg, 0, 0, 1280, 720)
 
-      // 2. Subtle 150px range band
+      // 2. Dynamic range indicator
       if (state.showRange) {
+        const rangePx = getActiveRangePx()
         const rangeRight = meta.baseHumanX * 2
-        const rangeLeft = (meta.baseHumanX - meta.rangePx) * 2
+        const rangeLeft = (meta.baseHumanX - rangePx) * 2
         const bandTop = (meta.groundY - 22) * 2
         const bandH = 44
         ctx.fillStyle = 'rgba(255, 224, 120, 0.14)'
@@ -555,46 +676,164 @@
         ctx.setLineDash([])
         ctx.fillStyle = '#ffe078'
         ctx.font = 'bold 18px system-ui, sans-serif'
-        ctx.fillText('150px 사거리', rangeLeft + 8, bandTop - 40)
+        ctx.fillText(`${rangePx}px 사거리`, rangeLeft + 8, bandTop - 40)
       }
 
-      // 3. Human castle (base-human.png, 218x426 at 1:1 native 2x canvas density)
+      // 3. Human castle
       ctx.drawImage(imgs.castle, meta.castle.leftX2, meta.castle.topY2)
 
-      // 4. Turret(s) mounted on selected slot(s)
-      for (const slot of getActiveSlots()) {
-        const pose = getTurretPose(slot, now)
-        if (!pose) continue
-        ctx.drawImage(pose.img, pose.x, pose.y)
-        if (pose.flashAlpha > 0) {
+      // 4. Mounted turret(s) with per-type charge/windup/recoil animations
+      for (const p of getActivePlacements()) {
+        const { v, baseX, baseY } = getPlacementCoords(p.slot, p.id)
+        const fire = state.activeFires.find((f) => f.slot === p.slot && f.id === p.id)
+        let dx = 0
+        let dy = 0
+        let flashAlpha = 0
+        let chargeProg = 0
+
+        if (fire) {
+          const dt = now - fire.start
+          if (dt < fire.windupMs) {
+            const prog = dt / fire.windupMs
+            if (fire.style === 'charge') chargeProg = prog
+            else if (fire.style === 'arc') { dx = Math.round(prog * 4); dy = Math.round(prog * 2) }
+            else dx = Math.round(prog * 3)
+          } else if (dt < fire.windupMs + 95) {
+            const t = (dt - fire.windupMs) / 95
+            if (fire.style === 'charge') dx = Math.round((1 - t) * 2)
+            else if (fire.style === 'arc') { dx = Math.round(4 - t * 6); dy = Math.round(-3 * (1 - t)) }
+            else dx = Math.round(3 + (1 - t) * 4)
+            flashAlpha = 1 - t
+          } else {
+            const t = Math.min(1, (dt - fire.windupMs - 95) / 215)
+            if (fire.style === 'arc') dx = Math.round(-2 * (1 - t))
+            else if (fire.style !== 'charge') dx = Math.round(3 * (1 - t))
+          }
+        }
+
+        const tx = baseX + dx
+        const ty = baseY + dy
+        const mx = tx + Math.round(v.w * v.muzzleFrac[0])
+        const my = ty + Math.round(v.h * v.muzzleFrac[1])
+        ctx.drawImage(imgs[v.id], tx, ty)
+
+        // Spire converging holy charge ring
+        if (chargeProg > 0) {
+          const rOuter = 36 * (1 - chargeProg * 0.72) + 6
           ctx.save()
-          ctx.globalAlpha = pose.flashAlpha
-          ctx.fillStyle = '#ffe078'
+          ctx.strokeStyle = `rgba(155, 232, 255, ${0.4 + chargeProg * 0.6})`
+          ctx.lineWidth = 3
           ctx.beginPath()
-          ctx.arc(pose.muzzleX - 4, pose.muzzleY, 12 * pose.flashAlpha + 4, 0, Math.PI * 2)
+          ctx.arc(mx, my, rOuter, 0, Math.PI * 2)
+          ctx.stroke()
+          ctx.fillStyle = `rgba(255, 240, 138, ${0.35 + chargeProg * 0.6})`
+          ctx.beginPath()
+          ctx.arc(mx, my, 5 + chargeProg * 11, 0, Math.PI * 2)
           ctx.fill()
-          ctx.fillStyle = '#ffffff'
+          ctx.fillStyle = '#fff9d6'
           ctx.beginPath()
-          ctx.arc(pose.muzzleX - 2, pose.muzzleY, 6 * pose.flashAlpha + 2, 0, Math.PI * 2)
+          ctx.arc(mx, my, 3 + chargeProg * 6, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.restore()
+        }
+
+        // Muzzle flash
+        if (flashAlpha > 0) {
+          ctx.save()
+          ctx.globalAlpha = flashAlpha
+          const fColor = v.fireStyle === 'arc' ? '#ff9430' : v.fireStyle === 'charge' ? '#fff08a' : '#ffe078'
+          const coreColor = v.fireStyle === 'charge' ? '#9be8ff' : '#ffffff'
+          ctx.fillStyle = fColor
+          ctx.beginPath()
+          ctx.arc(mx - 2, my, 16 * flashAlpha + 6, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.fillStyle = coreColor
+          ctx.beginPath()
+          ctx.arc(mx - 1, my, 8 * flashAlpha + 3, 0, Math.PI * 2)
           ctx.fill()
           ctx.restore()
         }
       }
 
-      // 5. Flying bolts
+      // 5. Flying projectiles + impact spawns
       state.shots = state.shots.filter((shot) => {
         const t = (now - shot.born) / shot.duration
-        if (t >= 1) return false
-        const x = shot.startX - shot.distance * t
-        const y = shot.y - Math.sin(t * Math.PI) * 4
-        // subtle motion trail
-        ctx.fillStyle = 'rgba(255, 244, 228, 0.35)'
-        ctx.fillRect(Math.round(x + meta.bolt.w), Math.round(y - 1), 18, 2)
-        ctx.drawImage(imgs.bolt, Math.round(x), Math.round(y - meta.bolt.h / 2))
+        if (t >= 1) {
+          if (shot.kind === 'fireball') {
+            state.bursts.push({ kind: 'fire', x: shot.targetX, y: shot.targetY, born: now, duration: 420, radius: 60 })
+          } else if (shot.kind === 'holyBolt') {
+            state.bursts.push({ kind: 'holy', x: shot.targetX, y: shot.targetY, born: now, duration: 360, radius: 44 })
+          }
+          return false
+        }
+        const img = imgs[shot.kind]
+        if (shot.kind === 'fireball') {
+          const x = shot.startX + (shot.targetX - shot.startX) * t
+          const y = shot.startY + (shot.targetY - shot.startY) * t - 4 * shot.arcHeight * t * (1 - t)
+          // Ember trail
+          for (let k = 1; k <= 3; k++) {
+            const bt = Math.max(0, t - k * 0.045)
+            const bx = shot.startX + (shot.targetX - shot.startX) * bt
+            const by = shot.startY + (shot.targetY - shot.startY) * bt - 4 * shot.arcHeight * bt * (1 - bt)
+            ctx.fillStyle = k === 1 ? 'rgba(255, 148, 48, 0.7)' : 'rgba(232, 86, 36, 0.45)'
+            ctx.fillRect(Math.round(bx - 3), Math.round(by - 3), 6 - k, 6 - k)
+          }
+          ctx.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height / 2))
+        } else if (shot.kind === 'holyBolt') {
+          const x = shot.startX + (shot.targetX - shot.startX) * t
+          const y = shot.startY + (shot.targetY - shot.startY) * t
+          ctx.fillStyle = 'rgba(155, 232, 255, 0.42)'
+          ctx.fillRect(Math.round(x + img.width * 0.4), Math.round(y - 3), 46, 6)
+          ctx.fillStyle = 'rgba(255, 240, 138, 0.55)'
+          ctx.fillRect(Math.round(x + img.width * 0.4), Math.round(y - 1), 30, 2)
+          ctx.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height / 2))
+        } else {
+          const x = shot.startX + (shot.targetX - shot.startX) * t
+          const y = shot.startY - Math.sin(t * Math.PI) * 4
+          ctx.fillStyle = 'rgba(255, 244, 228, 0.35)'
+          ctx.fillRect(Math.round(x + img.width), Math.round(y - 1), 18, 2)
+          ctx.drawImage(img, Math.round(x), Math.round(y - img.height / 2))
+        }
         return true
       })
 
-      // 6. Swordsman scale reference (PR #45 scale 1.25 @ 2x canvas = 2.5x)
+      // 6. Splash impact rings (fireball 30px / holy cross 22px in world coords -> *2 here)
+      state.bursts = state.bursts.filter((b) => {
+        const t = (now - b.born) / b.duration
+        if (t >= 1) return false
+        const alpha = 1 - t
+        const r = b.radius * (0.28 + 0.72 * t)
+        ctx.save()
+        if (b.kind === 'fire') {
+          ctx.fillStyle = `rgba(255, 148, 48, ${alpha * 0.38})`
+          ctx.beginPath()
+          ctx.arc(b.x, b.y - 12, r, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.strokeStyle = `rgba(255, 240, 138, ${alpha * 0.9})`
+          ctx.lineWidth = 4
+          ctx.beginPath()
+          ctx.arc(b.x, b.y - 12, r, 0, Math.PI * 2)
+          ctx.stroke()
+        } else {
+          ctx.fillStyle = `rgba(255, 249, 214, ${alpha * 0.45})`
+          ctx.beginPath()
+          ctx.arc(b.x, b.y, r * 0.85, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.strokeStyle = `rgba(155, 232, 255, ${alpha * 0.92})`
+          ctx.lineWidth = 4
+          ctx.beginPath()
+          ctx.arc(b.x, b.y, r, 0, Math.PI * 2)
+          ctx.stroke()
+          // Golden cross burst flash
+          ctx.fillStyle = `rgba(255, 224, 120, ${alpha})`
+          ctx.fillRect(Math.round(b.x - 4), Math.round(b.y - r * 1.15), 8, Math.round(r * 2.3))
+          ctx.fillRect(Math.round(b.x - r * 1.15), Math.round(b.y - 4), Math.round(r * 2.3), 8)
+        }
+        ctx.restore()
+        return true
+      })
+
+      // 7. Swordsman scale reference (PR #45 scale 1.25 @ 2x canvas = 2.5x)
       const swScale = meta.swordsman.scale * 2
       const swW = Math.round(meta.swordsman.w * swScale)
       const swH = Math.round(meta.swordsman.h * swScale)
@@ -608,11 +847,12 @@
 
     function setVariant(v) {
       state.variant = v
+      if (state.slot === 'stage10' && v !== 'none') state.slot = 'lower'
       syncControls()
       updateCanvasSize()
     }
 
-    document.querySelectorAll('#cards .card').forEach((card) => {
+    document.querySelectorAll('.card').forEach((card) => {
       card.addEventListener('click', () => setVariant(card.dataset.variant))
       card.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -638,7 +878,7 @@
         updateCanvasSize()
       })
     })
-    document.getElementById('range-btn').addEventListener('click', (e) => {
+    rangeBtn.addEventListener('click', () => {
       state.showRange = !state.showRange
       syncControls()
     })
@@ -648,6 +888,8 @@
       if (e.key === '1') setVariant('a')
       else if (e.key === '2') setVariant('b')
       else if (e.key === '3') setVariant('c')
+      else if (e.key === '4') setVariant('catapult')
+      else if (e.key === '5') setVariant('spire')
       else if (e.key === '0') setVariant('none')
       else if (e.code === 'Space') {
         e.preventDefault()

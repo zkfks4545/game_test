@@ -27,7 +27,13 @@
     "#e8ab3c",
     "#ffe078",
     "#fff4e4",
-    "#ffffff"
+    "#ffffff",
+    "#a82818",
+    "#e85624",
+    "#ff9430",
+    "#fff08a",
+    "#9be8ff",
+    "#fff9d6"
   ],
   "castle": {
     "w": 218,
@@ -64,6 +70,23 @@
     "w": 28,
     "h": 9
   },
+  "projectiles": {
+    "bolt": {
+      "file": "bolt.png",
+      "w": 28,
+      "h": 9
+    },
+    "fireball": {
+      "file": "fireball.png",
+      "w": 24,
+      "h": 16
+    },
+    "holyBolt": {
+      "file": "holy-bolt.png",
+      "w": 30,
+      "h": 13
+    }
+  },
   "variants": [
     {
       "id": "a",
@@ -71,6 +94,9 @@
       "title": "A: OUTPOST WOODEN BALLISTA",
       "w": 98,
       "h": 90,
+      "rangePx": 150,
+      "projectile": "bolt",
+      "fireStyle": "bolt",
       "muzzleFrac": [
         0.06,
         0.39
@@ -92,6 +118,9 @@
       "title": "B: ARMORED IRON BALLISTA",
       "w": 98,
       "h": 83,
+      "rangePx": 150,
+      "projectile": "bolt",
+      "fireStyle": "bolt",
       "muzzleFrac": [
         0.06,
         0.39
@@ -113,6 +142,9 @@
       "title": "C: ROYAL TWIN BALLISTA",
       "w": 98,
       "h": 86,
+      "rangePx": 150,
+      "projectile": "bolt",
+      "fireStyle": "bolt",
       "muzzleFrac": [
         0.06,
         0.34
@@ -125,6 +157,54 @@
         "upper": {
           "dx": -2,
           "dy": 8
+        }
+      }
+    },
+    {
+      "id": "catapult",
+      "file": "turret-catapult.png",
+      "title": "TIER 2: FLAME CATAPULT",
+      "w": 100,
+      "h": 123,
+      "rangePx": 180,
+      "projectile": "fireball",
+      "fireStyle": "arc",
+      "muzzleFrac": [
+        0.8,
+        0.2
+      ],
+      "seatOffsets": {
+        "lower": {
+          "dx": -2,
+          "dy": 16
+        },
+        "upper": {
+          "dx": -2,
+          "dy": 10
+        }
+      }
+    },
+    {
+      "id": "spire",
+      "file": "turret-spire.png",
+      "title": "TIER 3: ROYAL SANCTUM SPIRE",
+      "w": 63,
+      "h": 110,
+      "rangePx": 210,
+      "projectile": "holyBolt",
+      "fireStyle": "charge",
+      "muzzleFrac": [
+        0.46,
+        0.2
+      ],
+      "seatOffsets": {
+        "lower": {
+          "dx": 2,
+          "dy": 12
+        },
+        "upper": {
+          "dx": 10,
+          "dy": -2
         }
       }
     }

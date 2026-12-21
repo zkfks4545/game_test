@@ -579,6 +579,8 @@ const FONT_5X7 = {
   '/': ['00001', '00010', '00010', '00100', '01000', '01000', '10000'],
   '(': ['00010', '00100', '01000', '01000', '01000', '00100', '00010'],
   ')': ['01000', '00100', '00010', '00010', '00010', '00100', '01000'],
+  '&': ['01100', '10010', '10100', '01000', '10101', '10010', '01101'],
+  '+': ['00000', '00100', '00100', '11111', '00100', '00100', '00000'],
   ' ': ['00000', '00000', '00000', '00000', '00000', '00000', '00000'],
 }
 
@@ -794,9 +796,489 @@ for (let i = 0; i < 3; i++) {
 writePng(path.join(outDir, 'turret-tier1-in-battle.png'), inBattleW, inBattleH, battleSheet.rgba)
 console.log('Saved turret-tier1-in-battle.png')
 
+// ── Tier 2 & 3 Extension: Flame Catapult & Royal Sanctum Spire ──
+const PALETTE_TIER23_HEX = [
+  ...PALETTE_HEX,
+  '#a82818', '#e85624', '#ff9430', '#fff08a', // flame 4 tones
+  '#9be8ff', '#fff9d6', // holy light 2 tones
+]
+const PALETTE_TIER23_RGB = PALETTE_TIER23_HEX.map(hexRgb)
+
+function nearestIdxIn(palRgb, r, g, b) {
+  let best = 0
+  let bestDist = Infinity
+  for (let i = 0; i < palRgb.length; i++) {
+    const [pr, pg, pb] = palRgb[i]
+    const dr = r - pr
+    const dg = g - pg
+    const db = b - pb
+    const d = dr * dr * 0.30 + dg * dg * 0.59 + db * db * 0.11
+    if (d < bestDist) {
+      bestDist = d
+      best = i
+    }
+  }
+  return best
+}
+
+function removeWhiteBackgroundTier23(img) {
+  const { w, h, rgba } = img
+  const bg = new Uint8Array(w * h)
+  const q = new Int32Array(w * h)
+  let qh = 0
+  let qt = 0
+
+  const isPureNeutralBg = (idx) => {
+    const p = idx * 4
+    const r = rgba[p]
+    const g = rgba[p + 1]
+    const b = rgba[p + 2]
+    const a = rgba[p + 3]
+    if (a < 128) return true
+    const { luma, sat } = lumaAndSat(r, g, b)
+    if (r > 236 && g > 236 && b > 236 && sat < 14) return true
+    return luma > 244 && sat < 10
+  }
+
+  const push = (x, y) => {
+    const idx = y * w + x
+    if (bg[idx] || !isPureNeutralBg(idx)) return
+    bg[idx] = 1
+    q[qt++] = idx
+  }
+
+  for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1) }
+  for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y) }
+
+  while (qh < qt) {
+    const idx = q[qh++]
+    const x = idx % w
+    const y = (idx - x) / w
+    if (x > 0) push(x - 1, y)
+    if (x + 1 < w) push(x + 1, y)
+    if (y > 0) push(x, y - 1)
+    if (y + 1 < h) push(x, y + 1)
+  }
+
+  const out = Buffer.from(rgba)
+  for (let i = 0; i < w * h; i++) {
+    if (bg[i]) out[i * 4 + 3] = 0
+  }
+
+  // Strip 1-pass pure neutral bright fringe touching transparency (preserve pale cyan/gold glow)
+  const toClear = []
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = y * w + x
+      const p = idx * 4
+      if (out[p + 3] === 0) continue
+      const touchesEmpty =
+        (x > 0 && out[(idx - 1) * 4 + 3] === 0) ||
+        (x + 1 < w && out[(idx + 1) * 4 + 3] === 0) ||
+        (y > 0 && out[(idx - w) * 4 + 3] === 0) ||
+        (y + 1 < h && out[(idx + w) * 4 + 3] === 0)
+      if (!touchesEmpty) continue
+      const { luma, sat } = lumaAndSat(out[p], out[p + 1], out[p + 2])
+      if (luma > 224 && sat < 12) toClear.push(idx)
+    }
+  }
+  for (const idx of toClear) out[idx * 4 + 3] = 0
+
+  // Clear strictly neutral pure-white enclosed holes (ropes/trusses) without touching flame/crystal cores
+  const visited = new Uint8Array(w * h)
+  const isHoleWhite = (p) => {
+    if (out[p + 3] === 0) return false
+    const { sat } = lumaAndSat(out[p], out[p + 1], out[p + 2])
+    return out[p] > 238 && out[p + 1] > 238 && out[p + 2] > 238 && sat < 10
+  }
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const start = y * w + x
+      if (visited[start] || !isHoleWhite(start * 4)) continue
+      const comp = []
+      const bfs = [start]
+      visited[start] = 1
+      let qi = 0
+      while (qi < bfs.length) {
+        const idx = bfs[qi++]
+        comp.push(idx)
+        const cx = idx % w
+        const cy = (idx - cx) / w
+        if (cx > 0 && !visited[idx - 1] && isHoleWhite((idx - 1) * 4)) { visited[idx - 1] = 1; bfs.push(idx - 1) }
+        if (cx + 1 < w && !visited[idx + 1] && isHoleWhite((idx + 1) * 4)) { visited[idx + 1] = 1; bfs.push(idx + 1) }
+        if (cy > 0 && !visited[idx - w] && isHoleWhite((idx - w) * 4)) { visited[idx - w] = 1; bfs.push(idx - w) }
+        if (cy + 1 < h && !visited[idx + w] && isHoleWhite((idx + w) * 4)) { visited[idx + w] = 1; bfs.push(idx + w) }
+      }
+      if (comp.length >= 55) {
+        for (const idx of comp) out[idx * 4 + 3] = 0
+      }
+    }
+  }
+
+  return { w, h, rgba: out }
+}
+
+function downsampleTurretTier23(src, box, opts) {
+  const { targetW, targetH: fixedH, flipX = false, palHex = PALETTE_TIER23_HEX, palRgb = PALETTE_TIER23_RGB } = opts
+  const wOut = targetW ?? Math.round(box.w * (fixedH / box.h))
+  const hOut = fixedH ?? Math.round(box.h * (targetW / box.w))
+  const grid = new Int16Array(wOut * hOut).fill(-1)
+
+  for (let ty = 0; ty < hOut; ty++) {
+    const sy0 = box.y0 + (ty * box.h) / hOut
+    const sy1 = box.y0 + ((ty + 1) * box.h) / hOut
+    const iy0 = Math.floor(sy0)
+    const iy1 = Math.min(box.y1 + 1, Math.ceil(sy1))
+
+    for (let tx = 0; tx < wOut; tx++) {
+      const srcTx = flipX ? wOut - 1 - tx : tx
+      const sx0 = box.x0 + (srcTx * box.w) / wOut
+      const sx1 = box.x0 + ((srcTx + 1) * box.w) / wOut
+      const ix0 = Math.floor(sx0)
+      const ix1 = Math.min(box.x1 + 1, Math.ceil(sx1))
+
+      let total = 0
+      let opaque = 0
+      let outlineCount = 0
+      const counts = new Int32Array(palHex.length)
+
+      for (let sy = iy0; sy < iy1; sy++) {
+        for (let sx = ix0; sx < ix1; sx++) {
+          if (sx < box.x0 || sx > box.x1 || sy < box.y0 || sy > box.y1) continue
+          total++
+          const p = (sy * src.w + sx) * 4
+          if (src.rgba[p + 3] < 128) continue
+          opaque++
+          const pi = nearestIdxIn(palRgb, src.rgba[p], src.rgba[p + 1], src.rgba[p + 2])
+          counts[pi]++
+          if (OUTLINE_INDICES.has(pi)) outlineCount++
+        }
+      }
+
+      if (total === 0 || opaque / total < 0.36) continue
+      if (outlineCount / opaque >= 0.30) {
+        grid[ty * wOut + tx] = counts[0] >= counts[1] ? 0 : 1
+        continue
+      }
+
+      let best = 0
+      let bestC = -1
+      for (let i = 0; i < counts.length; i++) {
+        if (counts[i] > bestC) { bestC = counts[i]; best = i }
+      }
+      grid[ty * wOut + tx] = best
+    }
+  }
+
+  // Clean isolated 0-neighbor specks (leave floating flame embers if 2+ px)
+  const cleaned = Int16Array.from(grid)
+  for (let y = 0; y < hOut; y++) {
+    for (let x = 0; x < wOut; x++) {
+      const i = y * wOut + x
+      if (grid[i] < 0) continue
+      let n = 0
+      if (x > 0 && grid[i - 1] >= 0) n++
+      if (x + 1 < wOut && grid[i + 1] >= 0) n++
+      if (y > 0 && grid[i - wOut] >= 0) n++
+      if (y + 1 < hOut && grid[i + wOut] >= 0) n++
+      if (n === 0 && grid[i] < 28) cleaned[i] = -1
+    }
+  }
+
+  // Keep radiant flame/holy edges intact; only dark-trim pure #ffffff on outer stone/metal edges
+  const glowIndices = new Set([28, 29, 30, 31, 32, 33])
+  for (let y = 0; y < hOut; y++) {
+    for (let x = 0; x < wOut; x++) {
+      const i = y * wOut + x
+      if (cleaned[i] !== 27) continue
+      const touchesGlow =
+        (x > 0 && glowIndices.has(cleaned[i - 1])) ||
+        (x + 1 < wOut && glowIndices.has(cleaned[i + 1])) ||
+        (y > 0 && glowIndices.has(cleaned[i - wOut])) ||
+        (y + 1 < hOut && glowIndices.has(cleaned[i + wOut]))
+      const isEdge =
+        x === 0 || x === wOut - 1 || y === 0 || y === hOut - 1 ||
+        cleaned[i - 1] < 0 || cleaned[i + 1] < 0 || cleaned[i - wOut] < 0 || cleaned[i + wOut] < 0
+      if (isEdge && !touchesGlow) cleaned[i] = 0
+    }
+  }
+
+  let minX = wOut, maxX = -1, minY = hOut, maxY = -1
+  for (let y = 0; y < hOut; y++) {
+    for (let x = 0; x < wOut; x++) {
+      if (cleaned[y * wOut + x] >= 0) {
+        if (x < minX) minX = x
+        if (x > maxX) maxX = x
+        if (y < minY) minY = y
+        if (y > maxY) maxY = y
+      }
+    }
+  }
+  const outW = (maxX - minX + 1) + 2
+  const outH = (maxY - minY + 1) + 2
+  const rgba = Buffer.alloc(outW * outH * 4)
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      const v = cleaned[y * wOut + x]
+      if (v < 0) continue
+      const [r, g, b] = palRgb[v]
+      const p = ((y - minY + 1) * outW + (x - minX + 1)) * 4
+      rgba[p] = r; rgba[p + 1] = g; rgba[p + 2] = b; rgba[p + 3] = 255
+    }
+  }
+  return { w: outW, h: outH, rgba }
+}
+
+// ── Dedicated Projectiles: fireball.png (24x16) & holy-bolt.png (30x13) ──
+function makeSpriteFromRows(rows, map) {
+  const w = rows[0].length
+  const h = rows.length
+  const rgba = Buffer.alloc(w * h * 4)
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const hex = map[rows[y][x]]
+      if (!hex) continue
+      const [r, g, b] = hexRgb(hex)
+      const p = (y * w + x) * 4
+      rgba[p] = r; rgba[p + 1] = g; rgba[p + 2] = b; rgba[p + 3] = 255
+    }
+  }
+  return { w, h, rgba }
+}
+
+function makeFireballSprite() {
+  const rows = [
+    '..........rrrr..y.......',
+    '.......rrooooor..o..r...',
+    '.....rroOYYOOorr........',
+    '....roOYYYYYOOoor...o...',
+    '...roOYYWWYYYOooor.r....',
+    '..roOYYWWWWYYOOoooorr...',
+    '..roOYWWWWWYYOOoooooor..',
+    '..roOYYWWWWYYOOooOoorr..',
+    '..roOYYWWYYYOoOOOorr..o.',
+    '...roOYYYYYOOoOOorr.....',
+    '...rroOYYYYOOoooorr.r...',
+    '....rroOOOOOoorr.r......',
+    '.....rrrooooorr..o......',
+    '.......rrrrrr...r.......',
+    '..........o..r..........',
+    '........................',
+  ]
+  return makeSpriteFromRows(rows, {
+    '.': null,
+    r: '#a82818',
+    o: '#e85624',
+    O: '#ff9430',
+    Y: '#fff08a',
+    W: '#fff9d6',
+    y: '#ffe078',
+  })
+}
+
+function makeHolyBoltSprite() {
+  const rows = [
+    '........W.....................',
+    '......cWgWc...................',
+    '.....cWgWWgWc.....y.....c.....',
+    '...ccWgWWWWgWcc..yWy...cWc....',
+    '.ccWggWWWWWWggWggggggccWggc...',
+    'cWWWWWWWWWWWWWWYYYYYYggWWggcc.',
+    'WWWWWWWWWWWWWWWWWWYYYYgWWWWgg.',
+    'cWWWWWWWWWWWWWWYYYYYYggWWggcc.',
+    '.ccWggWWWWWWggWggggggccWggc...',
+    '...ccWgWWWWgWcc..yWy...cWc....',
+    '.....cWgWWgWc.....y.....c.....',
+    '......cWgWc...................',
+    '........W.....................',
+  ]
+  return makeSpriteFromRows(rows, {
+    '.': null,
+    c: '#9be8ff',
+    g: '#e8ab3c',
+    Y: '#ffe078',
+    y: '#fff08a',
+    W: '#fff9d6',
+  })
+}
+
+const concept23 = readPng(path.join(outDir, 'concept-tier23-raw.png'))
+console.log(`Loaded concept-tier23-raw.png: ${concept23.w}x${concept23.h}`)
+const masked23 = removeWhiteBackgroundTier23(concept23)
+const boxes23 = splitHorizontalComponents(masked23, 2)
+console.log('Detected tier 2-3 boxes:', boxes23)
+
+const tier23Configs = [
+  {
+    id: 'catapult',
+    key: 'turret-catapult.png',
+    title: 'TIER 2: FLAME CATAPULT',
+    targetW: 98,
+    flipX: false,
+    rangePx: 180,
+    projectile: 'fireball',
+    fireStyle: 'arc',
+    muzzleFrac: [0.80, 0.20],
+    seatOffsets: { lower: { dx: -2, dy: 16 }, upper: { dx: -2, dy: 10 } },
+  },
+  {
+    id: 'spire',
+    key: 'turret-spire.png',
+    title: 'TIER 3: ROYAL SANCTUM SPIRE',
+    targetH: 108,
+    flipX: false,
+    rangePx: 210,
+    projectile: 'holyBolt',
+    fireStyle: 'charge',
+    muzzleFrac: [0.46, 0.20],
+    seatOffsets: { lower: { dx: 2, dy: 12 }, upper: { dx: 10, dy: -2 } },
+  },
+]
+
+const tier23Turrets = {}
+for (let i = 0; i < 2; i++) {
+  const cfg = tier23Configs[i]
+  const spr = downsampleTurretTier23(masked23, boxes23[i], {
+    targetW: cfg.targetW,
+    targetH: cfg.targetH,
+    flipX: cfg.flipX,
+  })
+  writePng(path.join(outDir, cfg.key), spr.w, spr.h, spr.rgba)
+  tier23Turrets[cfg.id] = spr
+  console.log(`Saved ${cfg.key}: ${spr.w}x${spr.h} (from ${boxes23[i].w}x${boxes23[i].h})`)
+}
+
+const fireball = makeFireballSprite()
+writePng(path.join(outDir, 'fireball.png'), fireball.w, fireball.h, fireball.rgba)
+const holyBolt = makeHolyBoltSprite()
+writePng(path.join(outDir, 'holy-bolt.png'), holyBolt.w, holyBolt.h, holyBolt.rgba)
+console.log(`Saved fireball.png (${fireball.w}x${fireball.h}) & holy-bolt.png (${holyBolt.w}x${holyBolt.h})`)
+
+// ── Tier 2-3 Variant Comparison Sheet (turret-tier23-variants.png) ──
+const t23W = 900
+const t23H = 668
+const t23Sheet = createSurface(t23W, t23H, '#1a1426')
+drawText(t23Sheet, 'TIER 2 & 3 SIEGE TURRETS - 3X AND 1X NATIVE', 28, 22, '#ffe078', 2)
+drawText(t23Sheet, 'FLAME CATAPULT (ARC SPLASH) & ROYAL SANCTUM SPIRE (CHARGE HOLY BOLT)', 28, 44, '#cfaaa8', 1)
+
+const t23CardW = 412
+const t23CardH = 526
+for (let i = 0; i < 2; i++) {
+  const cfg = tier23Configs[i]
+  const spr = tier23Turrets[cfg.id]
+  const cx = 28 + i * (t23CardW + 20)
+  const cy = 66
+  fillRect(t23Sheet, cx, cy, t23CardW, t23CardH, '#271e38')
+  fillRect(t23Sheet, cx, cy, t23CardW, 2, '#573c5e')
+  fillRect(t23Sheet, cx, cy + t23CardH - 2, t23CardW, 2, '#573c5e')
+  drawText(t23Sheet, cfg.title, cx + 14, cy + 12, '#ffe9cd', 1)
+
+  const scale3 = spr.h * 3 <= 316 && spr.w * 3 <= 388 ? 3 : 2
+  const zw = spr.w * scale3
+  const zh = spr.h * scale3
+  const bx = cx + Math.round((t23CardW - zw) / 2)
+  const by = cy + 30 + Math.round((316 - zh) / 2)
+  for (let gy = 0; gy < Math.ceil(zh / 16); gy++) {
+    for (let gx = 0; gx < Math.ceil(zw / 16); gx++) {
+      if ((gx + gy) % 2 === 0) fillRect(t23Sheet, bx + gx * 16, by + gy * 16, Math.min(16, zw - gx * 16), Math.min(16, zh - gy * 16), '#302544')
+    }
+  }
+  blit(t23Sheet, spr, bx, by, scale3)
+
+  fillRect(t23Sheet, cx + 12, cy + 354, t23CardW - 24, 1, '#433256')
+  drawText(t23Sheet, `SIZE ${spr.w}X${spr.h} (${scale3}X TOP)`, cx + 14, cy + 365, '#a88299', 1)
+  blit(t23Sheet, spr, cx + 32, cy + 516 - spr.h, 1)
+  fillRect(t23Sheet, cx + 210, cy + 366, 182, 148, '#e09d6e')
+  blit(t23Sheet, spr, cx + 301 - Math.floor(spr.w / 2), cy + 506 - spr.h, 1)
+}
+
+fillRect(t23Sheet, 28, 604, t23W - 56, 52, '#271e38')
+drawText(t23Sheet, `FIREBALL ${fireball.w}X${fireball.h}:`, 42, 627, '#ff9430', 1)
+blit(t23Sheet, fireball, 172, 606, 3)
+blit(t23Sheet, fireball, 260, 622, 1)
+fillRect(t23Sheet, 294, 612, 48, 36, '#e09d6e')
+blit(t23Sheet, fireball, 306, 622, 1)
+
+drawText(t23Sheet, `HOLY BOLT ${holyBolt.w}X${holyBolt.h}:`, 440, 627, '#ffe078', 1)
+blit(t23Sheet, holyBolt, 580, 611, 3)
+blit(t23Sheet, holyBolt, 686, 624, 1)
+fillRect(t23Sheet, 728, 612, 54, 36, '#573c5e')
+blit(t23Sheet, holyBolt, 740, 624, 1)
+
+writePng(path.join(outDir, 'turret-tier23-variants.png'), t23W, t23H, t23Sheet.rgba)
+console.log('Saved turret-tier23-variants.png')
+
+// ── Tier 2-3 In-Battle Composite (turret-tier23-in-battle.png) ──
+const battle23Sheet = createSurface(inBattleW, inBattleH, '#161020')
+drawText(battle23Sheet, 'TIER 2 & 3 SIEGE TURRETS - 2X NATIVE BATTLE DENSITY & STAGE 10 DUAL BATTERY', 16, 12, '#ffe078', 2)
+
+const t23Panels = [
+  {
+    title: 'TIER 2: FLAME CATAPULT (180PX ARC)',
+    rangePx: 180,
+    slots: [{ id: 'catapult', slot: 'lower' }],
+    proj: { img: fireball, fromId: 'catapult', fromSlot: 'lower', dx: -165, dy: -40 },
+  },
+  {
+    title: 'TIER 3: ROYAL SANCTUM SPIRE (210PX CHARGE)',
+    rangePx: 210,
+    slots: [{ id: 'spire', slot: 'lower' }],
+    proj: { img: holyBolt, fromId: 'spire', fromSlot: 'lower', dx: -110, dy: 0 },
+  },
+  {
+    title: 'STAGE 10 DUAL: CATAPULT + SANCTUM SPIRE',
+    rangePx: 210,
+    slots: [{ id: 'catapult', slot: 'lower' }, { id: 'spire', slot: 'upper' }],
+    proj: { img: fireball, fromId: 'catapult', fromSlot: 'lower', dx: -150, dy: -36 },
+  },
+]
+
+for (let i = 0; i < t23Panels.length; i++) {
+  const def = t23Panels[i]
+  const panel = createSurface(panelW, panelH, '#222835')
+  blitNN(panel, outpostBg, -cropX2, -cropY2, 2, 2)
+
+  const rangeStartWorldX = world.baseX.human - def.rangePx
+  const rangeX = rangeStartWorldX * 2 - cropX2
+  fillRect(panel, rangeX, world.groundY * 2 - cropY2 - 44, 2, 52, '#ffe078', 200)
+  blit(panel, castle, castleX2 - cropX2, castleTopY2 - cropY2, 1)
+
+  const placed = {}
+  for (const item of def.slots) {
+    const cfg = tier23Configs.find((c) => c.id === item.id)
+    const spr = tier23Turrets[item.id]
+    const off = cfg.seatOffsets[item.slot]
+    const anc = anchors[item.slot]
+    const tx = castleX2 + anc.x + off.dx - Math.round(spr.w / 2) - cropX2
+    const ty = castleTopY2 + anc.y + off.dy - spr.h - cropY2
+    blit(panel, spr, tx, ty, 1)
+    placed[item.slot] = { tx, ty, spr, cfg }
+  }
+
+  if (def.proj) {
+    const pInfo = placed[def.proj.fromSlot]
+    const mx = pInfo.tx + Math.round(pInfo.spr.w * pInfo.cfg.muzzleFrac[0]) + def.proj.dx
+    const my = pInfo.ty + Math.round(pInfo.spr.h * pInfo.cfg.muzzleFrac[1]) + def.proj.dy - Math.round(def.proj.img.h / 2)
+    blit(panel, def.proj.img, mx, my, 1)
+  }
+
+  const swX = swordFeetWorldX * 2 - Math.round((swordsman.w * swordScale) / 2) - cropX2
+  const swY = swordFeetWorldY * 2 - Math.round(swordsman.h * swordScale) - cropY2
+  blitNN(panel, swordsman, swX, swY, swordScale, swordScale, false)
+
+  fillRect(panel, 0, 0, panelW, 28, '#1a1426', 210)
+  drawText(panel, def.title, 12, 10, '#ffe9cd', 1)
+  drawText(panel, `${def.rangePx}PX RANGE`, Math.max(12, rangeX + 6), world.groundY * 2 - cropY2 - 58, '#ffe078', 1)
+
+  blit(battle23Sheet, panel, i * (panelW + 8), 36, 1)
+}
+
+writePng(path.join(outDir, 'turret-tier23-in-battle.png'), inBattleW, inBattleH, battle23Sheet.rgba)
+console.log('Saved turret-tier23-in-battle.png')
+
 // ── Metadata JSON for index.html ──
 const meta = {
-  palette: PALETTE_HEX,
+  palette: PALETTE_TIER23_HEX,
   castle: {
     w: castle.w,
     h: castle.h,
@@ -818,15 +1300,37 @@ const meta = {
   },
   anchors,
   bolt: { w: bolt.w, h: bolt.h },
-  variants: configs.map((cfg) => ({
-    id: cfg.id,
-    file: cfg.key,
-    title: cfg.title,
-    w: turrets[cfg.id].w,
-    h: turrets[cfg.id].h,
-    muzzleFrac: cfg.muzzleFrac,
-    seatOffsets: seatOffsets[cfg.id],
-  })),
+  projectiles: {
+    bolt: { file: 'bolt.png', w: bolt.w, h: bolt.h },
+    fireball: { file: 'fireball.png', w: fireball.w, h: fireball.h },
+    holyBolt: { file: 'holy-bolt.png', w: holyBolt.w, h: holyBolt.h },
+  },
+  variants: [
+    ...configs.map((cfg) => ({
+      id: cfg.id,
+      file: cfg.key,
+      title: cfg.title,
+      w: turrets[cfg.id].w,
+      h: turrets[cfg.id].h,
+      rangePx: 150,
+      projectile: 'bolt',
+      fireStyle: 'bolt',
+      muzzleFrac: cfg.muzzleFrac,
+      seatOffsets: seatOffsets[cfg.id],
+    })),
+    ...tier23Configs.map((cfg) => ({
+      id: cfg.id,
+      file: cfg.key,
+      title: cfg.title,
+      w: tier23Turrets[cfg.id].w,
+      h: tier23Turrets[cfg.id].h,
+      rangePx: cfg.rangePx,
+      projectile: cfg.projectile,
+      fireStyle: cfg.fireStyle,
+      muzzleFrac: cfg.muzzleFrac,
+      seatOffsets: cfg.seatOffsets,
+    })),
+  ],
 }
 fs.writeFileSync(path.join(outDir, 'meta.json'), JSON.stringify(meta, null, 2))
 console.log('Saved meta.json')
