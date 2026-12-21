@@ -50,38 +50,38 @@
   },
   "anchors": {
     "lower": {
-      "x": 26,
-      "y": 277,
+      "x": 32,
+      "y": 278,
       "label": "LOWER PARAPET (GATE LEFT)"
     },
     "upper": {
-      "x": 48,
-      "y": 169,
+      "x": 54,
+      "y": 170,
       "label": "UPPER LEFT TOWER"
     }
   },
   "bolt": {
-    "w": 22,
-    "h": 7
+    "w": 28,
+    "h": 9
   },
   "variants": [
     {
       "id": "a",
       "file": "turret-a.png",
       "title": "A: OUTPOST WOODEN BALLISTA",
-      "w": 66,
-      "h": 61,
+      "w": 98,
+      "h": 90,
       "muzzleFrac": [
         0.06,
         0.39
       ],
       "seatOffsets": {
         "lower": {
-          "dx": -2,
+          "dx": -1,
           "dy": 4
         },
         "upper": {
-          "dx": 0,
+          "dx": -2,
           "dy": 0
         }
       }
@@ -90,19 +90,19 @@
       "id": "b",
       "file": "turret-b.png",
       "title": "B: ARMORED IRON BALLISTA",
-      "w": 66,
-      "h": 56,
+      "w": 98,
+      "h": 83,
       "muzzleFrac": [
         0.06,
         0.39
       ],
       "seatOffsets": {
         "lower": {
-          "dx": -2,
+          "dx": -4,
           "dy": 6
         },
         "upper": {
-          "dx": 0,
+          "dx": -2,
           "dy": 2
         }
       }
@@ -111,20 +111,20 @@
       "id": "c",
       "file": "turret-c.png",
       "title": "C: ROYAL TWIN BALLISTA",
-      "w": 66,
-      "h": 58,
+      "w": 98,
+      "h": 86,
       "muzzleFrac": [
         0.06,
         0.34
       ],
       "seatOffsets": {
         "lower": {
-          "dx": -1,
-          "dy": 12
+          "dx": -2,
+          "dy": 15
         },
         "upper": {
-          "dx": 0,
-          "dy": 6
+          "dx": -2,
+          "dy": 8
         }
       }
     }

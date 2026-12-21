@@ -27,7 +27,7 @@
       line-height: 1.45;
     }
     .wrap {
-      max-width: 1180px;
+      max-width: 1260px;
       margin: 0 auto;
     }
     header {
@@ -96,7 +96,7 @@
       border: 1px solid #3c2b4e;
     }
     .card-stage {
-      height: 158px;
+      height: 212px;
       border-radius: 6px;
       background-image:
         linear-gradient(45deg, #2b213b 25%, transparent 25%),
@@ -109,16 +109,16 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 8px 16px;
-      gap: 12px;
+      padding: 10px 12px;
+      gap: 10px;
       overflow: hidden;
     }
     .card-stage img.zoom {
       image-rendering: pixelated;
       image-rendering: crisp-edges;
-      transform: scale(2.15);
-      transform-origin: center;
+      display: block;
       margin: 0 auto;
+      flex-shrink: 0;
     }
     .native-box {
       display: flex;
@@ -326,7 +326,7 @@
       </div>
 
       <div class="hint">
-        <span><strong>발사 연출:</strong> 0.25초 장전 후퇴 → 3px 반동 킥 + 포구 섬광 + 볼트(22×7) 고속 비행 · 단축키: 1/2/3/0, Space</span>
+        <span id="bolt-hint"><strong>발사 연출:</strong> 0.25초 장전 후퇴 → 3px 반동 킥 + 포구 섬광 + 볼트(28×9) 고속 비행 · 단축키: 1/2/3/0, Space</span>
         <span id="status-text">현재: A안 · 하단 성문 흉벽 · 1× 전투 배율</span>
       </div>
     </section>
@@ -403,6 +403,15 @@
       for (const v of meta.variants) {
         const el = document.getElementById('meta-' + v.id)
         if (el) el.textContent = `${v.w}×${v.h}`
+        const cardZoom = document.querySelector(`.card[data-variant="${v.id}"] img.zoom`)
+        if (cardZoom) {
+          cardZoom.style.width = `${v.w * 2}px`
+          cardZoom.style.height = `${v.h * 2}px`
+        }
+      }
+      const boltHint = document.getElementById('bolt-hint')
+      if (boltHint && meta.bolt) {
+        boltHint.innerHTML = `<strong>발사 연출:</strong> 0.25초 장전 후퇴 → 3px 반동 킥 + 포구 섬광 + 볼트(${meta.bolt.w}×${meta.bolt.h}) 고속 비행 · 단축키: 1/2/3/0, Space`
       }
       const [bg, castle, swordsman, bolt, a, b, c] = await Promise.all([
         loadImage('./outpost-bg.png'),

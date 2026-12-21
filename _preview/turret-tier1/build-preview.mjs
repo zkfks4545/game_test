@@ -403,16 +403,18 @@ function downsampleTurret(src, box, targetW = 64, flipX = false) {
   return { w: outW, h: outH, rgba }
 }
 
-// ── Pixel Bolt Projectile (22x7, left-facing, crisp iron tip & crimson fletching) ──
+// ── Pixel Bolt Projectile (28x9, left-facing, crisp heavy iron tip & crimson fletching) ──
 function makeBoltSprite() {
   const rows = [
-    '....o............oo.oo',
-    '..oosO..........oRrRro',
-    '.ossWSSOooooooooRrrRro',
-    'osswSWWwwmmmmmmMMrrroo',
-    '.osssSSOoDDddddoRrrRro',
-    '..ooSSo.........oRrRro',
-    '....o............oo.oo',
+    '......o...............oo..oo',
+    '....oosO.............oRrRRro',
+    '..ossWSSOOoooooooooooRrrrRro',
+    '.osswSWWwwMMMMMMMMMMMMrrrRro',
+    'osssWWWWWwwwwmmmmmmmmmmrrroo',
+    '.osssSSSWODDDDDDDDDDDoRrrRro',
+    '..osssSSOOoooooooooooRrrrRro',
+    '....ooSSo............oRrRRro',
+    '......o...............oo..oo',
   ]
   const map = {
     '.': null,
@@ -633,9 +635,9 @@ const boxes = splitHorizontalComponents(masked, 3)
 console.log('Detected boxes:', boxes)
 
 const configs = [
-  { id: 'a', key: 'turret-a.png', title: 'A: OUTPOST WOODEN BALLISTA', label: 'A', targetW: 64, flipX: false, muzzleFrac: [0.06, 0.39], boltOffsetY: 0 },
-  { id: 'b', key: 'turret-b.png', title: 'B: ARMORED IRON BALLISTA', label: 'B', targetW: 64, flipX: false, muzzleFrac: [0.06, 0.39], boltOffsetY: 0 },
-  { id: 'c', key: 'turret-c.png', title: 'C: ROYAL TWIN BALLISTA', label: 'C', targetW: 64, flipX: false, muzzleFrac: [0.06, 0.34], boltOffsetY: 0 },
+  { id: 'a', key: 'turret-a.png', title: 'A: OUTPOST WOODEN BALLISTA', label: 'A', targetW: 96, flipX: false, muzzleFrac: [0.06, 0.39], boltOffsetY: 0 },
+  { id: 'b', key: 'turret-b.png', title: 'B: ARMORED IRON BALLISTA', label: 'B', targetW: 96, flipX: false, muzzleFrac: [0.06, 0.39], boltOffsetY: 0 },
+  { id: 'c', key: 'turret-c.png', title: 'C: ROYAL TWIN BALLISTA', label: 'C', targetW: 96, flipX: false, muzzleFrac: [0.06, 0.34], boltOffsetY: 0 },
 ]
 
 const turrets = {}
@@ -659,15 +661,15 @@ writePng(path.join(outDir, 'swordsman-idle.png'), swordsman.w, swordsman.h, swor
 console.log(`Saved outpost-bg.png (${outpostBg.w}x${outpostBg.h}) & swordsman-idle.png (${swordsman.w}x${swordsman.h})`)
 
 // ── Variant Comparison Sheet (turret-tier1-variants.png) ──
-const sheetW = 1040
-const sheetH = 508
+const sheetW = 1112
+const sheetH = 576
 const sheet = createSurface(sheetW, sheetH, '#1a1426')
-drawText(sheet, 'TIER 1 TURRET VARIANTS - 4X AND 1X NATIVE', 28, 22, '#ffe078', 2)
+drawText(sheet, 'TIER 1 TURRET VARIANTS - 3X AND 1X NATIVE (1.5X ENLARGED)', 28, 22, '#ffe078', 2)
 drawText(sheet, 'MATCHING BASE-HUMAN.PNG PALETTE AND LEFT-FACING ANGLE', 28, 44, '#cfaaa8', 1)
 
-const cardW = 316
+const cardW = 340
 const cardGap = 18
-const cardH = 384
+const cardH = 442
 for (let i = 0; i < 3; i++) {
   const cfg = configs[i]
   const spr = turrets[cfg.id]
@@ -678,33 +680,35 @@ for (let i = 0; i < 3; i++) {
   fillRect(sheet, cx, cy + cardH - 2, cardW, 2, '#573c5e')
   drawText(sheet, cfg.title, cx + 14, cy + 12, '#ffe9cd', 1)
 
-  // Checkerboard subtle backdrop strictly inside dedicated 4x preview area
-  const bx = cx + Math.round((cardW - spr.w * 4) / 2)
-  const by = cy + 32 + Math.round((256 - spr.h * 4) / 2)
-  for (let gy = 0; gy < Math.ceil((spr.h * 4) / 16); gy++) {
-    for (let gx = 0; gx < Math.ceil((spr.w * 4) / 16); gx++) {
-      if ((gx + gy) % 2 === 0) fillRect(sheet, bx + gx * 16, by + gy * 16, Math.min(16, spr.w * 4 - gx * 16), Math.min(16, spr.h * 4 - gy * 16), '#302544')
+  // Checkerboard subtle backdrop strictly inside dedicated 3x preview area
+  const zw = spr.w * 3
+  const zh = spr.h * 3
+  const bx = cx + Math.round((cardW - zw) / 2)
+  const by = cy + 30 + Math.round((288 - zh) / 2)
+  for (let gy = 0; gy < Math.ceil(zh / 16); gy++) {
+    for (let gx = 0; gx < Math.ceil(zw / 16); gx++) {
+      if ((gx + gy) % 2 === 0) fillRect(sheet, bx + gx * 16, by + gy * 16, Math.min(16, zw - gx * 16), Math.min(16, zh - gy * 16), '#302544')
     }
   }
-  blit(sheet, spr, bx, by, 4)
+  blit(sheet, spr, bx, by, 3)
 
   // Divider above 1x native & sky swatch strip
-  fillRect(sheet, cx + 12, cy + 296, cardW - 24, 1, '#433256')
-  drawText(sheet, `SIZE ${spr.w}X${spr.h}`, cx + 14, cy + 305, '#a88299', 1)
-  blit(sheet, spr, cx + 14, cy + 374 - spr.h, 1)
-  drawText(sheet, '1X DARK', cx + 88, cy + 356, '#7c5c7c', 1)
+  fillRect(sheet, cx + 12, cy + 324, cardW - 24, 1, '#433256')
+  drawText(sheet, `SIZE ${spr.w}X${spr.h}`, cx + 14, cy + 333, '#a88299', 1)
+  blit(sheet, spr, cx + 14, cy + 434 - spr.h, 1)
+  drawText(sheet, '1X DARK', cx + 118, cy + 418, '#7c5c7c', 1)
   // Sunset sky contrast swatch for right-side check (verifies zero white halo)
-  fillRect(sheet, cx + 186, cy + 304, 116, 70, '#e09d6e')
-  blit(sheet, spr, cx + 244 - Math.floor(spr.w / 2), cy + 370 - spr.h, 1)
+  fillRect(sheet, cx + 190, cy + 332, 136, 102, '#e09d6e')
+  blit(sheet, spr, cx + 258 - Math.floor(spr.w / 2), cy + 430 - spr.h, 1)
 }
 
 // Bolt strip at bottom
-fillRect(sheet, 28, 462, sheetW - 56, 36, '#271e38')
-drawText(sheet, 'BOLT 22X7:', 42, 475, '#ffe078', 1)
-blit(sheet, bolt, 136, 466, 4)
-blit(sheet, bolt, 248, 476, 1)
-fillRect(sheet, 290, 466, 56, 28, '#e09d6e')
-blit(sheet, bolt, 307, 476, 1)
+fillRect(sheet, 28, 520, sheetW - 56, 42, '#271e38')
+drawText(sheet, `BOLT ${bolt.w}X${bolt.h}:`, 42, 537, '#ffe078', 1)
+blit(sheet, bolt, 136, 527, 3)
+blit(sheet, bolt, 250, 536, 1)
+fillRect(sheet, 298, 526, 64, 30, '#e09d6e')
+blit(sheet, bolt, 316, 536, 1)
 writePng(path.join(outDir, 'turret-tier1-variants.png'), sheetW, sheetH, sheet.rgba)
 console.log('Saved turret-tier1-variants.png')
 
@@ -721,14 +725,14 @@ const castleTopY2 = castleBottomY2 - castle.h // 98
 // Lower parapet: left tower top ledge (right above gate left banner / flat merlons)
 // Upper left tower parapet: flat crenellation top at x≈43, y≈166
 const anchors = {
-  lower: { x: 26, y: 277, label: 'LOWER PARAPET (GATE LEFT)' },
-  upper: { x: 48, y: 169, label: 'UPPER LEFT TOWER' },
+  lower: { x: 32, y: 278, label: 'LOWER PARAPET (GATE LEFT)' },
+  upper: { x: 54, y: 170, label: 'UPPER LEFT TOWER' },
 }
 // Per-variant subtle seat adjustments so wooden legs / stone bases lock flush into castle stone
 const seatOffsets = {
-  a: { lower: { dx: -2, dy: 4 }, upper: { dx: 0, dy: 0 } },
-  b: { lower: { dx: -2, dy: 6 }, upper: { dx: 0, dy: 2 } },
-  c: { lower: { dx: -1, dy: 12 }, upper: { dx: 0, dy: 6 } },
+  a: { lower: { dx: -1, dy: 4 }, upper: { dx: -2, dy: 0 } },
+  b: { lower: { dx: -4, dy: 6 }, upper: { dx: -2, dy: 2 } },
+  c: { lower: { dx: -2, dy: 15 }, upper: { dx: -2, dy: 8 } },
 }
 
 // Each panel crops the right side of the 1280x720 2x battle view: world x=340..640 -> 600px wide, y=40..295 -> 510px tall
@@ -770,7 +774,7 @@ for (let i = 0; i < 3; i++) {
   blit(panel, spr, tx, ty, 1)
 
   // Draw bolt flying just left of muzzle for silhouette readability
-  const mx = tx + Math.round(spr.w * cfg.muzzleFrac[0]) - 28
+  const mx = tx + Math.round(spr.w * cfg.muzzleFrac[0]) - 46
   const my = ty + Math.round(spr.h * cfg.muzzleFrac[1]) - Math.round(bolt.h / 2)
   blit(panel, bolt, mx, my, 1)
 
@@ -782,7 +786,7 @@ for (let i = 0; i < 3; i++) {
   // Header badge inside panel
   fillRect(panel, 0, 0, panelW, 28, '#1a1426', 210)
   drawText(panel, cfg.title, 12, 10, '#ffe9cd', 1)
-  drawText(panel, '150PX RANGE', Math.max(12, rangeX + 6), world.groundY * 2 - cropY2 - 28, '#ffe078', 1)
+  drawText(panel, '150PX RANGE', Math.max(12, rangeX + 6), world.groundY * 2 - cropY2 - 58, '#ffe078', 1)
 
   blit(battleSheet, panel, i * (panelW + 8), 36, 1)
 }
