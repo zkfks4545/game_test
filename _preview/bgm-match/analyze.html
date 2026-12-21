@@ -1,0 +1,32 @@
+<!doctype html><meta charset=utf-8><pre id=o>running</pre><script>
+const files=['mischief-march.mp3','ember-frontline.m4a','siege-of-the-crown.m4a','track-5.wav','track-6.wav'];
+function fft(re,im){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<len/2;k++){const ur=re[i+k],ui=im[i+k],vr=re[i+k+len/2]*cr-im[i+k+len/2]*ci,vi=re[i+k+len/2]*ci+im[i+k+len/2]*cr;re[i+k]=ur+vr;im[i+k]=ui+vi;re[i+k+len/2]=ur-vr;im[i+k+len/2]=ui-vi;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}}
+const maj=[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88],min=[6.33,2.68,3.52,5.38,2.6,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
+const names=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+function corr(a,b){const ma=a.reduce((x,y)=>x+y)/12,mb=b.reduce((x,y)=>x+y)/12;let s=0,sa=0,sb=0;for(let i=0;i<12;i++){s+=(a[i]-ma)*(b[i]-mb);sa+=(a[i]-ma)**2;sb+=(b[i]-mb)**2}return s/Math.sqrt(sa*sb)}
+function key(ch){let best=[-9];for(let r=0;r<12;r++){const rot=i=>ch[(i+r)%12];const c=Array.from({length:12},(_,i)=>rot(i));const m=corr(c,maj),n=corr(c,min);if(m>best[0])best=[m,names[r]+' 장조'];if(n>best[0])best=[n,names[r]+' 단조']}
+let mj=-9,mn=-9;for(let r=0;r<12;r++){const c=Array.from({length:12},(_,i)=>ch[(i+r)%12]);mj=Math.max(mj,corr(c,maj));mn=Math.max(mn,corr(c,min))}return {key:best[1],conf:+best[0].toFixed(2),majScore:+mj.toFixed(2),minScore:+mn.toFixed(2)}}
+(async()=>{const ac=new AudioContext();const out={};
+for(const f of files){const a=await ac.decodeAudioData(await (await fetch('./audio/'+f)).arrayBuffer());
+const L=a.getChannelData(0),R=a.numberOfChannels>1?a.getChannelData(1):L,sr=a.sampleRate,N=4096;
+const chroma=new Array(12).fill(0);const segs=[];let cen=0,cnt=0,low=0,mid=0,hi=0;
+const segLen=Math.floor(a.duration/8);let segChroma=null,segIdx=-1;
+for(let s=0;s+N<L.length;s+=N*4){const re=new Float64Array(N),im=new Float64Array(N);for(let i=0;i<N;i++){const w=0.5-0.5*Math.cos(2*Math.PI*i/N);re[i]=(L[s+i]+R[s+i])/2*w}
+fft(re,im);let num=0,den=0;const fc=new Array(12).fill(0);
+for(let k=1;k<N/2;k++){const fq=k*sr/N,m=Math.hypot(re[k],im[k]);num+=fq*m;den+=m;if(fq<250)low+=m*m;else if(fq<2000)mid+=m*m;else hi+=m*m;
+if(fq>80&&fq<2000){const p=Math.round(12*Math.log2(fq/440)+69);fc[((p%12)+12)%12]+=m*m}}
+cen+=num/den;cnt++;for(let i=0;i<12;i++)chroma[i]+=fc[i];
+const si=Math.floor(s/sr/segLen);if(si!==segIdx){if(segChroma)segs.push(key(segChroma).key);segChroma=new Array(12).fill(0);segIdx=si}for(let i=0;i<12;i++)segChroma[i]+=fc[i]}
+segs.push(key(segChroma).key);const tot=low+mid+hi;
+// onset density: peaks per second in hi-band-ish envelope
+const H=Math.round(sr/100);let prev=0,on=0,env=[];for(let s=0;s+H<L.length;s+=H){let q=0;for(let i=s;i<s+H;i+=2){const d=L[i]-(i>0?L[i-1]:0);q+=d*d}const e=Math.sqrt(q);env.push(e)}
+const mean=env.reduce((x,y)=>x+y)/env.length;for(let i=1;i<env.length-1;i++)if(env[i]>env[i-1]&&env[i]>=env[i+1]&&env[i]>mean*1.5)on++;
+let ss=0,pk=0;for(let i=0;i<L.length;i++){const v=(L[i]+R[i])/2;ss+=v*v;if(Math.abs(v)>pk)pk=Math.abs(v)}
+const db=v=>+(20*Math.log10(v+1e-12)).toFixed(1);
+const segDb=[];const sl=Math.floor(L.length/8);for(let k=0;k<8;k++){let q=0;for(let i=k*sl;i<(k+1)*sl;i+=4){const v=(L[i]+R[i])/2;q+=v*v}segDb.push(db(Math.sqrt(q/(sl/4))))}
+const od=env.map((e,i)=>Math.max(0,e-(env[i-1]??e)));let bestL=0,bestV=-1;for(let lag=Math.round(100*60/180);lag<=Math.round(100*60/70);lag++){let v=0;for(let i=lag;i<od.length;i++)v+=od[i]*od[i-lag];if(v>bestV){bestV=v;bestL=lag}}
+let lead=0;while(lead<L.length&&Math.abs(L[lead])<0.003)lead++;let tail=L.length-1;while(tail>0&&Math.abs(L[tail])<0.003)tail--;
+out[f]={durationSec:+a.duration.toFixed(1),rmsDb:db(Math.sqrt(ss/L.length)),peakDb:db(pk),segmentDb:segDb,bpm:+(6000/bestL).toFixed(0),leadSilenceSec:+(lead/sr).toFixed(2),tailSilenceSec:+((L.length-1-tail)/sr).toFixed(2),startEndDb:[db(Math.abs(L[lead+100])),db(Math.abs(L[tail-100]))],...key(chroma),segmentKeys:segs,centroidHz:Math.round(cen/cnt),bandPct:{low:Math.round(100*low/tot),mid:Math.round(100*mid/tot),high:Math.round(100*hi/tot)},onsetsPerSec:+(on/a.duration).toFixed(1)}}
+document.getElementById('o').textContent=JSON.stringify(out)})().catch(e=>document.getElementById('o').textContent='ERR '+e.stack)
+</script>
