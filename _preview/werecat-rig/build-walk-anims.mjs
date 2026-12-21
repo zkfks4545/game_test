@@ -683,7 +683,7 @@ const ctxs = D.anims.map((a) => {
 let playing = true, slow = false, scrollFloor = true, t0 = performance.now(), manualTick = 0;
 function drawAnim(now) {
   const speedMul = slow ? 0.5 : 1;
-  const elapsed = (now - t0) * speedMul;
+  const elapsed = Math.max(0, now - t0) * speedMul; // 첫 프레임 시각이 t0보다 이를 수 있어 음수 프레임 번호를 막는다
   const floorOffset = scrollFloor ? (elapsed / 1000) * 27 : 0;
   ctxs.forEach(({ a, c4, c1 }) => {
     const fi = playing ? Math.floor(elapsed / a.ms) % a.frames.length : manualTick % a.frames.length;
