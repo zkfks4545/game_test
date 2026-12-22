@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { writePng, hexRgb, readPngAsBgr } from '../../pixel-io.mjs'
+import { writePng, hexRgb, readPngAsBgr, writeArtSource } from '../../pixel-io.mjs'
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
 const W = 896
@@ -167,5 +167,5 @@ export const witchPalette: string[] = ${JSON.stringify(witchPalette, null, 2)}
 
 export const witchRows: string[] = ${JSON.stringify(rows, null, 2)}
 `
-fs.writeFileSync(path.resolve(process.cwd(), 'src/art/witch-source.ts'), sourceTs, 'utf8')
+writeArtSource('src/art/witch-source.ts', sourceTs)
 console.log(`Wrote src/art/witch-source.ts (${outW}x${outH}) and _preview/witch-rig/witch-base-quantized.png`)

@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { witchPalette } from '../../../src/art/witch-source.ts'
-import { writePng, hexRgb, readPngAsBgr } from '../../pixel-io.mjs'
+import { writePng, hexRgb, readPngAsBgr, writeArtSource } from '../../pixel-io.mjs'
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
 function arg(name, fallback) {
@@ -124,5 +124,5 @@ for (let y = 0; y < outH; y++) {
 }
 writePng(path.resolve(process.cwd(), '_preview/witch-rig', previewName), outW * sc, outH * sc, pngBuf)
 const ts = `// 마녀 키포즈 시안 (${outW}x${outH}, witchPalette 공유)\nexport const ${exportName}: string[] = ${JSON.stringify(rows, null, 2)}\n`
-fs.writeFileSync(path.resolve(process.cwd(), outTs), ts, 'utf8')
+writeArtSource(outTs, ts)
 console.log(`Wrote ${outTs} (${outW}x${outH}) -> _preview/witch-rig/${previewName}`)

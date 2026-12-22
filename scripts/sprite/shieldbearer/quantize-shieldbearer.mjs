@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { writePng, hexRgb, readPngAsBgr } from '../../pixel-io.mjs'
+import { writePng, hexRgb, readPngAsBgr, writeArtSource } from '../../pixel-io.mjs'
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
 const W = 1024
@@ -142,5 +142,5 @@ export const shieldbearerPalette: string[] = ${JSON.stringify(shieldbearerPalett
 
 export const shieldbearerRows: string[] = ${JSON.stringify(rows, null, 2)}
 `
-fs.writeFileSync(path.resolve(process.cwd(), 'src/art/shieldbearer-source.ts'), sourceTs, 'utf8')
+writeArtSource('src/art/shieldbearer-source.ts', sourceTs)
 console.log(`Wrote src/art/shieldbearer-source.ts (${outW}x${outH}) -> _preview/shieldbearer-rig/shieldbearer-base-quantized.png`)

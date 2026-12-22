@@ -11,6 +11,7 @@ import path from 'node:path'
 import { succubusPalette, succubusRows } from '../../../src/art/succubus-side-source.ts'
 import { succubusWalkRows } from '../../../src/art/succubus-walk-source.ts'
 import { succubusAttackRows } from '../../../src/art/succubus-attack-source.ts'
+import { writeArtSource } from '../../pixel-io.mjs'
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
 const lum = (hex) => { const n = parseInt(hex.slice(1, 7), 16); return ((n >> 16) & 255) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11 }
@@ -310,7 +311,7 @@ const kiss = {
 const maps = { idle: segment(idle), walk: segment(walk), kiss: segment(kiss) }
 const legend = (r) => Object.entries(r.codes).map(([p, c]) => `${c}=${p}`).join(' ')
 const body = (name, rows) => `export const ${name}: string[] = [\n${rows.map((r) => `  '${r}',`).join('\n')}\n]\n`
-fs.writeFileSync(path.resolve(process.cwd(), 'src/art/succubus-partmap.ts'),
+writeArtSource('src/art/succubus-partmap.ts',
   `// 서큐버스 도트 단위 파트맵 (원화 도트 하나 = 글자 하나, '.' = 투명). scripts/sprite/succubus/segment-succubus.mjs 가 만든다.\n` +
   `// 대기: ${legend(idle)}\n// 걷기: ${legend(walk)}\n// 키스: ${legend(kiss)}\n` +
   body('succubusIdlePartRows', maps.idle) + body('succubusWalkPartRows', maps.walk) + body('succubusKissPartRows', maps.kiss))

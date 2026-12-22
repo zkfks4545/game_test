@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { archerPalette, archerRows } from '../../../src/art/archer-source.ts'
 import { archerAttackRows } from '../../../src/art/archer-attack-source.ts'
-import { writePng, hexRgb } from '../../pixel-io.mjs'
+import { writePng, hexRgb, writeArtSource } from '../../pixel-io.mjs'
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
 
@@ -375,13 +375,9 @@ const attackMap = segmentSprite(
   ],
 )
 
-fs.writeFileSync(
-  path.resolve(process.cwd(), 'src/art/archer-partmap.ts'),
-  `// 픽셀 단위 연결 성분 분석으로 생성한 궁수 파츠 맵\n` +
+writeArtSource('src/art/archer-partmap.ts', `// 픽셀 단위 연결 성분 분석으로 생성한 궁수 파츠 맵\n` +
     `export const archerPartRows: string[] = ${JSON.stringify(idleMap, null, 2)}\n\n` +
-    `export const archerAttackPartRows: string[] = ${JSON.stringify(attackMap, null, 2)}\n`,
-  'utf8',
-)
+    `export const archerAttackPartRows: string[] = ${JSON.stringify(attackMap, null, 2)}\n`)
 console.log('Wrote src/art/archer-partmap.ts')
 
 // Render exploded parts preview (Row 0 = Idle 9 parts, Row 1 = Attack 10 parts)
