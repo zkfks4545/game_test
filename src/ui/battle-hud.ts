@@ -41,7 +41,7 @@ export class BattleHud {
     const { portraits } = getArt()
     const stageNo = stages.indexOf(battle.stage) + 1
     $('#stage-name').textContent = `${stageNo > 0 ? `${stageNo}/${stages.length} ` : ''}${battle.stage.name} · ${battle.stage.difficulty}`
-    $('#gold-rate').textContent = `+${economy.goldPerSecond}/초`
+    $('#mana-rate').textContent = `+${economy.manaPerSecond}/초`
 
     const lineBox = $('#line-slots')
     lineBox.replaceChildren()
@@ -105,15 +105,15 @@ export class BattleHud {
     this.text('speed', $('#speed'), `×${speed}`)
     root.classList.toggle('paused', paused)
 
-    this.text('gold-rate', $('#gold-rate'), `+${battle.goldRate}/초`)
+    this.text('mana-rate', $('#mana-rate'), `+${battle.manaRate}/초`)
     const hint = $('#spell-hint')
     hint.hidden = aimingSlot === undefined
 
-    const gold = Math.floor(battle.gold)
-    this.text('gold', $('#gold'), String(gold))
+    const mana = Math.floor(battle.mana)
+    this.text('mana', $('#mana'), String(mana))
     // 마력 아래 게이지: 카드를 쓴 뒤 다음 카드가 손에 들어오기까지 진행도 (다 차 있으면 가득)
     const refilling = battle.pendingDraws > 0
-    this.style('goldbar', $('.gold .bar i'), 'width', `${battle.drawProgress * 100}%`)
+    this.style('manabar', $('.mana .bar i'), 'width', `${battle.drawProgress * 100}%`)
     root.classList.toggle('refilling', refilling)
     // 게이지 아래 글자: 지금 들고 있는 카드 장수/손패 한도와 다음 카드까지 남은 시간 (2026-12-21)
     const cardCount = `카드 ${battle.hand.length}/${handSize}`

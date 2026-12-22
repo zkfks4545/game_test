@@ -373,10 +373,10 @@ export class BattleScene extends Phaser.Scene {
         }
         break
       }
-      case 'goldGain': {
+      case 'manaGain': {
         const gy = this.contactY(event.lane) - 10
         const bonus = Boolean(event.bonus)
-        this.goldNumber(event.x, gy, event.amount, bonus)
+        this.manaNumber(event.x, gy, event.amount, bonus)
         if (bonus && !this.reducedMotion) {
           for (let i = 0; i < 4; i++) {
             const coin = this.add.image(event.x + Phaser.Math.Between(-5, 5), gy + 4, 'fx-star')
@@ -1215,8 +1215,8 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  /** 마력(코드상 gold) 획득 숫자 팝업 (bonus=true: 미믹 킬 관여 강조, false: 기본 전사/처치 소형 표시) */
-  private goldNumber(x: number, y: number, amount: number, bonus = false) {
+  /** 마력(코드상 mana) 획득 숫자 팝업 (bonus=true: 미믹 킬 관여 강조, false: 기본 전사/처치 소형 표시) */
+  private manaNumber(x: number, y: number, amount: number, bonus = false) {
     const text = String(Math.round(amount))
     const w = text.length * 4 + 1
     const sx = Math.round(x + Phaser.Math.Between(-7, 7))

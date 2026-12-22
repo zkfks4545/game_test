@@ -13,10 +13,10 @@ function windPush(unit: Unit) {
   return unitStats[unit.type].speed * spells.repellingWind.pushRate
 }
 
-/** 기본 생산 유닛이 전사할 때 돌려받는 골드: 생산가(총공세 할인 전 기본가) × 비율, 반올림 */
-export function basicDeathGold(unit: UnitId) {
+/** 기본 생산 유닛이 전사할 때 돌려받는 마력: 생산가(총공세 할인 전 기본가) × 비율, 반올림 */
+export function basicDeathMana(unit: UnitId) {
   const line = productionLines.find((candidate) => candidate.unit === unit)
-  return line ? Math.round(line.cost * economy.basicDeathGoldRate) : 0
+  return line ? Math.round(line.cost * economy.basicDeathManaRate) : 0
 }
 
 /** 의사 랜덤 확률의 한 걸음 C: 확률을 C, 2C, 3C … 로 올릴 때 평균 치명타 비율이 p 가 되는 C 를 찾는다 */
@@ -72,8 +72,8 @@ export interface Unit {
   auraBuffed: boolean
   /** 격퇴의 바람 등 이동속도 감속 종료 시각 */
   slowedUntil: number
-  /** 미믹 등 킬 관여 추가 골드: 지급량과 유효 시각 */
-  bountyGold: number
+  /** 미믹 등 킬 관여 추가 마력: 지급량과 유효 시각 */
+  bountyMana: number
   bountyUntil: number
 }
 
@@ -89,7 +89,7 @@ export interface LineState {
   /** productionLines 인덱스 */
   line: number
   nextAt: number
-  /** 생산할 차례인데 골드가 모자라 대기 중 */
+  /** 생산할 차례인데 마력이 모자라 대기 중 */
   waiting?: boolean
 }
 
@@ -106,7 +106,7 @@ export type BattleEvent =
   | { kind: 'baseHit'; side: Side }
   | { kind: 'spellCast'; spell: SpellId; x: number }
   | { kind: 'spellHit'; spell: SpellId; victims: number[]; damage: number; echo?: boolean }
-  | { kind: 'goldGain'; x: number; lane: number; amount: number; bonus?: boolean }
+  | { kind: 'manaGain'; x: number; lane: number; amount: number; bonus?: boolean }
 
 interface MistZone {
   spell: MistId
@@ -159,7 +159,7 @@ function engagementGap(attacker: Unit, target: Unit) {
 export class Battle {
   status: BattleStatus = 'fighting'
   elapsedMs = 0
-  gold = economy.startGold
+  mana = economy.startMana
   units: Unit[] = []
   lines: LineState[] = []
   hand: number[] = []
@@ -256,7 +256,7 @@ export class Battle {
 
   canPlayCard(slot: number) {
     const card = battleCards[this.hand[slot]]
-    return this.status === 'fighting' && card !== undefined && this.gold >= card.cost
+    return this.status === 'fighting' && card !== undefined && this.mana >= card.cost
   }
 
   playCard(slot: number, targetX?: number) {
@@ -272,7 +272,7 @@ export class Battle {
         targetX < world.baseX.monster || targetX > world.baseX.human) return false
       this.castSpell(card.spell, targetX)
     }
-    this.gold -= card.cost
+    this.mana -= card.cost
     // 쓴 카드는 손패에서 빠지고 남은 카드가 앞으로 당겨진다. handRefillMs 뒤에 미리 뽑아 둔 다음 카드가 끝에 들어온다 (refillHand).
     this.hand.splice(slot, 1)
     this.pendingDraws++
@@ -280,8 +280,8 @@ export class Battle {
     return true
   }
 
-  get goldRate() {
-    return economy.goldPerSecond * (this.elapsedMs < this.assaultUntil ? spellModifiers.assaultGold : 1)
+  get manaRate() {
+    return economy.manaPerSecond * (this.elapsedMs < this.assaultUntil ? spellModifiers.assaultMana : 1)
   }
 
   lineCost(index: number) {
@@ -442,24 +442,24 @@ export class Battle {
     const dt = world.stepMs
     const assaultMs = Math.min(dt, Math.max(0, this.assaultUntil - this.elapsedMs))
     this.elapsedMs += dt
-    this.gold += economy.goldPerSecond * (dt + assaultMs * (spellModifiers.assaultGold - 1)) / 1000
+    this.mana += economy.manaPerSecond * (dt + assaultMs * (spellModifiers.assaultMana - 1)) / 1000
     this.refillHand()
     this.resolveSpells()
     this.resolveDots()
 
     for (const state of this.lines) {
       state.nextAt -= assaultMs * (spellModifiers.assaultProduction - 1)
-      // 생산할 때마다 골드를 낸다. 모자라면 골드가 모일 때까지 그 라인의 생산이 대기한다 (한꺼번에 몰아서 나오지 않는다).
+      // 생산할 때마다 마력을 낸다. 모자라면 마력이 모일 때까지 그 라인의 생산이 대기한다 (한꺼번에 몰아서 나오지 않는다).
       const line = productionLines[state.line]
       state.waiting = false
       while (state.nextAt <= this.elapsedMs) {
         const cost = this.lineCost(state.line)
-        if (this.gold < cost) {
+        if (this.mana < cost) {
           state.nextAt = this.elapsedMs
           state.waiting = true
           break
         }
-        this.gold -= cost
+        this.mana -= cost
         this.spawn(line.unit)
         state.nextAt += line.intervalMs
       }
@@ -555,16 +555,16 @@ export class Battle {
         this.curseMistDamageAt.delete(unit.id)
         this.windDamageAt.delete(unit.id)
         this.bloodMarks.delete(unit.id)
-        const deathGold = unit.side === 'monster' && unitStats[unit.type].tier === 'basic' ? basicDeathGold(unit.type) : 0
-        if (deathGold > 0) {
-          this.gold += deathGold
-          this.events.push({ kind: 'goldGain', x: unit.x, lane: unit.lane, amount: deathGold, bonus: false })
+        const deathMana = unit.side === 'monster' && unitStats[unit.type].tier === 'basic' ? basicDeathMana(unit.type) : 0
+        if (deathMana > 0) {
+          this.mana += deathMana
+          this.events.push({ kind: 'manaGain', x: unit.x, lane: unit.lane, amount: deathMana, bonus: false })
         } else if (unit.side === 'human') {
-          const mimicBonus = unit.bountyGold > 0 && this.elapsedMs <= unit.bountyUntil ? unit.bountyGold : 0
-          const totalGain = economy.enemyKillGold + mimicBonus
+          const mimicBonus = unit.bountyMana > 0 && this.elapsedMs <= unit.bountyUntil ? unit.bountyMana : 0
+          const totalGain = economy.enemyKillMana + mimicBonus
           if (totalGain > 0) {
-            this.gold += totalGain
-            this.events.push({ kind: 'goldGain', x: unit.x, lane: unit.lane, amount: totalGain, bonus: mimicBonus > 0 })
+            this.mana += totalGain
+            this.events.push({ kind: 'manaGain', x: unit.x, lane: unit.lane, amount: totalGain, bonus: mimicBonus > 0 })
           }
         }
         this.events.push({ kind: 'death', unit })
@@ -690,8 +690,8 @@ export class Battle {
           const pushDir = direction[hit.attackerSide]
           victim.x = Math.max(world.baseX.monster, Math.min(world.baseX.human, victim.x + pushDir * hit.stats.knockback))
         }
-        if (hit.stats.assistGold) {
-          victim.bountyGold = Math.max(victim.bountyGold, hit.stats.assistGold)
+        if (hit.stats.assistMana) {
+          victim.bountyMana = Math.max(victim.bountyMana, hit.stats.assistMana)
           victim.bountyUntil = this.elapsedMs + 4000
         }
         if (hit.stats.dot && victim.health > 0) {
@@ -831,7 +831,7 @@ export class Battle {
       rampUntil: -Infinity,
       auraBuffed: false,
       slowedUntil: -Infinity,
-      bountyGold: 0,
+      bountyMana: 0,
       bountyUntil: -Infinity,
     }
     this.units.push(unit)

@@ -14,7 +14,7 @@ export const spellModifiers = {
   curseDamage: 0.8,
   assaultProduction: 1.25,
   assaultLineCost: 0.5,
-  assaultGold: 1.5,
+  assaultMana: 1.5,
   assaultMove: 1.25,
   // 2026-12-15: 피안개 흡혈 제거 → 공격속도·고정 공격력 증가 + 천천히 회복
   bloodAttackRate: 1.5,
