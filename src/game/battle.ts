@@ -89,7 +89,7 @@ export interface LineState {
   /** productionLines 인덱스 */
   line: number
   nextAt: number
-  /** 생산할 차례인데 마력가 모자라 대기 중 */
+  /** 생산할 차례인데 마력이 모자라 대기 중 */
   waiting?: boolean
 }
 
@@ -449,7 +449,7 @@ export class Battle {
 
     for (const state of this.lines) {
       state.nextAt -= assaultMs * (spellModifiers.assaultProduction - 1)
-      // 생산할 때마다 마력를 낸다. 모자라면 마력가 모일 때까지 그 라인의 생산이 대기한다 (한꺼번에 몰아서 나오지 않는다).
+      // 생산할 때마다 마력을 낸다. 모자라면 마력이 모일 때까지 그 라인의 생산이 대기한다 (한꺼번에 몰아서 나오지 않는다).
       const line = productionLines[state.line]
       state.waiting = false
       while (state.nextAt <= this.elapsedMs) {
