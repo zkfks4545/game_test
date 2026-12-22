@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { clericPalette, clericRows } from '../../../src/art/cleric-source.ts'
-import { writePng, hexRgb } from '../../pixel-io.mjs'
+import { writePng, hexRgb, writeArtSource } from '../../pixel-io.mjs'
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
 const H = clericRows.length
@@ -212,11 +212,7 @@ for (let y = 0; y < H; y++) {
 }
 
 const mapRows = nextMap.map((r) => r.join(''))
-fs.writeFileSync(
-  path.resolve(process.cwd(), 'src/art/cleric-partmap.ts'),
-  `// 픽셀 단위 연결 성분 분석으로 생성한 성직자 파츠 맵 (${W}x${H})\nexport const clericPartRows: string[] = ${JSON.stringify(mapRows, null, 2)}\n`,
-  'utf8',
-)
+writeArtSource('src/art/cleric-partmap.ts', `// 픽셀 단위 연결 성분 분석으로 생성한 성직자 파츠 맵 (${W}x${H})\nexport const clericPartRows: string[] = ${JSON.stringify(mapRows, null, 2)}\n`)
 console.log('Wrote src/art/cleric-partmap.ts')
 
 // Render exploded parts preview (8 parts)

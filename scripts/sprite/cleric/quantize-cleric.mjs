@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { writePng, hexRgb, readPngAsBgr } from '../../pixel-io.mjs'
+import { writePng, hexRgb, readPngAsBgr, writeArtSource } from '../../pixel-io.mjs'
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
 const W = 1024, H = 935
@@ -148,11 +148,7 @@ for (let y = 0; y < outH; y++) {
   }
 }
 writePng(path.resolve(process.cwd(), '_preview/cleric-rig/cleric-quantized.png'), pw, ph, buf)
-fs.writeFileSync(
-  path.resolve(process.cwd(), 'src/art/cleric-source.ts'),
-  `// 성직자(Cleric) 시안 (${outW}x${outH}, 22색 팔레트)\n` +
+writeArtSource('src/art/cleric-source.ts', `// 성직자(Cleric) 시안 (${outW}x${outH}, 22색 팔레트)\n` +
     `export const clericPalette: string[] = ${JSON.stringify(clericPalette, null, 2)}\n\n` +
-    `export const clericRows: string[] = ${JSON.stringify(rows, null, 2)}\n`,
-  'utf8',
-)
+    `export const clericRows: string[] = ${JSON.stringify(rows, null, 2)}\n`)
 console.log(`Wrote _preview/cleric-rig/cleric-quantized.png (${outW}x${outH}) and src/art/cleric-source.ts`)

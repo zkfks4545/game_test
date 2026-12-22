@@ -1,5 +1,6 @@
 // 워크플로우 스크립트 공용 PNG·GIF 인코더 및 색상 헬퍼
 import fs from 'node:fs'
+import path from 'node:path'
 import zlib from 'node:zlib'
 
 function crc32(buf) {
@@ -213,4 +214,32 @@ export function encodeGif(frames, fw, fh, scale, flip, frameMs) {
   }
   out.push(0x3b)
   return Buffer.from(out)
+}
+
+/**
+ * 게임 원화·파츠맵 파일(src/art/*.ts)을 쓴다.
+ * 이미 있는 파일과 내용이 다르면 덮어쓰지 않고 멈춘다. 커밋된 원화는 이 스크립트 결과를
+ * 손으로 다듬은 것일 수 있어서, 확인용으로 다시 실행해도 원화가 바뀌지 않게 한다.
+ * 정말 덮어쓰려면 실행할 때 --overwrite-src 를 붙인다.
+ */
+export function writeArtSource(relPath, content) {
+  const abs = path.resolve(process.cwd(), relPath)
+  if (fs.existsSync(abs)) {
+    const norm = (t) => t.replace(/\r\n/g, '\n')
+    if (norm(fs.readFileSync(abs, 'utf8')) === norm(content)) {
+      console.log(`unchanged ${relPath}`)
+      return false
+    }
+    if (!process.argv.includes('--overwrite-src')) {
+      console.error(
+        `\n[중단] ${relPath} 의 기존 내용과 결과가 달라 덮어쓰지 않았습니다.\n` +
+          '  커밋된 원화는 이 결과를 손으로 다듬은 것일 수 있습니다. 결과는 _preview 에 저장된 이미지로 확인하세요.\n' +
+          '  정말 덮어쓰려면 같은 명령에 --overwrite-src 를 붙여 다시 실행하세요.\n',
+      )
+      process.exit(1)
+    }
+  }
+  fs.writeFileSync(abs, content, 'utf8')
+  console.log(`wrote ${relPath}`)
+  return true
 }

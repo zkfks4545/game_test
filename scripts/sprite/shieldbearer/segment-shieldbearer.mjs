@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { shieldbearerPalette, shieldbearerRows } from '../../../src/art/shieldbearer-source.ts'
-import { writePng, hexRgb } from '../../pixel-io.mjs'
+import { writePng, hexRgb, writeArtSource } from '../../pixel-io.mjs'
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
 const H = shieldbearerRows.length
@@ -210,9 +210,5 @@ for (let y = 0; y < H; y++) {
 }
 
 const mapRows = nextMap.map((r) => r.join(''))
-fs.writeFileSync(
-  path.resolve(process.cwd(), 'src/art/shieldbearer-partmap.ts'),
-  `// 픽셀 단위 연결 성분 분석으로 생성한 방패병 파츠 맵 (${W}x${H})\nexport const shieldbearerPartRows: string[] = ${JSON.stringify(mapRows, null, 2)}\n`,
-  'utf8',
-)
+writeArtSource('src/art/shieldbearer-partmap.ts', `// 픽셀 단위 연결 성분 분석으로 생성한 방패병 파츠 맵 (${W}x${H})\nexport const shieldbearerPartRows: string[] = ${JSON.stringify(mapRows, null, 2)}\n`)
 console.log('Wrote src/art/shieldbearer-partmap.ts')

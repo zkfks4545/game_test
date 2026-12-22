@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { writePng, hexRgb, readPngAsBgr } from '../../pixel-io.mjs'
+import { writePng, hexRgb, readPngAsBgr, writeArtSource } from '../../pixel-io.mjs'
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
 
@@ -160,17 +160,9 @@ const cellSize = idleImg.fgH / 92
 const idleQ = quantizeSprite(idleImg, cellSize, 'archer-idle-quantized.png')
 const atkQ = quantizeSprite(atkImg, cellSize, 'archer-attack-quantized.png')
 
-fs.writeFileSync(
-  path.resolve(process.cwd(), 'src/art/archer-source.ts'),
-  `// 궁수(Archer) 대기 시안 (${idleQ.outW}x${idleQ.outH}, 24색 팔레트)\n` +
+writeArtSource('src/art/archer-source.ts', `// 궁수(Archer) 대기 시안 (${idleQ.outW}x${idleQ.outH}, 24색 팔레트)\n` +
     `export const archerPalette: string[] = ${JSON.stringify(archerPalette, null, 2)}\n\n` +
-    `export const archerRows: string[] = ${JSON.stringify(idleQ.rows, null, 2)}\n`,
-  'utf8',
-)
-fs.writeFileSync(
-  path.resolve(process.cwd(), 'src/art/archer-attack-source.ts'),
-  `// 궁수(Archer) 사격 키포즈 시안 (${atkQ.outW}x${atkQ.outH}, archerPalette 공유)\n` +
-    `export const archerAttackRows: string[] = ${JSON.stringify(atkQ.rows, null, 2)}\n`,
-  'utf8',
-)
+    `export const archerRows: string[] = ${JSON.stringify(idleQ.rows, null, 2)}\n`)
+writeArtSource('src/art/archer-attack-source.ts', `// 궁수(Archer) 사격 키포즈 시안 (${atkQ.outW}x${atkQ.outH}, archerPalette 공유)\n` +
+    `export const archerAttackRows: string[] = ${JSON.stringify(atkQ.rows, null, 2)}\n`)
 console.log('Wrote src/art/archer-source.ts and src/art/archer-attack-source.ts')

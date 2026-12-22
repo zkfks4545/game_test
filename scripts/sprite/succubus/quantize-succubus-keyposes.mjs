@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { succubusPalette, succubusRows } from '../../../src/art/succubus-side-source.ts'
-import { writePng, hexRgb, readPngAsBgr } from '../../pixel-io.mjs'
+import { writePng, hexRgb, readPngAsBgr, writeArtSource } from '../../pixel-io.mjs'
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@$%^&*()-_=+[]{};:,<>/?|~'
 const palRgb = succubusPalette.map(hexRgb)
@@ -158,16 +158,8 @@ const atkImg = loadMasked('_preview/succubus-rig/source/succubus-attack-source.p
 const walkQ = quantize(walkImg, 'succubus-walk-quantized.png')
 const atkQ = quantize(atkImg, 'succubus-attack-quantized.png')
 
-fs.writeFileSync(
-  path.resolve(process.cwd(), 'src/art/succubus-walk-source.ts'),
-  `// 서큐버스(Succubus) 걷기 키포즈 시안 (${walkQ.outW}x${walkQ.outH}, succubusPalette 공유)\n` +
-    `export const succubusWalkRows: string[] = ${JSON.stringify(walkQ.rows, null, 2)}\n`,
-  'utf8',
-)
-fs.writeFileSync(
-  path.resolve(process.cwd(), 'src/art/succubus-attack-source.ts'),
-  `// 서큐버스(Succubus) 매혹 키스 공격 키포즈 시안 (${atkQ.outW}x${atkQ.outH}, succubusPalette 공유)\n` +
-    `export const succubusAttackRows: string[] = ${JSON.stringify(atkQ.rows, null, 2)}\n`,
-  'utf8',
-)
+writeArtSource('src/art/succubus-walk-source.ts', `// 서큐버스(Succubus) 걷기 키포즈 시안 (${walkQ.outW}x${walkQ.outH}, succubusPalette 공유)\n` +
+    `export const succubusWalkRows: string[] = ${JSON.stringify(walkQ.rows, null, 2)}\n`)
+writeArtSource('src/art/succubus-attack-source.ts', `// 서큐버스(Succubus) 매혹 키스 공격 키포즈 시안 (${atkQ.outW}x${atkQ.outH}, succubusPalette 공유)\n` +
+    `export const succubusAttackRows: string[] = ${JSON.stringify(atkQ.rows, null, 2)}\n`)
 console.log('Wrote src/art/succubus-walk-source.ts and src/art/succubus-attack-source.ts')
