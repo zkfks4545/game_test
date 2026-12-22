@@ -43,8 +43,8 @@ export interface UnitStats {
   lifesteal?: number
   /** 연쇄 확산 공격(마왕 등): 첫 대상 적중 후 가까운 다른 적에게 최대 maxJumps회 전파 */
   chain?: { maxJumps: number; range: number; falloff: number }
-  /** 킬 관여(직접 처치 또는 최근 타격 후 4초 내 처치) 시 획득하는 추가 골드 (미믹 등) */
-  assistGold?: number
+  /** 킬 관여(직접 처치 또는 최근 타격 후 4초 내 처치) 시 획득하는 추가 마력 (미믹 등) */
+  assistMana?: number
 }
 
 export const world = {
@@ -74,12 +74,12 @@ export const units = {
     maxHealth: 85, damage: 9, range: 4, attackInterval: 1150, speed: 21, radius: 7,
     projectile: 'melee',
   },
-  // 미믹: 탱커 + 킬 관여 시 추가 골드(+10G) 획득
+  // 미믹: 탱커 + 킬 관여 시 추가 마력(+10) 획득
   // 2026-12-15 상향: 체력 210 → 230, 공격력 13 → 15, 이동속도 13 → 16 (느린 속도가 근접 조합 패배의 주원인)
   mimic: {
     name: '미믹', side: 'monster', tier: 'basic', role: '탱커',
     maxHealth: 230, damage: 15, range: 4, attackInterval: 1500, speed: 16, radius: 9,
-    projectile: 'melee', assistGold: 10,
+    projectile: 'melee', assistMana: 10,
   },
   imp: {
     name: '임프', side: 'monster', tier: 'basic', role: '원거리',
@@ -167,16 +167,16 @@ export const combat = {
 }
 
 export const economy = {
-  startGold: 100,
+  startMana: 100,
   /** 2026-12-11: 생산 1회 비용 도입에 맞춰 8 → 20 (설계 문서 검토 범위 16~24의 중간값, 검증용) */
-  goldPerSecond: 20,
+  manaPerSecond: 20,
   /**
-   * 기본 생산 유닛(슬라임·고블린·미믹·임프)이 전사할 때 생산가에 비례해 돌려받는 골드 비율 (반올림).
+   * 기본 생산 유닛(슬라임·고블린·미믹·임프)이 전사할 때 생산가에 비례해 돌려받는 마력 비율 (반올림).
    * 2026-12-15: 고정 2G → 생산가의 10% (슬라임 2, 고블린 3, 미믹 5, 임프 3)
    */
-  basicDeathGoldRate: 0.1,
-  /** 적(인간) 유닛을 처치할 때마다 얻는 극소량 골드 */
-  enemyKillGold: 3,
+  basicDeathManaRate: 0.1,
+  /** 적(인간) 유닛을 처치할 때마다 얻는 극소량 마력 */
+  enemyKillMana: 3,
   /** 동시에 가동 가능한 생산라인 수 (기본 라인 포함). 증설은 로그라이크 보상으로 늘릴 예정 */
   maxLines: 2,
   /** 전투 시작 시 무료로 가동되는 기본 생산라인 */
@@ -190,8 +190,8 @@ export interface ProductionLine {
 }
 
 /**
- * 생산라인 후보. cost 는 유닛 1기를 생산할 때마다 내는 골드 (2026-12-11, docs/roguelite-design.md 2.2).
- * 가동·정지는 무료이고 economy.maxLines 슬롯만 제한한다. 골드가 모자라면 그 라인의 생산이 대기한다.
+ * 생산라인 후보. cost 는 유닛 1기를 생산할 때마다 내는 마력 (2026-12-11, docs/roguelite-design.md 2.2).
+ * 가동·정지는 무료이고 economy.maxLines 슬롯만 제한한다. 마력가 모자라면 그 라인의 생산이 대기한다.
  * 2026-12-15 재조정: 특수능력을 빼고 스탯만으로 전투력 = √(체력 × 초당 피해)를 구하고, 원거리(임프)는 ×1.3.
  * 네 유닛 가격 합(130G)을 유지하도록 비례 배분했다 (슬라임 10→17, 고블린 30→28, 미믹 50→53, 임프 40→31).
  * 2026-12-16: 5 단위로 버림 (슬라임 17→15, 고블린 28→25, 미믹 53→50, 임프 31→30, 합 120).
