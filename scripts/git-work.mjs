@@ -3,6 +3,8 @@
 //
 //   node scripts/git-work.mjs start <브랜치>                  최신 origin/main 에서 새 작업 브랜치를 만든다
 //   node scripts/git-work.mjs start <브랜치> --worktree <경로>  같은 일을 별도 작업 공간(git worktree)에 한다
+//   node scripts/git-work.mjs start <브랜치> --new             지금 브랜치에 병합 안 된 작업이 있어도 새 브랜치를 만든다
+//                                                             (이어지는 작업이면 쓰지 말고 지금 브랜치에 커밋을 쌓는다)
 //   node scripts/git-work.mjs check                           지금 브랜치에서 작업을 이어가도 되는지 검사한다
 //                                                             (작업 시작 시, 작업 완료·push 전에 실행)
 import { execFileSync } from 'node:child_process'
@@ -57,7 +59,7 @@ function branchExists(ref) {
   }
 }
 
-function start(name, worktreePath) {
+function start(name, worktreePath, forceNew) {
   if (!name) fail('브랜치 이름을 주세요. 예: node scripts/git-work.mjs start feat/new-unit')
   if (name === MAIN) fail('main 에서는 작업하지 않습니다. 작업 브랜치 이름을 주세요.')
   fetchRemote()
@@ -70,6 +72,15 @@ function start(name, worktreePath) {
     ok(`${base} 에서 ${name} 브랜치를 만들고 작업 공간 ${worktreePath} 에 열었습니다.`)
     console.log('  다른 에이전트와 겹치지 않도록 이 경로에서만 작업하세요.')
     return
+  }
+  // 같은 흐름의 연속 작업은 한 브랜치에 카테고리별 커밋으로 쌓는다 (AGENTS.md). 습관적으로 브랜치를 늘리지 않게 막는다.
+  const current = currentBranch()
+  if (!forceNew && current && current !== MAIN) {
+    // git cherry: main 에 같은 내용으로 들어간 커밋(병합·체리픽된 것)은 빼고 센다
+    const ahead = git(['cherry', base, 'HEAD']).split('\n').filter((l) => l.startsWith('+')).length
+    if (ahead > 0) {
+      fail(`지금 브랜치 ${current} 에 ${base} 에 병합되지 않은 커밋이 ${ahead}개 있습니다.\n  이어지는 작업이면 새 브랜치를 만들지 말고 이 브랜치에 카테고리별 커밋으로 쌓으세요 (PR 은 한 번에).\n  끝나는 시점이 다른 별개 작업이라 꼭 나눠야 하면 --new 를 붙이세요.`)
+    }
   }
   const dirty = dirtyFiles()
   if (dirty.length) {
@@ -111,10 +122,10 @@ try {
 }
 if (cmd === 'start') {
   const wt = rest.indexOf('--worktree')
-  start(rest[0], wt >= 0 ? rest[wt + 1] : undefined)
+  start(rest[0], wt >= 0 ? rest[wt + 1] : undefined, rest.includes('--new'))
 } else if (cmd === 'check') {
   check()
 } else {
-  console.log('사용법: node scripts/git-work.mjs start <브랜치> [--worktree <경로>] | check')
+  console.log('사용법: node scripts/git-work.mjs start <브랜치> [--worktree <경로>] [--new] | check')
   process.exit(cmd ? 1 : 0)
 }
